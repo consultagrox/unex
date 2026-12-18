@@ -96,6 +96,39 @@ type PenaltyInfo struct {
 	AtMs   int64 `json:"at"`
 }
 
+// NoticeKind clasifica el evento especial de una accion (aviso de la mesa).
+type NoticeKind string
+
+// Tipos de aviso, de mayor a menor prioridad (ver noticeRank en apply.go).
+const (
+	NoticeEliminated     NoticeKind = "eliminated"
+	NoticeOutOfTurn      NoticeKind = "out_of_turn"
+	NoticeSwap           NoticeKind = "swap"
+	NoticeRotate         NoticeKind = "rotate"
+	NoticeAccuse         NoticeKind = "accuse"
+	NoticeStackTaken     NoticeKind = "stack_taken"
+	NoticeRouletteReveal NoticeKind = "roulette_reveal"
+	NoticeRoulette       NoticeKind = "roulette"
+	NoticeDiscardAll     NoticeKind = "discard_all"
+	NoticeSkipAll        NoticeKind = "skip_all"
+	NoticeSkip           NoticeKind = "skip"
+	NoticeStack          NoticeKind = "stack"
+	NoticeReverse        NoticeKind = "reverse"
+	NoticeCallLast       NoticeKind = "call_last"
+	NoticeColor          NoticeKind = "color"
+)
+
+// NoticeInfo describe el evento especial mas importante de la ultima accion
+// (v5, para el aviso de la mesa). Seats en NoSeat si no aplican.
+type NoticeInfo struct {
+	Kind   NoticeKind `json:"k"`
+	Actor  int        `json:"a"`           // quien lo provoco
+	Target int        `json:"t"`           // a quien afecta (NoSeat si a todos o a nadie)
+	N      int        `json:"n,omitempty"` // cartas robadas, total acumulado o cartas descartadas
+	Color  Color      `json:"c,omitempty"` // color elegido (color, ruleta, comodin de robo)
+	AtMs   int64      `json:"at"`          // Clock.RefMs al aplicar (mismo reloj que LastPlay)
+}
+
 // Razones de fin de partida.
 const (
 	EndEmptyHand = "empty_hand" // alguien se quedo sin cartas
@@ -205,6 +238,7 @@ type Game struct {
 	Winners          []int        `json:"winners,omitempty"`   // empate por tiempo: todos los ganadores (Winner = Winners[0])
 	EndReason        string       `json:"end,omitempty"`       // EndEmptyHand | EndLastAlive | EndTimeUp
 	House            *HouseRules  `json:"house,omitempty"`     // v4: reglas opcionales 7/0 (nil = legado)
+	LastNotice       *NoticeInfo  `json:"notice,omitempty"`    // v5: evento especial de la ultima accion
 }
 
 // ActionType identifica la accion que envia un jugador.

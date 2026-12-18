@@ -26,6 +26,7 @@ func (g *Game) Apply(seat int, a Action, rng *rand.Rand) ([]Event, error) {
 	t := &tx{g: g.Clone(), rng: rng, drawn: map[int]int{}}
 	t.g.LastPlay = nil
 	t.g.LastPenalty = nil
+	t.g.LastNotice = nil
 	switch a.Type {
 	case ActPlay:
 		if seat != g.Actor() {
@@ -165,6 +166,22 @@ func (t *tx) emit(typ EventType, seat int, text string) {
 	t.evs = append(t.evs, Event{Type: typ, Seat: seat, Text: text})
 }
 
+// noticeRank ordena los avisos: si una accion produce varios, queda el mayor.
+var noticeRank = map[NoticeKind]int{
+	NoticeEliminated: 15, NoticeOutOfTurn: 14, NoticeSwap: 13, NoticeRotate: 12,
+	NoticeAccuse: 11, NoticeStackTaken: 10, NoticeRouletteReveal: 9, NoticeRoulette: 8,
+	NoticeDiscardAll: 7, NoticeSkipAll: 6, NoticeSkip: 5, NoticeStack: 4,
+	NoticeReverse: 3, NoticeCallLast: 2, NoticeColor: 1,
+}
+
+// notice propone el aviso de la accion; gana el de mayor prioridad.
+func (t *tx) notice(k NoticeKind, actor, target, n int, c Color) {
+	if cur := t.g.LastNotice; cur != nil && noticeRank[cur.Kind] >= noticeRank[k] {
+		return
+	}
+	t.g.LastNotice = &NoticeInfo{Kind: k, Actor: actor, Target: target, N: n, Color: c, AtMs: t.g.Clock.RefMs}
+}
+
 // drawOne roba una carta del mazo a la mano de seat. Si el mazo esta vacio
 // rebaraja el descarte excepto el tope. Devuelve false si no hay que robar.
 // Robar limpia CalledLast y Vulnerable.
@@ -244,6 +261,7 @@ func (t *tx) eliminate(seat int) {
 	p.CalledLast = false
 	p.Vulnerable = false
 	t.emit(EvEliminated, seat, p.Name+" quedo ELIMINADO por la regla de Piedad ("+strconv.Itoa(n)+" cartas)")
+	t.notice(NoticeEliminated, seat, NoSeat, n, "")
 	if last := g.lastAlive(); last != NoSeat {
 		t.win(last, EndLastAlive)
 		return
@@ -337,6 +355,7 @@ func (t *tx) play(seat, id int) {
 			}
 			g.LastPlay.ExtraIDs = extra
 			t.emit(EvDiscardAll, seat, p.Name+" descarta "+cardsText(len(gone))+" "+ColorName(card.Color))
+			t.notice(NoticeDiscardAll, seat, NoSeat, len(gone), "")
 		}
 	}
 
@@ -368,27 +387,34 @@ func (t *tx) play(seat, id int) {
 	case KindSkip:
 		victim := g.nextAlive(seat, g.Direction)
 		t.emit(EvSkip, victim, g.name(victim)+" pierde el turno")
+		t.notice(NoticeSkip, seat, victim, 0, "")
 		t.advance(2)
 	case KindReverse:
 		g.Direction = -g.Direction
 		if g.AliveCount() == 2 {
 			t.emit(EvReverse, seat, "Cambia el sentido de giro: "+p.Name+" vuelve a jugar")
+			t.notice(NoticeSkip, seat, g.nextAlive(seat, g.Direction), 0, "")
 			t.advance(0)
 		} else {
 			t.emit(EvReverse, seat, "Cambia el sentido de giro")
+			t.notice(NoticeReverse, seat, NoSeat, 0, "")
 			t.advance(1)
 		}
 	case KindDraw2, KindDraw4:
 		t.stack(seat, card)
 		t.advance(1)
+		// Las de robo con color avisan ya; las comodin, al elegir el color.
+		t.notice(NoticeStack, seat, g.Actor(), g.PendingDraw, "")
 	case KindSkipAll:
 		t.emit(EvSkip, seat, p.Name+" salta a todos y vuelve a jugar")
+		t.notice(NoticeSkipAll, seat, NoSeat, 0, "")
 		t.advance(0)
 	case KindDiscardAll:
 		t.advance(1)
 	case KindReverseDraw4, KindReverseDraw8:
 		g.Direction = -g.Direction
 		t.emit(EvReverse, seat, "Cambia el sentido de giro")
+		t.notice(NoticeReverse, seat, NoSeat, 0, "")
 		t.stack(seat, card)
 		g.Phase = PhaseChooseColor
 	case KindDraw6, KindDraw10, KindWildDraw4:
@@ -401,6 +427,7 @@ func (t *tx) play(seat, id int) {
 		g.RouletteSeat = victim
 		g.Phase = PhaseRoulette
 		t.emit(EvRoulette, victim, "Ruleta de color: "+g.name(victim)+" debe elegir un color")
+		t.notice(NoticeRoulette, seat, victim, 0, "")
 	}
 }
 
@@ -435,6 +462,7 @@ func (t *tx) rotate(seat int) {
 		g.Players[s].Vulnerable = false
 	}
 	t.emit(EvRotate, seat, "Todas las manos rotan")
+	t.notice(NoticeRotate, seat, NoSeat, 0, "")
 }
 
 // draw: con acumulado roba todo y pierde el turno; sin acumulado roba de a
@@ -447,6 +475,7 @@ func (t *tx) draw(seat int) {
 		g.PendingDraw = 0
 		g.StackMin = 0
 		drawn, mercy := t.drawN(seat, total)
+		t.notice(NoticeStackTaken, seat, NoSeat, drawn, "")
 		if mercy {
 			t.emit(EvStackTaken, seat, name+" robo "+strconv.Itoa(drawn)+" de +"+strconv.Itoa(total))
 			t.eliminate(seat)
@@ -526,6 +555,11 @@ func (t *tx) chooseColor(seat int, color Color) {
 		g.CurrentColor = color
 		t.emit(EvColor, seat, name+" elige color "+ColorName(color))
 		t.advance(1)
+		if g.PendingDraw > 0 {
+			t.notice(NoticeStack, seat, g.Actor(), g.PendingDraw, color)
+		} else {
+			t.notice(NoticeColor, seat, NoSeat, 0, color)
+		}
 		return
 	}
 	// Ruleta: revela de a una hasta que aparece el color (comodines no cuentan).
@@ -546,6 +580,7 @@ func (t *tx) chooseColor(seat int, color Color) {
 		}
 	}
 	t.emit(EvRoulette, seat, "Ruleta: "+name+" elige "+ColorName(color)+" y revela "+cardsText(revealed))
+	t.notice(NoticeRouletteReveal, seat, NoSeat, revealed, color)
 	if mercy {
 		t.eliminate(seat)
 		return
@@ -564,6 +599,7 @@ func (t *tx) chooseSwap(seat, target int) {
 	a.CalledLast, a.Vulnerable = false, false
 	b.CalledLast, b.Vulnerable = false, false
 	t.emit(EvSwap, seat, a.Name+" intercambia mano con "+b.Name)
+	t.notice(NoticeSwap, seat, target, 0, "")
 	t.advance(1)
 }
 
@@ -573,12 +609,14 @@ func (t *tx) callLast(seat int) {
 	p.CalledLast = true
 	p.Vulnerable = false
 	t.emit(EvCallLast, seat, p.Name+" canto ULTIMA")
+	t.notice(NoticeCallLast, seat, NoSeat, 0, "")
 }
 
 // accuse penaliza a target por no cantar ULTIMA.
 func (t *tx) accuse(seat, target int) {
 	g := t.g
 	t.emit(EvAccuse, seat, g.name(seat)+" acuso a "+g.name(target)+": roba "+strconv.Itoa(AccusePenal))
+	t.notice(NoticeAccuse, seat, target, AccusePenal, "")
 	g.Players[target].Vulnerable = false
 	_, mercy := t.drawN(target, AccusePenal)
 	if mercy {
@@ -593,6 +631,7 @@ func (t *tx) outOfTurn(seat, id int) {
 	g := t.g
 	g.LastPenalty = &PenaltyInfo{Seat: seat, CardID: id, AtMs: g.Clock.RefMs}
 	t.emit(EvOutOfTurn, seat, g.name(seat)+" tiro fuera de turno! Carta devuelta y +"+strconv.Itoa(OutOfTurnPenal)+" cartas de castigo")
+	t.notice(NoticeOutOfTurn, seat, NoSeat, OutOfTurnPenal, "")
 	if _, mercy := t.drawN(seat, OutOfTurnPenal); mercy {
 		t.eliminate(seat)
 	}

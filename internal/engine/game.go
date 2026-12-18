@@ -231,6 +231,10 @@ func (g *Game) Clone() *Game {
 		}
 		c.LastPlay = &lp
 	}
+	if g.LastNotice != nil {
+		ni := *g.LastNotice
+		c.LastNotice = &ni
+	}
 	if g.LastPenalty != nil {
 		pi := *g.LastPenalty
 		c.LastPenalty = &pi

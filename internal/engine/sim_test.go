@@ -25,6 +25,16 @@ func checkInvariants(t *testing.T, g *Game, want int, ctx string) {
 	if n := totalCards(g); n != want {
 		t.Fatalf("%s: total de cartas %d, se esperaban %d", ctx, n, want)
 	}
+	if ni := g.LastNotice; ni != nil {
+		if _, ok := noticeRank[ni.Kind]; !ok {
+			t.Fatalf("%s: aviso de tipo desconocido %q", ctx, ni.Kind)
+		}
+		for _, s := range []int{ni.Actor, ni.Target} {
+			if s != NoSeat && !g.validSeat(s) {
+				t.Fatalf("%s: aviso con asiento fuera de rango %+v", ctx, *ni)
+			}
+		}
+	}
 	seen := map[int]bool{}
 	for _, cs := range [][]Card{g.DrawPile, g.Discard} {
 		for _, c := range cs {
