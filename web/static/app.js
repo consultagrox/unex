@@ -442,12 +442,43 @@
       Array.prototype.indexOf.call(t.parentNode.querySelectorAll('[data-card]'), t) : -1;
   });
 
-  // Reaplicar el historial abierto y el foco apenas se reemplaza #board
-  // (antes del primer pintado; htmx:load llega recien al asentar).
+  // Aviso de evento (v5): cada redibujado trae el mismo aviso mientras dure.
+  // Solo el primero anima la entrada y el pulso del asiento, y solo ese se
+  // anuncia al lector de pantalla (#notice-live, fuera de #board).
+  var lastNotice = '';
+
+  function markNotice(root) {
+    var n = root.querySelector('[data-notice]');
+    if (!n) {
+      return;
+    }
+    var id = n.getAttribute('data-notice') + ':' + n.getAttribute('data-notice-kind');
+    if (id === lastNotice) {
+      n.classList.add('is-seen');
+      root.querySelectorAll('.is-hit').forEach(function (el) {
+        el.classList.add('is-seen');
+      });
+      return;
+    }
+    lastNotice = id;
+    var live = document.getElementById('notice-live');
+    var text = n.querySelector('.notice-text');
+    if (live && text) {
+      live.textContent = '';
+      // En el siguiente cuadro, para que el lector note el cambio.
+      requestAnimationFrame(function () {
+        live.textContent = text.textContent;
+      });
+    }
+  }
+
+  // Reaplicar el historial abierto, el aviso y el foco apenas se reemplaza
+  // #board (antes del primer pintado; htmx:load llega recien al asentar).
   document.addEventListener('htmx:afterSwap', function (ev) {
     var t = (ev.detail && ev.detail.target) || ev.target;
     if (t && t.id === 'board') {
       restoreLog(t);
+      markNotice(t);
       var lost = !document.activeElement || document.activeElement === document.body;
       var el = lost && focusSel && !t.querySelector('.modal') ? t.querySelector(focusSel) : null;
       if (lost && !el && focusIdx >= 0 && !t.querySelector('.modal')) {
@@ -461,4 +492,8 @@
   });
 
   readClock();
+  var board0 = document.getElementById('board');
+  if (board0) {
+    markNotice(board0);
+  }
 })();
