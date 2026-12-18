@@ -1,6 +1,6 @@
 {{define "table"}}{{$modal := or .ChooseColor .RouletteChoose .ChooseSwap .Finished}}
 {{$oot := and .OutOfTurnPenalty (not .IAmEliminated) (not .Finished) (not .Me.IsActor)}}
-<section class="table mode-{{.Mode}}" data-version="{{.Version}}" data-phase="{{.Phase}}" data-mode="{{.Mode}}"{{if .EndReason}} data-end="{{.EndReason}}"{{end}}>
+<section class="table mode-{{.Mode}}" data-version="{{.Version}}" data-game="{{.GameID}}" data-my-turn="{{.Me.IsActor}}" data-phase="{{.Phase}}" data-mode="{{.Mode}}"{{if .EndReason}} data-end="{{.EndReason}}"{{end}}>
 <div id="anim-meta" hidden data-version="{{.Anim.Version}}" data-play-seat="{{.Anim.PlaySeat}}" data-play-me="{{.Anim.PlayIsMe}}" data-play-card="{{.Anim.PlayCardID}}" data-play-extra="{{.Anim.PlayExtra}}" data-play-fresh="{{.Anim.PlayFresh}}" data-oot-seat="{{.Anim.OOTSeat}}" data-oot-me="{{.Anim.OOTIsMe}}" data-oot-card="{{.Anim.OOTCardID}}" data-paused-until="{{.Anim.PausedUntilMs}}"{{with .DrawAnim}} data-draw-seat="{{.Seat}}" data-draw-count="{{.Count}}" data-draw-per-card-ms="{{.PerCardMs}}" data-draw-left-ms="{{.LeftMs}}" data-draw-delay-ms="{{.DelayMs}}"{{else}} data-draw-seat="-1" data-draw-count="0" data-draw-per-card-ms="0" data-draw-left-ms="0" data-draw-delay-ms="0"{{end}}></div>
 <div class="tbl"{{if $modal}} inert{{end}}>
 
@@ -29,7 +29,7 @@
 </li>
 {{end}}</ul>
 
-{{if .Alert}}<div class="alert alert-{{.AlertKind}}" role="status" aria-live="polite"><span class="alert-ico" aria-hidden="true">{{if eq .AlertKind "out_of_turn"}}<svg viewBox="0 0 24 24" focusable="false"><path d="M13.5 1.5 4 13.5h6.5L9 22.5l10-12.5h-6.5z" fill="currentColor"/></svg>{{else if eq .AlertKind "time_up"}}<svg viewBox="0 0 24 24" focusable="false" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="13" r="8.5"/><path d="M12 8.5V13l3 2M9.5 2h5"/></svg>{{else}}<svg viewBox="0 0 24 24" focusable="false" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M2 21 9 8l3.5 5L15 9l7 12z" fill="currentColor" fill-opacity=".25"/><path d="M8 3l8 8M16 3l-8 8"/></svg>{{end}}</span><span class="alert-text">{{.Alert}}</span></div>{{end}}
+{{if .Alert}}<div class="alert alert-{{.AlertKind}}" role="status" aria-live="polite"><span class="alert-ico" aria-hidden="true">{{if eq .AlertKind "turn_timeout"}}{{template "hourglass"}}{{else if eq .AlertKind "out_of_turn"}}<svg viewBox="0 0 24 24" focusable="false"><path d="M13.5 1.5 4 13.5h6.5L9 22.5l10-12.5h-6.5z" fill="currentColor"/></svg>{{else if eq .AlertKind "time_up"}}<svg viewBox="0 0 24 24" focusable="false" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="13" r="8.5"/><path d="M12 8.5V13l3 2M9.5 2h5"/></svg>{{else}}<svg viewBox="0 0 24 24" focusable="false" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M2 21 9 8l3.5 5L15 9l7 12z" fill="currentColor" fill-opacity=".25"/><path d="M8 3l8 8M16 3l-8 8"/></svg>{{end}}</span><span class="alert-text">{{.Alert}}</span></div>{{end}}
 <div class="center cur-{{.CurrentColor}}">
 <div id="dir-arrows" class="dir-arrows {{if lt .Direction 0}}dir-ccw{{else}}dir-cw{{end}}" aria-hidden="true">{{template "dirarrow" "dir-l"}}{{template "dirarrow" "dir-r"}}</div>
 <div class="pile">
@@ -37,7 +37,7 @@
 <div class="deck" id="deck" role="img" aria-label="Mazo: {{.DrawPileCount}} cartas"><span class="card card-back"></span><span class="deck-count">{{.DrawPileCount}}</span></div>
 <div class="discard"><div class="card card-top c-{{.Top.Color}} k-{{.Top.Kind}}" id="discard-top" data-top-card="{{.Top.ID}}" role="img" aria-label="Tope: {{.Top.Name}}">{{template "cardface" .Top}}</div></div>
 </div>
-<p class="turn{{if .Me.IsActor}} is-mine{{end}}" role="status">{{if .Finished}}Partida terminada{{else if .Me.IsActor}}<strong>Tu turno</strong>{{if .ChooseColor}}: elige color{{else if .RouletteChoose}}: ruleta{{else if .ChooseSwap}}: elige jugador{{end}}{{else}}Turno de <strong>{{.ActorName}}</strong>{{end}}</p>
+<p class="turn{{if .Me.IsActor}} is-mine{{end}}" role="status">{{if .Finished}}Partida terminada{{else if .Me.IsActor}}<strong>Tu turno</strong>{{if .ChooseColor}}: elige color{{else if .RouletteChoose}}: ruleta{{else if .ChooseSwap}}: elige jugador{{end}}{{else}}Turno de <strong>{{.ActorName}}</strong>{{end}}{{if and .TurnTimerOn (not .Finished)}} <span class="turn-timer{{if le .TurnLeftMs 10000}} is-low{{end}}" role="timer" aria-label="Segundos para decidir" data-turn-left="{{.TurnLeftMs}}" data-turn-ms="{{.TurnMs}}" data-turn-deadline="{{.TurnDeadlineMs}}" data-server-now="{{.ServerNowMs}}">{{template "hourglass"}}<span class="tt-num">{{.TurnSecText}}</span><span class="tt-bar" aria-hidden="true"><span class="tt-fill"></span></span></span>{{end}}</p>
 </div>
 
 <div class="me-seat{{if .Me.Danger}} is-danger{{end}}{{if .Me.IsActor}} is-actor{{end}}">

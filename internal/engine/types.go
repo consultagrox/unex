@@ -23,6 +23,7 @@ const (
 	MercyLimitNoMercy = 30 // modo no_mercy: con 30 o mas cartas en mano el jugador queda eliminado
 	AccusePenal       = 2  // cartas que roba quien es acusado de no cantar ULTIMA
 	OutOfTurnPenal    = 2  // cartas que roba quien tira una carta fuera de turno (si la sala lo activa)
+	TurnTimeoutPenal  = 1  // v5: cartas de castigo para quien agota el tiempo de su turno
 	NoSeat            = -1
 
 	// Pausa del reloj de partida durante animaciones de robo.
@@ -50,6 +51,7 @@ type Options struct {
 	NowMs            int64 // reloj del servidor (unix ms) al crear la partida
 	Rule7Swap        bool  // v4: regla opcional "7 intercambia mano" (cualquier modo)
 	Rule0Rotate      bool  // v4: regla opcional "0 rota manos" (cualquier modo)
+	TurnSeconds      int   // v5: segundos por turno (0 = sin limite por turno)
 }
 
 // HouseRules son las reglas opcionales de la sala (v4). En Game es un
@@ -205,6 +207,13 @@ type Game struct {
 	Winners          []int        `json:"winners,omitempty"`   // empate por tiempo: todos los ganadores (Winner = Winners[0])
 	EndReason        string       `json:"end,omitempty"`       // EndEmptyHand | EndLastAlive | EndTimeUp
 	House            *HouseRules  `json:"house,omitempty"`     // v4: reglas opcionales 7/0 (nil = legado)
+
+	// Temporizador de turno (v5). TurnMs = 0 lo desactiva (estados viejos).
+	// TurnDeadlineMs es el unix ms en que vence la decision del Actor: se
+	// renueva cuando cambia el Actor o cuando el Actor hace una accion de
+	// turno y sigue siendolo, y se corre con las pausas de animacion.
+	TurnMs         int64 `json:"turn_ms,omitempty"`
+	TurnDeadlineMs int64 `json:"turn_dl,omitempty"`
 }
 
 // ActionType identifica la accion que envia un jugador.
@@ -232,25 +241,26 @@ type Action struct {
 type EventType string
 
 const (
-	EvStart      EventType = "start"
-	EvPlay       EventType = "play"
-	EvDraw       EventType = "draw"
-	EvStackTaken EventType = "stack_taken"
-	EvColor      EventType = "color"
-	EvSkip       EventType = "skip"
-	EvReverse    EventType = "reverse"
-	EvSwap       EventType = "swap"
-	EvRotate     EventType = "rotate"
-	EvRoulette   EventType = "roulette"
-	EvDiscardAll EventType = "discard_all"
-	EvPass       EventType = "pass"
-	EvCallLast   EventType = "call_last"
-	EvAccuse     EventType = "accuse"
-	EvEliminated EventType = "eliminated"
-	EvReshuffle  EventType = "reshuffle"
-	EvWin        EventType = "win"
-	EvOutOfTurn  EventType = "out_of_turn_penalty" // tiro fuera de turno: carta devuelta y +2
-	EvTimeUp     EventType = "time_up"             // se acabo el reloj de partida
+	EvStart       EventType = "start"
+	EvPlay        EventType = "play"
+	EvDraw        EventType = "draw"
+	EvStackTaken  EventType = "stack_taken"
+	EvColor       EventType = "color"
+	EvSkip        EventType = "skip"
+	EvReverse     EventType = "reverse"
+	EvSwap        EventType = "swap"
+	EvRotate      EventType = "rotate"
+	EvRoulette    EventType = "roulette"
+	EvDiscardAll  EventType = "discard_all"
+	EvPass        EventType = "pass"
+	EvCallLast    EventType = "call_last"
+	EvAccuse      EventType = "accuse"
+	EvEliminated  EventType = "eliminated"
+	EvReshuffle   EventType = "reshuffle"
+	EvWin         EventType = "win"
+	EvOutOfTurn   EventType = "out_of_turn_penalty" // tiro fuera de turno: carta devuelta y +2
+	EvTimeUp      EventType = "time_up"             // se acabo el reloj de partida
+	EvTurnTimeout EventType = "turn_timeout"        // v5: el Actor agoto el tiempo de su turno
 )
 
 // Event es una entrada publica del historial. Text es ASCII puro y seguro de
@@ -330,3 +340,14 @@ var (
 //   func ColorName(c Color) string      // "Rojo", "Amarillo", "Verde", "Azul"
 //   func BotNext(g *Game, rng *rand.Rand) (seat int, a Action, ok bool)
 //       Nunca propone jugar fuera de turno.
+//
+// API v5 (temporizador de turno, ver turn.go):
+//
+//   func (g *Game) TurnTimerOn() bool
+//   func (g *Game) TurnLeftMs(nowMs int64) int64   // -1 sin temporizador
+//   func (g *Game) TurnExpired(nowMs int64) bool
+//   func (g *Game) ExpireTurn(rng *rand.Rand) ([]Event, bool)
+//       Usa Clock.RefMs como "ahora" (llamar Tick antes). Si vencio el turno
+//       del Actor: pierde el turno y roba TurnTimeoutPenal (mas el acumulado
+//       si lo habia); un comodin sin color recibe uno automatico, la ruleta
+//       elige un color al azar y el 7 no intercambia.

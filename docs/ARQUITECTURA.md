@@ -141,6 +141,7 @@ Cookie `avs` HttpOnly, SameSite=Lax, Path=/, token aleatorio 32 bytes
 | POST `/r/{code}/pass` | | actor | fragmento `board` |
 | POST `/r/{code}/call` | | jugador | fragmento `board` |
 | POST `/r/{code}/accuse` | `target` | jugador | fragmento `board` |
+| POST `/r/{code}/chat` | `text` | jugador | 204 (el mensaje llega por SSE) o `flash` |
 | GET `/static/*` | | todos | embebidos |
 
 Errores de accion: HTTP 200 con `HX-Retarget: #flash` y `HX-Reswap: innerHTML`,
@@ -157,6 +158,8 @@ cuerpo = plantilla `flash` (dato: string). Los botones de accion usan
 | `lobby` | `*view.Lobby` | sala de espera |
 | `table` | `*view.Table` | mesa, incluye modales segun flags |
 | `flash` | `string` | mensaje de error |
+| `chatmsgs` | `view.ChatBatch` | v5: mensajes del chat, un `<li>` por mensaje |
+| `chat`, `soundtools`, `hourglass` | varios | v5: panel de chat, botones de sonido, icono |
 
 ### SSE
 
@@ -370,3 +373,49 @@ con avatar de iniciales, contador y barra hacia el limite); jugador propio
 abajo; historial en un drawer colapsable. Diseno de cartas sin cambios.
 Anclas de animacion obligatorias se mantienen: `li.opp[data-seat]`, `#deck`,
 `#discard-top[data-top-card]`, `.hand[data-seat]`, `#anim-meta`.
+
+## v5: tiempo por turno, sonido y chat
+
+### Tiempo por turno (engine/turn.go)
+
+- `rooms.turn_timer_seconds` IN (0, 15, 30, 60), default 30 (migracion 004).
+  Formulario: `turn`. `engine.Options.TurnSeconds` -> `Game.TurnMs` y
+  `Game.TurnDeadlineMs` (unix ms). `TurnMs == 0` (estados viejos) = apagado.
+- `Apply` ajusta el plazo: plazo nuevo `max(RefMs, PausedUntilMs) + TurnMs` si
+  cambio el Actor o si el Actor hizo una accion de turno (play, draw, pass,
+  choose_color, choose_swap) y sigue siendolo; si no (acusar, cantar, precoz
+  de otro), el plazo se corre lo que crecio la pausa de animacion.
+- `ExpireTurn(rng)` (usa `Clock.RefMs`, llamar tras `Tick`): evento
+  `turn_timeout`, el Actor roba `TurnTimeoutPenal` (1) y pierde el turno;
+  con acumulado roba acumulado + 1; en choose_color se asigna su color mas
+  frecuente; en choose_swap no intercambia; en roulette elige un color al
+  azar y revela. Piedad aplica en todos los robos.
+- Web: `mutation.mutateFunc` llama `ExpireTurn` despues de `Tick`; si vencio,
+  guarda el castigo y NO aplica la accion pedida (`turnExpired`, flash "Se
+  acabo el tiempo del turno"). El vigilante (`checkClocks`) recorre
+  `ListPlayingGames` cada segundo, vence turnos y patea a los bots.
+- Vista: `Table.TurnTimerOn/TurnMs/TurnLeftMs/TurnDeadlineMs`; alerta
+  `turn_timeout`. `live.js` interpola la cuenta y pinta el anillo `--tp` en
+  `.is-actor .seat-av`.
+
+### Chat
+
+- Tabla `chat_messages (id, room_id, player_id, seat, name, text, created_at)`,
+  `text` 1..200 caracteres UTF-8. Store: `AddChatMessage`, `ListChatMessages`.
+- `POST /r/{code}/chat`: miembro; texto saneado (sin controles ni bidi,
+  espacios colapsados); cubeta de 5 mensajes que recupera 1 por segundo.
+- SSE: un segundo hub (`Server.chat`) por sala. Al conectar se envia un
+  evento `chat` con el historial (ultimos 50, aunque este vacio); luego solo
+  los mensajes con ID mayor al ultimo enviado. Cada conexion renderiza su
+  lista (marca `is-me`). El cliente descarta IDs repetidos.
+- `sse-connect` paso de `#board` a `<body>`: `#board` (`sse-swap="board"`) y
+  `#chat-list` (`sse-swap="chat"`, `hx-swap="beforeend"`) comparten la conexion.
+
+### Sonido (web/static/sound.js)
+
+Web Audio sintetizado, sin archivos. `window.AvSound.play(nombre)`:
+`shuffle`, `turn`, `tick`, `timeout`, `chat`. Musica generativa con
+programador adelantado 2 s. Preferencias en localStorage (`av-music`,
+`av-sfx`); botones `[data-sound]`. `live.js` dispara `shuffle` cuando llega
+una mesa con otro `data-game` (inicio o revancha) y `turn` cuando
+`data-my-turn` pasa a true.

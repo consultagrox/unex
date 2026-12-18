@@ -49,6 +49,10 @@ func NewGame(players []PlayerInit, opts Options, rng *rand.Rand) (*Game, []Event
 		Clock:            Clock{RefMs: opts.NowMs},
 		House:            &HouseRules{Rule7Swap: opts.Rule7Swap, Rule0Rotate: opts.Rule0Rotate},
 	}
+	if opts.TurnSeconds > 0 {
+		g.TurnMs = int64(opts.TurnSeconds) * 1000
+		g.TurnDeadlineMs = opts.NowMs + g.TurnMs
+	}
 	if opts.TimerMinutes > 0 {
 		g.Clock.Enabled = true
 		g.Clock.RemainingMs = int64(opts.TimerMinutes) * 60000

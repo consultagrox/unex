@@ -208,5 +208,8 @@ func (b *botRunner) step(roomID int64) (botResult, error) {
 	if m.timeUp {
 		return botDone, nil // se acabo el tiempo: los bots se detienen
 	}
+	if m.turnExpired {
+		return botWaited, nil // vencio un turno: volver a revisar el estado nuevo
+	}
 	return botActed, nil
 }

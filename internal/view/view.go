@@ -42,6 +42,7 @@ type LogEntry struct {
 // Table es la mesa de juego personalizada para un espectador.
 type Table struct {
 	RoomCode string
+	GameID   int64  // v5: id de la partida (el cliente detecta un reparto nuevo)
 	Version  int64  // version del estado (games.version)
 	Phase    string // engine.Phase
 
@@ -76,6 +77,14 @@ type Table struct {
 	ClockText     string // "mm:ss" a ServerNowMs (para render sin JS)
 	ClockLow      bool   // RemainingMs <= 60000
 
+	// Temporizador de turno (v5). TurnLeftMs es lo que le queda al Actor a
+	// ServerNowMs (0..TurnMs); app.js lo interpola con TurnDeadlineMs.
+	TurnTimerOn    bool
+	TurnMs         int64
+	TurnLeftMs     int64
+	TurnDeadlineMs int64
+	TurnSecText    string // segundos restantes (render sin JS)
+
 	// Animacion del ultimo robo multiple (solo si sigue en curso al renderizar).
 	DrawAnim *DrawAnim
 
@@ -86,7 +95,7 @@ type Table struct {
 	// Aviso destacado para toda la sala (castigo fuera de turno, eliminacion,
 	// fin por tiempo): texto del ultimo evento si es de ese tipo y reciente.
 	Alert     string
-	AlertKind string // "out_of_turn" | "eliminated" | "time_up"
+	AlertKind string // "out_of_turn" | "eliminated" | "time_up" | "turn_timeout"
 
 	// Acciones disponibles para el espectador (calculadas en el servidor).
 	MyTurn      bool // soy el actor en PhasePlay
@@ -155,11 +164,14 @@ type RoomConfig struct {
 	TimerMinutes     int
 	TimerLabel       string // "Sin limite" | "15 min"
 	OutOfTurnPenalty bool
-	Rule7Swap        bool // v4
-	Rule0Rotate      bool // v4
-	MercyLimit       int  // 30 o 0
+	Rule7Swap        bool   // v4
+	Rule0Rotate      bool   // v4
+	TurnSeconds      int    // v5: segundos por turno (0 = sin limite)
+	TurnLabel        string // v5: "30 s" | "Sin limite"
+	MercyLimit       int    // 30 o 0
 	ModeOptions      []Option
 	TimerOptions     []Option
+	TurnOptions      []Option // v5
 }
 
 // ColorOption es un boton del selector de color.
@@ -198,9 +210,10 @@ type Home struct {
 	// Opciones para crear sala (con la default seleccionada).
 	ModeOptions      []Option
 	TimerOptions     []Option
-	OutOfTurnPenalty bool // default true
-	Rule7Swap        bool // v4: default false
-	Rule0Rotate      bool // v4: default false
+	TurnOptions      []Option // v5: tiempo por turno (default 30 s)
+	OutOfTurnPenalty bool     // default true
+	Rule7Swap        bool     // v4: default false
+	Rule0Rotate      bool     // v4: default false
 }
 
 // Board es el contenido intercambiable de la sala: exactamente uno de Lobby
@@ -217,4 +230,24 @@ type RoomPage struct {
 	RoomCode string
 	MyName   string
 	Board    Board
+	Emojis   []string // v5: selector de emojis del chat
+	Quick    []string // v5: reacciones rapidas (se envian con un toque)
+}
+
+// ChatMessage es un mensaje del chat tal como lo ve un jugador (v5). Text
+// es texto plano: la plantilla lo escapa.
+type ChatMessage struct {
+	ID     int64
+	Seat   int
+	Name   string
+	Text   string
+	IsMe   bool
+	AtMs   int64  // unix ms (app.js lo muestra en hora local)
+	AtText string // "HH:MM" UTC, para render sin JS
+	Emoji  bool   // el mensaje es solo emojis: se muestra grande
+}
+
+// ChatBatch es el dato de la plantilla "chatmsgs" (lista de <li>).
+type ChatBatch struct {
+	Messages []ChatMessage
 }
