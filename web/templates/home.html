@@ -8,9 +8,9 @@
 <meta name="theme-color" content="#dfeaf6">
 <meta name="htmx-config" content='{"allowEval":false,"responseHandling":[{"code":"204","swap":false},{"code":"[23]..","swap":true},{"code":"[45]..","swap":true,"error":true,"target":"#flash"}]}'>
 <title>Avalancha</title>
-<link rel="stylesheet" href="/static/app.css?v=3">
+<link rel="stylesheet" href="/static/app.css?v=4">
 <script src="/static/htmx.min.js"></script>
-<script src="/static/app.js?v=3" defer></script>
+<script src="/static/app.js?v=4" defer></script>
 </head>
 <body class="page-home">
 <div id="flash" role="alert" aria-live="assertive">{{if .Error}}{{template "flash" .Error}}{{end}}</div>
@@ -49,9 +49,9 @@
 <ul>
 <li>De 2 a 6 jugadores, 7 cartas cada uno. Juega una carta del mismo color, del mismo numero o del mismo tipo; los comodines van sobre cualquier carta.</li>
 <li><strong>Modo Clasico</strong> (108 cartas): numeros, Salto, Reversa, +2, Comodin y Comodin +4. Sobre una carta de robo puedes apilar <em>cualquier</em> otra de robo. Si no puedes jugar, robas una. Sin eliminacion.</li>
-<li><strong>Modo Extremo</strong> (164 cartas): suma +4 de color, R+4, +6, +10, Todos, Descarte y Ruleta. Solo apilas un robo de valor igual o mayor (+2, +4, R+4, +6, +10). Si no puedes jugar, robas hasta sacar una carta jugable.</li>
+<li><strong>Modo Extremo</strong> (176 cartas): numeros del 0 al 10, suma +4 de color, R+4, R+8, +6, +10, Todos, Descarte y Ruleta. Solo apilas un robo de valor igual o mayor (+2, +4, R+4, +6, R+8, +10). Si no puedes jugar, robas hasta sacar una carta jugable.</li>
 <li><strong>Regla de Piedad (Extremo):</strong> quien llega a <strong>30 cartas</strong> queda eliminado al instante, por cualquier robo.</li>
-<li><strong>Extremo, 7 y 0:</strong> con un 7 intercambias tu mano con quien elijas; con un 0 todas las manos rotan en el sentido de giro.</li>
+<li><strong>Reglas opcionales 7 y 0</strong> (si la sala las activa, en cualquier modo): con un 7 intercambias tu mano con quien elijas; con un 0 todas las manos rotan en el sentido de giro.</li>
 <li><strong>Todos</strong> (vuelves a jugar), <strong>Descarte</strong> (descartas tambien todas las cartas de ese color) y <strong>Ruleta</strong> (el siguiente elige un color y revela cartas hasta encontrarlo).</li>
 <li><strong>Tirar fuera de turno</strong> (si la sala lo activa): la carta vuelve a tu mano y robas 2.</li>
 <li><strong>Reloj:</strong> al acabarse el tiempo gana quien tiene menos cartas (desempate: menos puntos). El reloj se congela mientras se reparten robos multiples.</li>

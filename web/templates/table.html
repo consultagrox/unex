@@ -6,54 +6,66 @@
 
 <div class="match-bar">
 <span class="tag-mode tag-mode-{{.Mode}}" title="Modo de juego">{{.ModeLabel}}</span>
+{{if .Rule7Swap}}<span class="badge badge-rule" title="Regla opcional: 7 intercambia mano">7 intercambia</span>{{end}}{{if .Rule0Rotate}}<span class="badge badge-rule" title="Regla opcional: 0 rota manos">0 rota</span>{{end}}
 {{if .TimerEnabled}}<span class="clock-box"><svg class="clock-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="13" r="8.5"/><path d="M12 8.5V13l3 2M9.5 2h5"/></svg><span class="clock{{if .Paused}} is-paused{{end}}{{if .ClockLow}} is-low{{end}}" role="timer" aria-label="Tiempo restante" data-remaining-ms="{{.RemainingMs}}" data-paused-until="{{.PausedUntilMs}}" data-server-now="{{.ServerNowMs}}">{{.ClockText}}</span><span class="clock-pause"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 2v20M3.3 7l17.4 10M3.3 17 20.7 7M9.5 3.5 12 6l2.5-2.5M9.5 20.5 12 18l2.5 2.5"/></svg>pausa</span></span>{{else}}<span class="clock-off">Sin limite de tiempo</span>{{end}}
 <span class="mercy-rule{{if eq .MercyLimit 0}} is-off{{end}}">{{if gt .MercyLimit 0}}Limite: {{.MercyLimit}} cartas{{else}}Sin eliminacion{{end}}</span>
 {{if .OutOfTurnPenalty}}<span class="oot-rule" title="Tirar fuera de turno: carta devuelta y +2"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M13.5 1.5 4 13.5h6.5L9 22.5l10-12.5h-6.5z" fill="currentColor"/></svg><span class="oot-txt">Precoz </span>+2</span>{{end}}
 </div>
-{{if .Alert}}<div class="alert alert-{{.AlertKind}}" role="status" aria-live="polite"><span class="alert-ico" aria-hidden="true">{{if eq .AlertKind "out_of_turn"}}<svg viewBox="0 0 24 24" focusable="false"><path d="M13.5 1.5 4 13.5h6.5L9 22.5l10-12.5h-6.5z" fill="currentColor"/></svg>{{else if eq .AlertKind "time_up"}}<svg viewBox="0 0 24 24" focusable="false" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="13" r="8.5"/><path d="M12 8.5V13l3 2M9.5 2h5"/></svg>{{else}}<svg viewBox="0 0 24 24" focusable="false" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M2 21 9 8l3.5 5L15 9l7 12z" fill="currentColor" fill-opacity=".25"/><path d="M8 3l8 8M16 3l-8 8"/></svg>{{end}}</span><span class="alert-text">{{.Alert}}</span></div>{{end}}
+
+<div class="felt n-{{len .Opponents}} cur-{{.CurrentColor}}">
+<div class="felt-ring" aria-hidden="true"></div>
 
 <ul class="opps" aria-label="Rivales">
-{{range .Opponents}}<li class="opp{{if .IsActor}} is-actor{{end}}{{if .Danger}} is-danger{{end}}{{if .Eliminated}} is-out{{end}}{{if .IsWinner}} is-winner{{end}}" data-seat="{{.Seat}}">
-<div class="opp-head"><span class="opp-name">{{.Name}}</span>{{if .IsBot}}<span class="tag tag-bot">bot</span>{{end}}</div>
+{{range $i, $o := .Opponents}}<li class="opp slot-{{$i}}{{if .IsActor}} is-actor{{end}}{{if .Danger}} is-danger{{end}}{{if .Eliminated}} is-out{{end}}{{if .IsWinner}} is-winner{{end}}" data-seat="{{.Seat}}">
+<div class="opp-seat">
+<span class="seat-av av-{{.Seat}}" aria-hidden="true">{{if and .IsBot (gt (len .Name) 4)}}{{slice .Name 4 5}}{{else if .Name}}{{slice .Name 0 1}}{{end}}{{if .IsBot}}{{template "boticon"}}{{end}}</span>
+{{if not .Eliminated}}<span class="backs" aria-hidden="true">{{range $k := seq .CardCount}}{{if lt $k 5}}<span class="back-mini"></span>{{end}}{{end}}</span><span class="opp-count" aria-label="{{.CardCount}} carta{{if ne .CardCount 1}}s{{end}}">{{.CardCount}}</span>{{end}}
+</div>
+<div class="opp-head"><span class="opp-name">{{.Name}}</span>{{if .IsBot}}<span class="sr-only"> (bot)</span>{{end}}</div>
 {{if .Eliminated}}<div class="opp-state">ELIMINADO</div>
-{{else}}<div class="opp-hand"><span class="backs" aria-hidden="true">{{range seq .CardCount}}<span class="back-mini"></span>{{end}}</span><span class="opp-count" aria-label="{{.CardCount}} carta{{if ne .CardCount 1}}s{{end}}">{{.CardCount}}</span></div>
-{{if gt $.MercyLimit 0}}<div class="mercy" style="--c: {{.CardCount}}; --max: {{$.MercyLimit}}" aria-hidden="true"><span></span></div>{{end}}
+{{else if gt $.MercyLimit 0}}<div class="mercy" style="--c: {{.CardCount}}; --max: {{$.MercyLimit}}" aria-hidden="true"><span></span></div>
 {{end}}<div class="opp-badges">{{if .IsWinner}}<span class="tag tag-win">gano</span>{{end}}{{if .IsActor}}<span class="tag tag-turn">juega</span>{{end}}{{if .CalledLast}}<span class="tag tag-last">ULTIMA</span>{{end}}{{if .Danger}}<span class="tag tag-danger">peligro</span>{{end}}</div>
 {{if and .Vulnerable (not $.IAmEliminated) (not $.Finished)}}<button type="button" class="btn btn-accuse" hx-post="/r/{{$.RoomCode}}/accuse" hx-vals='{"target": {{.Seat}}}' hx-target="#board" hx-swap="innerHTML" hx-disabled-elt="this" aria-label="Acusar a {{.Name}}: no canto ULTIMA">Acusar</button>{{end}}
 </li>
 {{end}}</ul>
 
-<p class="turn{{if .Me.IsActor}} is-mine{{end}}" role="status">{{if .Finished}}Partida terminada{{else if .Me.IsActor}}<strong>Tu turno</strong>{{if .ChooseColor}}: elige color{{else if .RouletteChoose}}: ruleta{{else if .ChooseSwap}}: elige jugador{{end}}{{else}}Turno de <strong>{{.ActorName}}</strong>{{end}}</p>
-
+{{if .Alert}}<div class="alert alert-{{.AlertKind}}" role="status" aria-live="polite"><span class="alert-ico" aria-hidden="true">{{if eq .AlertKind "out_of_turn"}}<svg viewBox="0 0 24 24" focusable="false"><path d="M13.5 1.5 4 13.5h6.5L9 22.5l10-12.5h-6.5z" fill="currentColor"/></svg>{{else if eq .AlertKind "time_up"}}<svg viewBox="0 0 24 24" focusable="false" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="13" r="8.5"/><path d="M12 8.5V13l3 2M9.5 2h5"/></svg>{{else}}<svg viewBox="0 0 24 24" focusable="false" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M2 21 9 8l3.5 5L15 9l7 12z" fill="currentColor" fill-opacity=".25"/><path d="M8 3l8 8M16 3l-8 8"/></svg>{{end}}</span><span class="alert-text">{{.Alert}}</span></div>{{end}}
 <div class="center cur-{{.CurrentColor}}">
+<div id="dir-arrows" class="dir-arrows {{if lt .Direction 0}}dir-ccw{{else}}dir-cw{{end}}" aria-hidden="true">{{template "dirarrow" "dir-l"}}{{template "dirarrow" "dir-r"}}</div>
 <div class="pile">
 {{with .DrawAnim}}<div class="draw-anim{{if .IsMe}} is-me{{end}}" data-seat="{{.Seat}}" data-count="{{.Count}}" data-per-card-ms="{{.PerCardMs}}" data-delay-ms="{{.DelayMs}}" data-left-ms="{{.LeftMs}}" style="--n: {{.Count}}; --per: {{.PerCardMs}}ms; --delay: {{.DelayMs}}ms; --left: {{.LeftMs}}ms" role="status"><span class="da-text"><strong>{{if .IsMe}}Robas{{else}}{{.Name}} roba{{end}} {{.Count}} cartas</strong></span></div>{{end}}
 <div class="deck" id="deck" role="img" aria-label="Mazo: {{.DrawPileCount}} cartas"><span class="card card-back"></span><span class="deck-count">{{.DrawPileCount}}</span></div>
 <div class="discard"><div class="card card-top c-{{.Top.Color}} k-{{.Top.Kind}}" id="discard-top" data-top-card="{{.Top.ID}}" role="img" aria-label="Tope: {{.Top.Name}}">{{template "cardface" .Top}}</div></div>
 </div>
-<div class="indicators">
-<div class="ind ind-color col-{{.CurrentColor}}"><span class="swatch" aria-hidden="true"><span class="cf-mark mark-{{.CurrentColor}}"></span></span><span class="ind-text"><span class="ind-label">Color</span><strong>{{.CurrentColorES}}</strong></span></div>
-<div class="ind ind-dir {{if lt .Direction 0}}dir-ccw{{else}}dir-cw{{end}}"><span class="ring-wrap" aria-hidden="true"><span class="ring"></span></span><span class="ind-text"><span class="ind-label">Sentido</span><strong>{{if lt .Direction 0}}Antihorario{{else}}Horario{{end}}</strong></span></div>
-{{if gt .PendingDraw 0}}<div class="ind ind-stack" role="status"><strong class="stack-n">+{{.PendingDraw}}</strong><span class="ind-text"><span class="ind-label">Acumulado</span><span>{{if eq .Mode "classic"}}apila cualquier robo{{else}}apila +{{.StackMin}} o mas{{end}}</span></span></div>{{end}}
-</div>
+<p class="turn{{if .Me.IsActor}} is-mine{{end}}" role="status">{{if .Finished}}Partida terminada{{else if .Me.IsActor}}<strong>Tu turno</strong>{{if .ChooseColor}}: elige color{{else if .RouletteChoose}}: ruleta{{else if .ChooseSwap}}: elige jugador{{end}}{{else}}Turno de <strong>{{.ActorName}}</strong>{{end}}</p>
 </div>
 
-<details class="log log-mobile" data-keep="log">
-<summary><span class="log-title">Historial</span> <span class="log-last">{{range $i, $e := .Log}}{{if eq (add $i 1) (len $.Log)}}{{$e.Text}}{{end}}{{end}}</span></summary>
-<ol class="log-list">{{range .Log}}<li>{{.Text}}</li>{{end}}</ol>
-</details>
-<aside class="log log-side" aria-label="Historial">
-<h2 class="log-title">Historial</h2>
-<ol class="log-list">{{range .Log}}<li>{{.Text}}</li>{{end}}</ol>
-</aside>
-
-<div class="me{{if .Me.Danger}} is-danger{{end}}{{if .Me.IsActor}} is-actor{{end}}">
+<div class="me-seat{{if .Me.Danger}} is-danger{{end}}{{if .Me.IsActor}} is-actor{{end}}">
+<span class="seat-av av-{{.Me.Seat}}" aria-hidden="true">{{if .Me.Name}}{{slice .Me.Name 0 1}}{{end}}</span>
 <div class="me-info">
 <span class="me-name">{{.Me.Name}}</span>
 {{if gt .MercyLimit 0}}<span class="me-count" title="Limite: {{.MercyLimit}} cartas"><strong>{{.Me.CardCount}}</strong> / {{.MercyLimit}}</span>
 <span class="mercy mercy-me" style="--c: {{.Me.CardCount}}; --max: {{.MercyLimit}}" role="img" aria-label="{{.Me.CardCount}} cartas de un limite de {{.MercyLimit}}"><span></span></span>{{else}}<span class="me-count"><strong>{{.Me.CardCount}}</strong> cartas</span>{{end}}
-{{if .Me.CalledLast}}<span class="tag tag-last">ULTIMA</span>{{end}}{{if .Me.Danger}}<span class="tag tag-danger">peligro</span>{{end}}
+{{if or .Me.CalledLast .Me.Danger}}<span class="me-tags">{{if .Me.CalledLast}}<span class="tag tag-last">ULTIMA</span>{{end}}{{if .Me.Danger}}<span class="tag tag-danger">peligro</span>{{end}}</span>{{end}}
 </div>
+</div>
+
+<div class="indicators">
+<div class="ind ind-color col-{{.CurrentColor}}"><span class="swatch" aria-hidden="true"><span class="cf-mark mark-{{.CurrentColor}}"></span></span><span class="ind-text"><span class="ind-label">Color</span><strong>{{.CurrentColorES}}</strong></span></div>
+<div class="ind ind-dir {{if lt .Direction 0}}dir-ccw{{else}}dir-cw{{end}}"><svg class="dir-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-3-6.2"/><path d="M17.5 1.8 17 5.8l4 .6"/></svg><span class="ind-text"><span class="ind-label">Sentido</span><strong>{{if lt .Direction 0}}Antihorario{{else}}Horario{{end}}</strong></span></div>
+{{if gt .PendingDraw 0}}<div class="ind ind-stack" role="status"><strong class="stack-n">+{{.PendingDraw}}</strong><span class="ind-text"><span class="ind-label">Acumulado</span><span>{{if eq .Mode "classic"}}apila cualquier robo{{else}}apila +{{.StackMin}} o mas{{end}}</span></span></div>{{end}}
+</div>
+
+<details class="log-drawer" data-keep="log">
+<summary class="log-toggle"><svg class="log-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1.2" fill="currentColor"/><circle cx="3.5" cy="12" r="1.2" fill="currentColor"/><circle cx="3.5" cy="18" r="1.2" fill="currentColor"/></svg><span class="log-word">Historial</span><span class="log-n">{{len .Log}}<span class="sr-only"> eventos</span></span>{{with .Log}}<span class="log-last">{{range $i, $e := $.Log}}{{if eq (add $i 1) (len $.Log)}}{{$e.Text}}{{end}}{{end}}</span>{{end}}</summary>
+<div class="log-panel" role="region" aria-label="Historial de la partida">
+<div class="log-head"><h2 class="log-title">Historial</h2><button type="button" class="btn btn-ghost btn-small log-close" data-close="log">Cerrar</button></div>
+<ol class="log-list">{{range .Log}}<li>{{.Text}}</li>{{end}}</ol>
+</div>
+</details>
+</div>
+
+<div class="me{{if .Me.Danger}} is-danger{{end}}{{if .Me.IsActor}} is-actor{{end}}">
 {{if .Me.Vulnerable}}<p class="warn-last">No cantaste ULTIMA: te pueden acusar. Pulsa ULTIMA!</p>{{end}}
 <div class="hand{{if .MyTurn}} is-turn{{end}}{{if $oot}} is-oot{{end}}" data-keep="hand" data-seat="{{.Me.Seat}}" style="--n: {{len .Hand}}" role="group" aria-label="Tu mano: {{len .Hand}} cartas">
 {{range $i, $c := .Hand}}<button type="button" class="card c-{{$c.Color}} k-{{$c.Kind}}{{if $c.Playable}} playable{{end}}" style="--i: {{$i}}" data-card="{{$c.ID}}" aria-label="{{$c.Name}}{{if and $.MyTurn $c.Playable}}, jugable{{else if $oot}}, fuera de turno: castigo +2{{end}}"{{if or (and $.MyTurn $c.Playable) $oot}} hx-post="/r/{{$.RoomCode}}/play" hx-vals='{"card": {{$c.ID}}}' hx-target="#board" hx-swap="innerHTML" hx-disabled-elt="this"{{else}} disabled{{end}}>{{template "cardface" $c}}</button>
@@ -113,3 +125,11 @@
 {{end}}
 </section>
 {{end}}
+
+{{/* boticon: robot chico sobre el avatar de un bot. */}}
+{{define "boticon"}}<svg class="bot-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="3" r="1.8" fill="currentColor"/><path d="M12 4.5V7M2.5 11.5v4M21.5 11.5v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><rect x="4.5" y="7" width="15" height="13" rx="4" fill="currentColor"/><circle cx="9.3" cy="12.6" r="1.9" fill="#fff"/><circle cx="14.7" cy="12.6" r="1.9" fill="#fff"/><path d="M9.5 16.8h5" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></svg>{{end}}
+
+{{/* dirarrow: flecha curva de sentido de giro (clase dir-l | dir-r). En
+     horario la izquierda sube y la derecha baja; #dir-arrows se espeja en
+     antihorario. */}}
+{{define "dirarrow"}}<svg class="dir-arrow {{.}}" viewBox="0 0 40 120" focusable="false"><path d="M33 112C4 97 4 23 31 9" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round"/><path d="M40 4.5 34.6 16.2 27.6 2.6z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>{{end}}

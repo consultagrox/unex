@@ -1,8 +1,8 @@
 // Avalancha - mejoras progresivas del cliente (archivo externo, compatible
 // con la CSP script-src 'self'). No contiene reglas del juego: solo
-// atajos de teclado, copiar enlace, conservar el estado visual (scroll de la
-// mano, historial abierto) entre los reemplazos de #board por htmx/SSE e
-// interpolar la cuenta regresiva del reloj de partida.
+// atajos de teclado, copiar enlace, abrir/cerrar el historial, conservar el
+// estado visual (scroll de la mano, historial abierto) entre los reemplazos
+// de #board por htmx/SSE e interpolar la cuenta regresiva del reloj.
 (function () {
   'use strict';
 
@@ -50,7 +50,59 @@
     }
   });
 
-  // Recordar scroll de la mano y si el historial movil estaba abierto.
+  // Historial (drawer <details data-keep="log">): el boton Cerrar y la
+  // tecla Escape lo cierran; la apertura pedida por el usuario se anima
+  // (clase is-anim), la restaurada tras un swap no.
+  function logDrawer() {
+    var b = document.getElementById('board');
+    return b ? b.querySelector('details[data-keep="log"]') : null;
+  }
+
+  function closeLog(focus) {
+    var d = logDrawer();
+    if (!d || !d.open) {
+      return false;
+    }
+    d.open = false;
+    saved.log = false;
+    if (focus) {
+      var s = d.querySelector('summary');
+      if (s) {
+        s.focus();
+      }
+    }
+    return true;
+  }
+
+  document.addEventListener('click', function (ev) {
+    var t = ev.target;
+    if (!t || !t.closest) {
+      return;
+    }
+    if (t.closest('[data-close="log"]')) {
+      closeLog(true);
+      return;
+    }
+    var sum = t.closest('details[data-keep="log"] > summary');
+    if (sum) {
+      sum.parentNode.classList.toggle('is-anim', !sum.parentNode.open);
+    }
+  });
+
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Escape' && closeLog(true)) {
+      ev.preventDefault();
+    }
+  });
+
+  function restoreLog(root) {
+    var log = root && root.querySelector ? root.querySelector('[data-keep="log"]') : null;
+    if (log && saved.log && !log.open) {
+      log.open = true;
+    }
+  }
+
+  // Recordar scroll de la mano y si el historial estaba abierto.
   document.addEventListener('scroll', function (ev) {
     var el = ev.target;
     if (el && el.getAttribute && el.getAttribute('data-keep') === 'hand') {
@@ -146,9 +198,15 @@
     if (hand) {
       hand.scrollLeft = saved.hand;
     }
-    var log = root.querySelector('[data-keep="log"]');
-    if (log && saved.log) {
-      log.open = true;
+    restoreLog(root);
+  });
+
+  // Reaplicar el historial abierto apenas se reemplaza #board (antes del
+  // primer pintado; htmx:load llega recien al asentar).
+  document.addEventListener('htmx:afterSwap', function (ev) {
+    var t = (ev.detail && ev.detail.target) || ev.target;
+    if (t && t.id === 'board') {
+      restoreLog(t);
     }
   });
 

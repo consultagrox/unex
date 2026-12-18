@@ -1465,3 +1465,220 @@ func TestV3LargeState(t *testing.T) {
 		t.Fatalf("estado grande releido incompleto")
 	}
 }
+
+// v4: reglas opcionales 7/0 al crear la sala (encendidas y apagadas).
+func TestCreateRoomHouseRules(t *testing.T) {
+	s, _ := openTemp(t)
+	ctx := context.Background()
+
+	def := DefaultRoomConfig()
+	if def.Rule7Swap || def.Rule0Rotate {
+		t.Fatalf("las reglas deben venir apagadas por defecto: %+v", def)
+	}
+	cases := []struct {
+		code string
+		cfg  RoomConfig
+	}{
+		{"RULN", RoomConfig{GameMode: ModeNoMercy, MatchTimerMinutes: 15, OutOfTurnPenalty: true}},
+		{"RULY", RoomConfig{GameMode: ModeNoMercy, MatchTimerMinutes: 15, OutOfTurnPenalty: true,
+			Rule7Swap: true, Rule0Rotate: true}},
+		{"RUL7", RoomConfig{GameMode: ModeClassic, MatchTimerMinutes: 0, Rule7Swap: true}},
+		{"RUL0", RoomConfig{GameMode: ModeClassic, MatchTimerMinutes: 10, Rule0Rotate: true}},
+	}
+	for _, c := range cases {
+		sess := mustSession(t, s, "rules-"+c.code)
+		room, _, err := s.CreateRoom(ctx, c.code, sess.ID, "Ana", c.cfg)
+		if err != nil {
+			t.Fatalf("%s: %v", c.code, err)
+		}
+		if room.Config != c.cfg {
+			t.Fatalf("%s: config devuelta = %+v", c.code, room.Config)
+		}
+		got, err := s.GetRoomByCode(ctx, c.code)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.Config != c.cfg {
+			t.Fatalf("%s: config leida = %+v, se esperaba %+v", c.code, got.Config, c.cfg)
+		}
+		var r7, r0 int
+		if err := s.db.QueryRowContext(ctx,
+			`SELECT rule_7_swap, rule_0_rotate FROM rooms WHERE code = ?`, c.code).Scan(&r7, &r0); err != nil {
+			t.Fatal(err)
+		}
+		if r7 != boolToInt(c.cfg.Rule7Swap) || r0 != boolToInt(c.cfg.Rule0Rotate) {
+			t.Fatalf("%s: columnas = %d/%d", c.code, r7, r0)
+		}
+	}
+}
+
+// v4: UpdateRoomConfig enciende y apaga las reglas opcionales.
+func TestUpdateRoomConfigHouseRules(t *testing.T) {
+	s, _ := openTemp(t)
+	ctx := context.Background()
+	room, _ := newRoom(t, s, "URUL")
+
+	on := DefaultRoomConfig()
+	on.Rule7Swap = true
+	on.Rule0Rotate = true
+	r, err := s.UpdateRoomConfig(ctx, room.ID, on)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Config != on {
+		t.Fatalf("config devuelta = %+v", r.Config)
+	}
+	got, err := s.GetRoomByCode(ctx, "URUL")
+	if err != nil || got.Config != on {
+		t.Fatalf("config leida = %+v (%v)", got.Config, err)
+	}
+
+	only0 := on
+	only0.Rule7Swap = false
+	if _, err := s.UpdateRoomConfig(ctx, room.ID, only0); err != nil {
+		t.Fatal(err)
+	}
+	got, err = s.GetRoomByCode(ctx, "URUL")
+	if err != nil || got.Config != only0 {
+		t.Fatalf("config leida = %+v (%v), se esperaba %+v", got.Config, err, only0)
+	}
+
+	off := DefaultRoomConfig()
+	if _, err := s.UpdateRoomConfig(ctx, room.ID, off); err != nil {
+		t.Fatal(err)
+	}
+	got, err = s.GetRoomByCode(ctx, "URUL")
+	if err != nil || got.Config != off {
+		t.Fatalf("config leida = %+v (%v), se esperaba %+v", got.Config, err, off)
+	}
+}
+
+// v4: los CHECK de 003 rechazan valores fuera de {0,1} via SQL crudo.
+func TestHouseRulesChecksInSQL(t *testing.T) {
+	s, _ := openTemp(t)
+	ctx := context.Background()
+	room, _ := newRoom(t, s, "RCHK")
+	for _, col := range []string{"rule_7_swap", "rule_0_rotate"} {
+		for _, v := range []any{2, -1, "si"} {
+			if _, err := s.db.ExecContext(ctx,
+				`UPDATE rooms SET `+col+` = ? WHERE id = ?`, v, room.ID); err == nil {
+				t.Fatalf("%s = %v: se esperaba error de CHECK/STRICT", col, v)
+			}
+		}
+		if _, err := s.db.ExecContext(ctx,
+			`INSERT INTO rooms (code, status, `+col+`, created_at, updated_at)
+			 VALUES ('RBAD', 'lobby', 2, 1, 1)`); err == nil {
+			t.Fatalf("INSERT %s = 2: se esperaba error de CHECK", col)
+		}
+	}
+	got, err := s.GetRoomByCode(ctx, "RCHK")
+	if err != nil || got.Config.Rule7Swap || got.Config.Rule0Rotate {
+		t.Fatalf("la sala cambio tras los rechazos: %+v (%v)", got.Config, err)
+	}
+}
+
+// v4: una BD v3 (migraciones hasta 002) con salas migra a 003; las salas
+// quedan con las reglas apagadas y conservan su configuracion. Reabrir es
+// idempotente.
+func TestMigrateToHouseRules(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "v3.db")
+	ctx := context.Background()
+
+	old, err := openUpTo(path, 2)
+	if err != nil {
+		t.Fatalf("abrir v3: %v", err)
+	}
+	var cols int
+	if err := old.db.QueryRowContext(ctx,
+		`SELECT COUNT(*) FROM pragma_table_info('rooms')
+		  WHERE name IN ('rule_7_swap', 'rule_0_rotate')`).Scan(&cols); err != nil {
+		t.Fatal(err)
+	}
+	if cols != 0 {
+		t.Fatal("la BD v3 no deberia tener columnas de reglas opcionales")
+	}
+	sess := mustSession(t, old, "v3host")
+	classic := RoomConfig{GameMode: ModeClassic, MatchTimerMinutes: 5, OutOfTurnPenalty: false}
+	if _, err := old.db.ExecContext(ctx,
+		`INSERT INTO rooms (code, status, game_mode, match_timer_minutes, out_of_turn_penalty,
+		                    created_at, updated_at)
+		 VALUES ('V3NM', 'lobby', 'no_mercy', 15, 1, 10, 20),
+		        ('V3CL', 'finished', 'classic', 5, 0, 10, 20)`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := old.db.ExecContext(ctx,
+		`INSERT INTO players (room_id, session_id, name, is_bot, seat, created_at)
+		 SELECT id, ?, 'Ana', 0, 0, 10 FROM rooms WHERE code = 'V3NM'`, sess.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := old.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	for round := 1; round <= 2; round++ {
+		s, err := Open(path)
+		if err != nil {
+			t.Fatalf("abrir v4 (vuelta %d): %v", round, err)
+		}
+		var n int
+		if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM schema_migrations`).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		migs, _ := listMigrations()
+		if n != len(migs) || n < 3 {
+			t.Fatalf("vuelta %d: schema_migrations = %d, se esperaban %d", round, n, len(migs))
+		}
+		var strict int
+		if err := s.db.QueryRowContext(ctx,
+			`SELECT strict FROM pragma_table_list WHERE name = 'rooms'`).Scan(&strict); err != nil {
+			t.Fatal(err)
+		}
+		if strict != 1 {
+			t.Fatal("rooms dejo de ser STRICT")
+		}
+		var bad int
+		if err := s.db.QueryRowContext(ctx,
+			`SELECT COUNT(*) FROM rooms WHERE rule_7_swap <> 0 OR rule_0_rotate <> 0`).Scan(&bad); err != nil {
+			t.Fatal(err)
+		}
+		if bad != 0 {
+			t.Fatalf("vuelta %d: %d salas con reglas encendidas tras migrar", round, bad)
+		}
+		nm, err := s.GetRoomByCode(ctx, "V3NM")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if nm.Config != DefaultRoomConfig() {
+			t.Fatalf("vuelta %d: sala no_mercy migrada = %+v", round, nm.Config)
+		}
+		cl, err := s.GetRoomByCode(ctx, "V3CL")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if cl.Config != classic || cl.Status != RoomFinished {
+			t.Fatalf("vuelta %d: sala classic migrada = %+v", round, cl)
+		}
+		players, err := s.ListPlayers(ctx, nm.ID)
+		if err != nil || len(players) != 1 {
+			t.Fatalf("vuelta %d: jugadores tras migrar = %v (%v)", round, players, err)
+		}
+		// Tras migrar, las salas viejas aceptan las reglas nuevas.
+		if round == 1 {
+			on := classic
+			on.Rule0Rotate = true
+			if _, err := s.UpdateRoomConfig(ctx, cl.ID, on); err != nil {
+				t.Fatal(err)
+			}
+			got, err := s.GetRoomByCode(ctx, "V3CL")
+			if err != nil || got.Config != on {
+				t.Fatalf("config tras actualizar = %+v (%v)", got.Config, err)
+			}
+			if _, err := s.UpdateRoomConfig(ctx, cl.ID, classic); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := s.Close(); err != nil {
+			t.Fatal(err)
+		}
+	}
+}

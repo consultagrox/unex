@@ -38,6 +38,8 @@ type RoomConfig struct {
 	GameMode          string // ModeClassic | ModeNoMercy
 	MatchTimerMinutes int    // uno de TimerOptions
 	OutOfTurnPenalty  bool   // castigo por tirar fuera de turno
+	Rule7Swap         bool   // v4: regla opcional 7 intercambia mano (default false)
+	Rule0Rotate       bool   // v4: regla opcional 0 rota manos (default false)
 }
 
 // DefaultRoomConfig devuelve la configuracion por defecto.

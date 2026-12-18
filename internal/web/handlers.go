@@ -41,6 +41,7 @@ const (
 	msgNoBotNames    = "No quedan nombres de bot disponibles."
 	msgBadForm       = "Formulario invalido."
 	msgBadConfig     = "Configuracion de sala invalida: elige un modo y un tiempo de la lista."
+	msgBadRules      = "Configuracion de sala invalida: las reglas 7 y 0 solo se activan con el valor 1."
 	msgTimeUp        = "Se acabo el tiempo."
 	maxNameLen       = 16
 	roomCodeLen      = 5
@@ -155,6 +156,8 @@ func homeData(r *http.Request, errMsg, code string) view.Home {
 		ModeOptions:      modeOptions(cfg.GameMode),
 		TimerOptions:     timerOptions(cfg.MatchTimerMinutes),
 		OutOfTurnPenalty: cfg.OutOfTurnPenalty,
+		Rule7Swap:        cfg.Rule7Swap,
+		Rule0Rotate:      cfg.Rule0Rotate,
 	}
 }
 
@@ -165,6 +168,10 @@ func homeData(r *http.Request, errMsg, code string) view.Home {
 //	penalty "1" activa el castigo por precoz. Un checkbox desmarcado no se
 //	        envia: el castigo se apaga solo si viene penalty_present=1 sin
 //	        penalty; si no viene ninguno de los dos se conserva base.
+//	rule7   "1" activa la regla opcional "7 intercambia mano" (v4).
+//	rule0   "1" activa la regla opcional "0 rota manos" (v4). Igual que
+//	        penalty: con rules_present=1 el campo ausente apaga la regla;
+//	        sin rules_present se conserva base.
 //
 // Cualquier valor fuera de esas opciones es un error (validacion estricta).
 func parseRoomConfig(r *http.Request, base store.RoomConfig) (store.RoomConfig, error) {
@@ -202,7 +209,34 @@ func parseRoomConfig(r *http.Request, base store.RoomConfig) (store.RoomConfig, 
 	case hasPresent:
 		cfg.OutOfTurnPenalty = false
 	}
+	_, hasRules := r.PostForm["rules_present"]
+	if hasRules && r.PostFormValue("rules_present") != "1" {
+		return base, errors.New(msgBadRules)
+	}
+	var ok bool
+	if cfg.Rule7Swap, ok = parseRuleFlag(r, "rule7", hasRules, cfg.Rule7Swap); !ok {
+		return base, errors.New(msgBadRules)
+	}
+	if cfg.Rule0Rotate, ok = parseRuleFlag(r, "rule0", hasRules, cfg.Rule0Rotate); !ok {
+		return base, errors.New(msgBadRules)
+	}
 	return cfg, nil
+}
+
+// parseRuleFlag lee un checkbox de regla opcional: presente con "1" -> true;
+// ausente con present -> false; ausente sin present -> prev. Cualquier otro
+// valor es invalido (ok false).
+func parseRuleFlag(r *http.Request, field string, present, prev bool) (val, ok bool) {
+	if _, has := r.PostForm[field]; has {
+		if r.PostFormValue(field) != "1" {
+			return prev, false
+		}
+		return true, true
+	}
+	if present {
+		return false, true
+	}
+	return prev, true
 }
 
 // homeError responde un error de los formularios de inicio: flash para htmx
@@ -498,14 +532,16 @@ func (s *Server) handleAddBot(w http.ResponseWriter, r *http.Request) {
 }
 
 // handleConfig cambia la configuracion de la sala (solo anfitrion, con la
-// sala en espera o con la partida terminada).
+// sala en espera o con la partida terminada). Un miembro que no es anfitrion
+// recibe 403 y un formulario invalido 400 (flash en ambos casos; htmx hace el
+// swap de 4xx sobre #flash segun htmx-config).
 func (s *Server) handleConfig(w http.ResponseWriter, r *http.Request) {
 	room, me, ok := s.member(w, r)
 	if !ok {
 		return
 	}
 	if me.ID != room.HostPlayerID {
-		s.flash(w, r, http.StatusOK, msgOnlyHost)
+		s.flash(w, r, http.StatusForbidden, msgOnlyHost)
 		return
 	}
 	if room.Status == store.RoomPlaying {
@@ -514,7 +550,7 @@ func (s *Server) handleConfig(w http.ResponseWriter, r *http.Request) {
 	}
 	cfg, err := parseRoomConfig(r, room.Config)
 	if err != nil {
-		s.flash(w, r, http.StatusOK, err.Error())
+		s.flash(w, r, http.StatusBadRequest, err.Error())
 		return
 	}
 	_, err = s.st.UpdateRoomConfig(r.Context(), room.ID, cfg)
@@ -593,6 +629,8 @@ func (s *Server) startGame(w http.ResponseWriter, r *http.Request, room store.Ro
 		Mode:             engine.Mode(cfg.GameMode),
 		OutOfTurnPenalty: cfg.OutOfTurnPenalty,
 		TimerMinutes:     cfg.MatchTimerMinutes,
+		Rule7Swap:        cfg.Rule7Swap,
+		Rule0Rotate:      cfg.Rule0Rotate,
 		NowMs:            s.nowMs(),
 	}
 	g, evs, err := engine.NewGame(inits, opts, newRNG())

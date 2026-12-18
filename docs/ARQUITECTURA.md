@@ -336,3 +336,37 @@ mecanicas nuevas: solo cartas que reutilizan reglas existentes.
   resto directo).
 - Los estaticos se sirven con `Cache-Control: max-age=3600`: al cambiar CSS o
   JS hay que subir el `?v=N` de `home.html` y `room.html`.
+
+## v4: reglas opcionales 7/0 y mesa radial (fuente de verdad)
+
+Prevalece sobre las secciones anteriores donde se contradigan.
+
+### Reglas opcionales de sala (apagadas por defecto)
+
+- `rooms.rule_7_swap` y `rooms.rule_0_rotate` (INTEGER 0/1, default 0).
+  Formulario: `rule7` / `rule0` con valor "1" (checkbox) y hidden
+  `rules_present=1` (ausente con rules_present = apagado; sin nada = default).
+- Se aplican en CUALQUIER modo (son interruptores de la sala). Con la regla
+  apagada, el 7 o el 0 es un numero comun sin efecto.
+- `engine.Options.Rule7Swap/Rule0Rotate` -> `Game.House`. `Game.House == nil`
+  (estado anterior a v4) conserva el comportamiento viejo: 7/0 activos en
+  no_mercy e inactivos en classic. `Rule7Active()` / `Rule0Active()` deciden.
+- Los bots respetan las reglas (sin fase choose_swap si la regla esta apagada).
+- UI: la tarjeta de modo Extremo ya no dice "7 intercambia, 0 rota"; se
+  muestran badges solo si estan activas (formulario, resumen de sala y barra
+  de partida).
+
+### Reloj y pausa
+
+Sin cambios de regla: `paused_until` se extiende en todo robo de 2+ cartas
+(acumulado, ruleta de color, robo obligatorio multiple, acusacion, castigo
+por precoz). Los tests deben cubrir explicitamente la ruleta de color.
+
+### Mesa (UI)
+
+Mesa circular/radial verde esmeralda con anillo y flechas de sentido de giro
+alrededor del mazo y el descarte; rivales en arco alrededor de la mesa (chip
+con avatar de iniciales, contador y barra hacia el limite); jugador propio
+abajo; historial en un drawer colapsable. Diseno de cartas sin cambios.
+Anclas de animacion obligatorias se mantienen: `li.opp[data-seat]`, `#deck`,
+`#discard-top[data-top-card]`, `.hand[data-seat]`, `#anim-meta`.

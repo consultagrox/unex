@@ -7,7 +7,8 @@
 //   - htmx:beforeSwap (respuestas de POST con destino #board) y
 //     htmx:sseBeforeMessage (eventos SSE; la extension no dispara
 //     beforeSwap) guardan una foto: rectangulos de la mano, del tope, del
-//     mazo y de los chips de rivales, conteos y version.
+//     mazo y de los avatares de los rivales (li.opp .seat-av), conteos y
+//     version.
 //   - htmx:afterSwap (ambos caminos; el DOM nuevo aun no se pinto): oculta
 //     los destinos, inicia el FLIP del reacomodo de la mano y la sacudida +
 //     destello rojo por precoz, y encola los vuelos.
@@ -142,10 +143,20 @@
     each(b.querySelectorAll('li.opp[data-seat]'), function (li) {
       s.opps[li.getAttribute('data-seat')] = { box: chipBox(li), count: oppCount(li) };
     });
-    var opps = b.querySelector('.opps');
-    if (opps) {
-      var ob = box(opps);
-      s.oppsBox = { cx: ob.cx, cy: ob.cy, w: 26, h: 26 * 1.45, a: 0 };
+    // Origen de cartas que llegan de otras manos (7 o 0): el punto medio
+    // de los avatares de los rivales en el arco.
+    var n = 0;
+    var sx = 0;
+    var sy = 0;
+    for (var k in s.opps) {
+      if (Object.prototype.hasOwnProperty.call(s.opps, k)) {
+        n++;
+        sx += s.opps[k].box.cx;
+        sy += s.opps[k].box.cy;
+      }
+    }
+    if (n > 0) {
+      s.oppsBox = { cx: sx / n, cy: sy / n, w: 26, h: 26 * 1.45, a: 0 };
     }
     return s;
   }
@@ -160,9 +171,10 @@
     return c ? num(c.textContent) : -1;
   }
 
-  // Punto de llegada/salida de cartas en el chip de un rival.
+  // Punto de llegada/salida de cartas en el chip de un rival: su avatar
+  // (mesa v4, rivales en arco alrededor del anillo).
   function chipBox(li) {
-    var anchor = li.querySelector('.opp-hand') || li;
+    var anchor = li.querySelector('.seat-av') || li;
     var b = box(anchor);
     return { cx: b.cx, cy: b.cy, w: 26, h: 26 * 1.45, a: 0 };
   }

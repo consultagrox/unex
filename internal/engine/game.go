@@ -47,6 +47,7 @@ func NewGame(players []PlayerInit, opts Options, rng *rand.Rand) (*Game, []Event
 		Mode:             mode,
 		OutOfTurnPenalty: opts.OutOfTurnPenalty,
 		Clock:            Clock{RefMs: opts.NowMs},
+		House:            &HouseRules{Rule7Swap: opts.Rule7Swap, Rule0Rotate: opts.Rule0Rotate},
 	}
 	if opts.TimerMinutes > 0 {
 		g.Clock.Enabled = true
@@ -87,6 +88,24 @@ func (g *Game) GameMode() Mode {
 		return g.Mode
 	}
 	return DefaultMode
+}
+
+// Rule7Active indica si la regla opcional "7 intercambia mano" esta activa.
+// Sin House (estado anterior a v4) se activa solo en no_mercy.
+func (g *Game) Rule7Active() bool {
+	if g.House != nil {
+		return g.House.Rule7Swap
+	}
+	return g.GameMode() == ModeNoMercy
+}
+
+// Rule0Active indica si la regla opcional "0 rota manos" esta activa.
+// Sin House (estado anterior a v4) se activa solo en no_mercy.
+func (g *Game) Rule0Active() bool {
+	if g.House != nil {
+		return g.House.Rule0Rotate
+	}
+	return g.GameMode() == ModeNoMercy
 }
 
 // MercyLimit devuelve la cantidad de cartas en mano con la que un jugador
@@ -215,6 +234,10 @@ func (g *Game) Clone() *Game {
 	if g.LastPenalty != nil {
 		pi := *g.LastPenalty
 		c.LastPenalty = &pi
+	}
+	if g.House != nil {
+		h := *g.House
+		c.House = &h
 	}
 	if g.Winners != nil {
 		c.Winners = append([]int(nil), g.Winners...)

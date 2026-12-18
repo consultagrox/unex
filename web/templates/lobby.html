@@ -11,7 +11,7 @@
 
 <section class="cfg-box" aria-labelledby="h-cfg">
 <h2 class="cfg-title" id="h-cfg">Configuracion</h2>
-<p class="room-config sr-only" data-mode="{{.Config.Mode}}">Modo <strong>{{.Config.ModeLabel}}</strong> - Tiempo <strong>{{.Config.TimerLabel}}</strong> - Castigo fuera de turno <strong>{{if .Config.OutOfTurnPenalty}}si{{else}}no{{end}}</strong>{{if gt .Config.MercyLimit 0}} - Eliminacion con {{.Config.MercyLimit}} cartas{{else}} - Sin eliminacion{{end}}</p>
+<p class="room-config sr-only" data-mode="{{.Config.Mode}}">Modo <strong>{{.Config.ModeLabel}}</strong> - Tiempo <strong>{{.Config.TimerLabel}}</strong> - Castigo fuera de turno <strong>{{if .Config.OutOfTurnPenalty}}si{{else}}no{{end}}</strong>{{if gt .Config.MercyLimit 0}} - Eliminacion con {{.Config.MercyLimit}} cartas{{else}} - Sin eliminacion{{end}}{{if .Config.Rule7Swap}} - Regla 7 intercambia mano{{end}}{{if .Config.Rule0Rotate}} - Regla 0 rota manos{{end}}</p>
 {{if .CanConfig}}
 <form class="config-form" hx-post="/r/{{.RoomCode}}/config" hx-trigger="change" hx-sync="this:replace" hx-target="#board" hx-swap="innerHTML">
 {{template "configfields" .Config}}
@@ -23,7 +23,7 @@
 
 <h2 class="players-title">Jugadores <span class="count">{{len .Players}} / {{.MaxPlayers}}</span></h2>
 <ul class="players">
-{{range .Players}}<li class="player{{if .IsMe}} is-me{{end}}"><span class="avatar{{if .IsBot}} avatar-bot{{end}}" aria-hidden="true">{{if .Name}}{{slice .Name 0 1}}{{end}}</span><span class="player-name">{{.Name}}</span>{{if .IsHost}}<span class="tag tag-host">anfitrion</span>{{end}}{{if .IsBot}}<span class="tag tag-bot">bot</span>{{end}}{{if .IsMe}}<span class="tag tag-me">tu</span>{{end}}</li>
+{{range .Players}}<li class="player{{if .IsMe}} is-me{{end}}"><span class="avatar av-{{.Seat}}{{if .IsBot}} avatar-bot{{end}}" aria-hidden="true">{{if .Name}}{{slice .Name 0 1}}{{end}}</span><span class="player-name">{{.Name}}</span>{{if .IsHost}}<span class="tag tag-host">anfitrion</span>{{end}}{{if .IsBot}}<span class="tag tag-bot">bot</span>{{end}}{{if .IsMe}}<span class="tag tag-me">tu</span>{{end}}</li>
 {{end}}{{range seq (sub .MaxPlayers (len .Players))}}<li class="player is-empty" aria-hidden="true"><span class="avatar"></span><span class="player-name">Libre</span></li>
 {{end}}</ul>
 

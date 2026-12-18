@@ -73,6 +73,8 @@ func viewConfig(cfg store.RoomConfig) view.RoomConfig {
 		TimerMinutes:     cfg.MatchTimerMinutes,
 		TimerLabel:       timerLabel(cfg.MatchTimerMinutes),
 		OutOfTurnPenalty: cfg.OutOfTurnPenalty,
+		Rule7Swap:        cfg.Rule7Swap,
+		Rule0Rotate:      cfg.Rule0Rotate,
 		MercyLimit:       limit,
 		ModeOptions:      modeOptions(cfg.GameMode),
 		TimerOptions:     timerOptions(cfg.MatchTimerMinutes),
@@ -354,6 +356,8 @@ func buildTable(code string, version int64, g *engine.Game, mySeat int, isHost b
 		Mode:             string(g.GameMode()),
 		ModeLabel:        modeLabel(string(g.GameMode())),
 		OutOfTurnPenalty: g.OutOfTurnPenalty,
+		Rule7Swap:        g.Rule7Active(),
+		Rule0Rotate:      g.Rule0Active(),
 		ServerNowMs:      nowMs,
 	}
 	if actor >= 0 && actor < n {

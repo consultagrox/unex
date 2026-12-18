@@ -352,16 +352,14 @@ func (t *tx) play(seat, id int) {
 		g.CurrentColor = card.Color
 	}
 
-	classic := g.GameMode() == ModeClassic
 	switch card.Kind {
 	case KindNumber:
+		// v4: el 7 y el 0 solo tienen efecto si su regla opcional esta
+		// activa; si no, son numeros comunes (en cualquier modo).
 		switch {
-		case classic:
-			// En classic el 7 y el 0 son numeros comunes.
-			t.advance(1)
-		case card.Number == 7:
+		case card.Number == 7 && g.Rule7Active():
 			g.Phase = PhaseChooseSwap
-		case card.Number == 0:
+		case card.Number == 0 && g.Rule0Active():
 			t.rotate(seat)
 			t.advance(1)
 		default:

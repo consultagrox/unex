@@ -72,12 +72,20 @@ Ruleta de color.
 - Acumulacion **estricta**: solo una carta de robo de igual o mayor valor
   (+2, +4, +6, +8, +10).
 - **Robo obligatorio**: robas de a una hasta obtener una carta jugable.
-- **7**: intercambias tu mano completa con quien elijas.
-- **0**: todas las manos pasan al siguiente jugador en el sentido de giro.
 - **Ruleta de color**: el siguiente elige un color y revela cartas hasta encontrarlo.
 - **Descartar todo**: descartas ademas todas las cartas de ese color de tu mano.
 - **Salta a todos**: vuelves a jugar.
 - **Regla de Piedad**: con 30 o mas cartas en mano quedas eliminado al instante.
+
+### Reglas opcionales (cualquier modo, apagadas por defecto)
+
+Se activan al crear la sala o en el lobby:
+
+- **7 intercambia**: al jugar un 7 intercambias tu mano completa con quien elijas.
+- **0 rota**: al jugar un 0 todas las manos pasan al siguiente jugador en el
+  sentido de giro.
+
+Con la regla apagada, el 7 y el 0 son numeros comunes.
 
 Gana quien se queda primero sin cartas, el ultimo vivo o quien gane por tiempo.
 
@@ -203,9 +211,9 @@ go test ./... -count=1 -cover
 
 | Paquete | Tests | Cobertura | Que cubre |
 |---|---|---|---|
-| `internal/engine` | 79 | 98.1% | mazos de 108 y 176, acumulacion en ambos modos (incluida Reversa +8), Piedad a 30, 7/0, ruleta, descartar todo, salta a todos, robo obligatorio, ULTIMA y acusacion, castigo por precoz, reloj y pausa, fin por tiempo y empates |
-| `internal/store` | 27 | 78.9% | migraciones (incluida la de v1 a v2), WAL, restricciones, transacciones, concurrencia (20 escrituras simultaneas) |
-| `internal/web` | 25 | 78.9% | flujo de salas, permisos, CSRF, SSE, partidas completas por HTTP en ambos modos, reloj con tiempo falso, fuera de turno, metadatos de animacion, que no se filtren cartas ajenas |
+| `internal/engine` | 88 | 98.1% | mazos de 108 y 176, acumulacion en ambos modos (incluida Reversa +8), Piedad a 30, reglas opcionales 7/0 en ambos modos, ruleta, descartar todo, salta a todos, robo obligatorio, ULTIMA y acusacion, castigo por precoz, reloj y pausa, fin por tiempo y empates |
+| `internal/store` | 31 | 79.0% | migraciones (incluida la de v1 a v2), WAL, restricciones, transacciones, concurrencia (20 escrituras simultaneas) |
+| `internal/web` | 31 | 79.2% | flujo de salas, permisos, CSRF, SSE, partidas completas por HTTP en ambos modos, reloj con tiempo falso, fuera de turno, metadatos de animacion, que no se filtren cartas ajenas |
 
 Ademas, el motor simula cientos de partidas completas solo con bots en cada
 modo (con y sin reloj) y verifica invariantes tras cada accion: total de cartas
@@ -230,6 +238,9 @@ separadas y contratos definidos de antemano (`internal/engine/types.go`,
 Version 1: reglas del modo Extremo, salas, bots y SSE.
 Version 2: modos Clasico/Extremo, Piedad a 30, reloj con pausa, castigo por
 precoz, configuracion de sala y rediseno de las cartas con iconos SVG.
+Version 4: reglas opcionales 7 intercambia / 0 rota (apagadas por defecto,
+en cualquier modo), mesa radial verde con anillo y flechas de sentido, rivales
+en arco con avatar e historial en panel desplegable.
 Version 3: mazo Extremo de 176 (numeros 0-10 y Reversa +8), nueva identidad
 de cartas (cantos oscuros, cristal hexagonal, esquinas dobles) y animaciones
 realistas de cartas.

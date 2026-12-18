@@ -63,6 +63,8 @@ type Table struct {
 	Mode             string // "classic" | "no_mercy"
 	ModeLabel        string // "Clasico" | "Extremo"
 	OutOfTurnPenalty bool   // si true, las cartas propias son clicables aunque no sea tu turno (castigo +2)
+	Rule7Swap        bool   // v4: badge "7 intercambia"
+	Rule0Rotate      bool   // v4: badge "0 rota"
 
 	// Reloj de partida (el servidor es la fuente de verdad; app.js solo
 	// interpola la cuenta regresiva entre actualizaciones).
@@ -153,7 +155,9 @@ type RoomConfig struct {
 	TimerMinutes     int
 	TimerLabel       string // "Sin limite" | "15 min"
 	OutOfTurnPenalty bool
-	MercyLimit       int // 30 o 0
+	Rule7Swap        bool // v4
+	Rule0Rotate      bool // v4
+	MercyLimit       int  // 30 o 0
 	ModeOptions      []Option
 	TimerOptions     []Option
 }
@@ -195,6 +199,8 @@ type Home struct {
 	ModeOptions      []Option
 	TimerOptions     []Option
 	OutOfTurnPenalty bool // default true
+	Rule7Swap        bool // v4: default false
+	Rule0Rotate      bool // v4: default false
 }
 
 // Board es el contenido intercambiable de la sala: exactamente uno de Lobby

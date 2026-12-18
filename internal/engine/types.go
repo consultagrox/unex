@@ -34,8 +34,8 @@ const (
 type Mode string
 
 const (
-	ModeClassic Mode = "classic"  // mazo estandar de 108, sin eliminacion, sin 7/0, stacking libre
-	ModeNoMercy Mode = "no_mercy" // mazo extendido de 176, Piedad a 30, 7/0, stacking estricto
+	ModeClassic Mode = "classic"  // mazo estandar de 108, sin eliminacion, stacking libre (7/0 segun HouseRules)
+	ModeNoMercy Mode = "no_mercy" // mazo extendido de 176, Piedad a 30, stacking estricto (7/0 segun HouseRules)
 	DefaultMode      = ModeNoMercy
 )
 
@@ -48,6 +48,16 @@ type Options struct {
 	OutOfTurnPenalty bool  // tirar carta fuera de turno: carta devuelta y +OutOfTurnPenal
 	TimerMinutes     int   // 0 = sin limite; si no, duracion total de la partida
 	NowMs            int64 // reloj del servidor (unix ms) al crear la partida
+	Rule7Swap        bool  // v4: regla opcional "7 intercambia mano" (cualquier modo)
+	Rule0Rotate      bool  // v4: regla opcional "0 rota manos" (cualquier modo)
+}
+
+// HouseRules son las reglas opcionales de la sala (v4). En Game es un
+// puntero: nil significa estado anterior a v4 y conserva el comportamiento
+// viejo (7 y 0 activos en no_mercy, inactivos en classic).
+type HouseRules struct {
+	Rule7Swap   bool `json:"r7,omitempty"`
+	Rule0Rotate bool `json:"r0,omitempty"`
 }
 
 // Clock es el reloj de partida. El servidor es la unica fuente de verdad: el
@@ -194,6 +204,7 @@ type Game struct {
 	LastPenalty      *PenaltyInfo `json:"last_oot,omitempty"`  // v3: ultimo castigo por precoz
 	Winners          []int        `json:"winners,omitempty"`   // empate por tiempo: todos los ganadores (Winner = Winners[0])
 	EndReason        string       `json:"end,omitempty"`       // EndEmptyHand | EndLastAlive | EndTimeUp
+	House            *HouseRules  `json:"house,omitempty"`     // v4: reglas opcionales 7/0 (nil = legado)
 }
 
 // ActionType identifica la accion que envia un jugador.
@@ -295,6 +306,8 @@ var (
 //   func (g *Game) RemainingMs(nowMs int64) int64
 //       Tiempo restante a nowMs sin mutar (para mostrar). -1 si no hay reloj.
 //   func (g *Game) Paused(nowMs int64) bool
+//   func (g *Game) Rule7Active() bool   // v4: House.Rule7Swap; si House nil: modo no_mercy
+//   func (g *Game) Rule0Active() bool   // v4: House.Rule0Rotate; si House nil: modo no_mercy
 //   func (g *Game) MercyLimit() int
 //       30 en no_mercy, 0 (sin limite) en classic.
 //   func (g *Game) GameMode() Mode   // Mode con default para estados viejos

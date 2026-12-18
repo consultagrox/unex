@@ -89,20 +89,24 @@ type simStats struct {
 	ends                                 map[string]int
 }
 
-// runSim juega partidas completas de bots en el modo dado (2..6 jugadores).
+// runSim juega partidas completas de bots en el modo dado (2..6 jugadores)
+// con las reglas opcionales 7/0 dadas (v4).
 // Si timerMin > 0 la partida tiene reloj y el tiempo avanza 1-3 s por accion.
 // Si una partida no termina en maxActions (ciclo sin salida), se le pone un
 // reloj de 1 ms y se cierra con Tick (cuenta en forcedByTime).
-func runSim(t *testing.T, mode Mode, games, maxActions, timerMin int, seedBase uint64) simStats {
+func runSim(t *testing.T, mode Mode, house HouseRules, games, maxActions, timerMin int, seedBase uint64) simStats {
 	t.Helper()
 	st := simStats{games: games, kinds: map[EventType]int{}, ends: map[string]int{}}
 	for i := 0; i < games; i++ {
 		n := MinPlayers + i%(MaxPlayers-MinPlayers+1)
 		rng := rand.New(rand.NewPCG(seedBase+uint64(i)+1, uint64(i)*31+7))
 		now := int64(1_700_000_000_000)
-		g, _, err := NewGame(botInits(n), Options{Mode: mode, TimerMinutes: timerMin, NowMs: now}, rng)
+		g, _, err := NewGame(botInits(n), Options{Mode: mode, TimerMinutes: timerMin, NowMs: now, Rule7Swap: house.Rule7Swap, Rule0Rotate: house.Rule0Rotate}, rng)
 		if err != nil {
 			t.Fatal(err)
+		}
+		if g.House == nil || *g.House != house || g.Rule7Active() != house.Rule7Swap || g.Rule0Active() != house.Rule0Rotate {
+			t.Fatalf("partida %d: reglas opcionales %+v, se esperaban %+v", i, g.House, house)
 		}
 		if g.GameMode() != mode || totalCards(g) != DeckSizeFor(mode) {
 			t.Fatalf("partida %d: modo %s, %d cartas", i, g.Mode, totalCards(g))
@@ -153,8 +157,14 @@ func runSim(t *testing.T, mode Mode, games, maxActions, timerMin int, seedBase u
 				t.Fatalf("partida %d: la pausa retrocedio", i)
 			}
 			checkAnimMeta(t, g, a, fmt.Sprintf("partida %d accion %d", i, actions))
+			if g.Phase == PhaseChooseSwap && !house.Rule7Swap {
+				t.Fatalf("partida %d: fase choose_swap con la regla del 7 apagada", i)
+			}
 			for _, e := range evs {
 				st.kinds[e.Type]++
+				if (e.Type == EvSwap && !house.Rule7Swap) || (e.Type == EvRotate && !house.Rule0Rotate) {
+					t.Fatalf("partida %d: evento %s con la regla apagada (%+v)", i, e.Type, house)
+				}
 				if e.Text == "" {
 					t.Fatalf("evento sin texto: %+v", e)
 				}
@@ -174,8 +184,11 @@ func runSim(t *testing.T, mode Mode, games, maxActions, timerMin int, seedBase u
 	return st
 }
 
+// rulesOn enciende las dos reglas opcionales (comportamiento previo a v4 en no_mercy).
+var rulesOn = HouseRules{Rule7Swap: true, Rule0Rotate: true}
+
 func TestSimulacionBotsNoMercy(t *testing.T) {
-	st := runSim(t, ModeNoMercy, 300, 5000, 0, 0)
+	st := runSim(t, ModeNoMercy, rulesOn, 300, 5000, 0, 0)
 	if st.forcedByTime != 0 || st.byTime != 0 {
 		t.Fatalf("no_mercy sin reloj: %d partidas no terminaron", st.forcedByTime)
 	}
@@ -193,7 +206,7 @@ func TestSimulacionBotsNoMercy(t *testing.T) {
 }
 
 func TestSimulacionBotsClassic(t *testing.T) {
-	st := runSim(t, ModeClassic, 300, 20000, 0, 1000)
+	st := runSim(t, ModeClassic, HouseRules{}, 300, 20000, 0, 1000)
 	for _, k := range []EventType{EvPlay, EvDraw, EvStackTaken, EvColor, EvSkip, EvReverse, EvPass, EvCallLast, EvWin} {
 		if st.kinds[k] == 0 {
 			t.Errorf("la simulacion classic nunca produjo eventos %s", k)
@@ -212,7 +225,7 @@ func TestSimulacionBotsClassic(t *testing.T) {
 
 func TestSimulacionConReloj(t *testing.T) {
 	for _, mode := range []Mode{ModeNoMercy, ModeClassic} {
-		st := runSim(t, mode, 120, 20000, 2, 5000)
+		st := runSim(t, mode, HouseRules{Rule7Swap: mode == ModeNoMercy, Rule0Rotate: mode == ModeNoMercy}, 120, 20000, 2, 5000)
 		if st.byTime == 0 || st.byTime == st.games {
 			t.Errorf("%s: se esperaban algunas (no todas) partidas terminadas por tiempo: %d de %d", mode, st.byTime, st.games)
 		}

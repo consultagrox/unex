@@ -228,7 +228,8 @@ func (s *Server) renderPage(w http.ResponseWriter, r *http.Request, status int, 
 
 // flash responde un mensaje de error para htmx: el cuerpo es la plantilla
 // "flash" y se redirige el swap a #flash. status es 200 en errores de
-// accion (para que htmx haga el swap) y 403 cuando no es miembro.
+// accion, 403 cuando no es miembro (o no es anfitrion en /config) y 400 con
+// un formulario de configuracion invalido; htmx-config hace el swap de 4xx.
 func (s *Server) flash(w http.ResponseWriter, r *http.Request, status int, msg string) {
 	body, err := s.render("flash", msg)
 	if err != nil {
