@@ -186,8 +186,48 @@
     setClass(el, 'is-low', left <= 60000);
   }
 
+  // Limite por turno: cuenta atras en la linea de turno (data-turn-* del
+  // servidor). El servidor aplica el vencimiento; esto solo lo muestra.
+  var turnT = { el: null, deadline: 0, limit: 0, skew: 0 };
+
+  function readTurn() {
+    var el = document.querySelector('#board .turn-timer[data-turn-deadline]');
+    turnT.el = el;
+    if (!el) {
+      return;
+    }
+    turnT.deadline = num(el, 'data-turn-deadline');
+    turnT.limit = num(el, 'data-turn-limit');
+    var now = num(el, 'data-server-now');
+    turnT.skew = now > 0 ? Date.now() - now : 0;
+    tickTurn();
+  }
+
+  function tickTurn() {
+    var el = turnT.el;
+    if (!el) {
+      return;
+    }
+    if (!el.isConnected) {
+      turnT.el = null;
+      return;
+    }
+    var left = Math.max(0, turnT.deadline - (Date.now() - turnT.skew));
+    var secs = el.querySelector('.turn-secs');
+    var text = Math.ceil(left / 1000) + ' s';
+    if (secs && secs.textContent !== text) {
+      secs.textContent = text;
+    }
+    var frac = turnT.limit > 0 ? Math.min(1, left / turnT.limit) : 0;
+    el.style.setProperty('--turn-frac', frac.toFixed(3));
+    setClass(el, 'is-low', left <= 10000);
+  }
+
   // Un solo intervalo global para toda la vida de la pagina.
-  setInterval(tickClock, 250);
+  setInterval(function () {
+    tickClock();
+    tickTurn();
+  }, 250);
 
   // Ayuda de cartas: un unico tooltip con lo que hace la carta y si se puede
   // jugar (textos del servidor en data-tip-*). Raton: al pasar por encima
@@ -436,6 +476,7 @@
   // Tras cada swap (respuesta de accion o evento SSE) restaurar el estado.
   document.addEventListener('htmx:load', function (ev) {
     readClock();
+    readTurn();
     var root = ev.target;
     if (!root || !root.querySelector) {
       return;
@@ -528,6 +569,7 @@
   });
 
   readClock();
+  readTurn();
   var board0 = document.getElementById('board');
   if (board0) {
     markNotice(board0);

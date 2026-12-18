@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -239,12 +240,13 @@ func validateConfig(cfg RoomConfig) error {
 	if !validMode(cfg.GameMode) {
 		return fmt.Errorf("%w: modo %q desconocido", ErrInvalidConfig, cfg.GameMode)
 	}
-	for _, v := range TimerOptions {
-		if cfg.MatchTimerMinutes == v {
-			return nil
-		}
+	if !slices.Contains(TimerOptions, cfg.MatchTimerMinutes) {
+		return fmt.Errorf("%w: temporizador %d fuera de las opciones", ErrInvalidConfig, cfg.MatchTimerMinutes)
 	}
-	return fmt.Errorf("%w: temporizador %d fuera de las opciones", ErrInvalidConfig, cfg.MatchTimerMinutes)
+	if !slices.Contains(TurnOptions, cfg.TurnSeconds) {
+		return fmt.Errorf("%w: limite por turno %d fuera de las opciones", ErrInvalidConfig, cfg.TurnSeconds)
+	}
+	return nil
 }
 
 // clockArgs devuelve los valores de las columnas del reloj
@@ -313,7 +315,7 @@ func (s *SQLiteStore) GetSessionByTokenHash(ctx context.Context, tokenHash strin
 
 const roomCols = `id, code, status, COALESCE(host_player_id, 0),
 	game_mode, match_timer_minutes, out_of_turn_penalty, rule_7_swap, rule_0_rotate,
-	created_at, updated_at`
+	turn_seconds, created_at, updated_at`
 
 type rowScanner interface {
 	Scan(dest ...any) error
@@ -325,7 +327,7 @@ func scanRoom(r rowScanner) (Room, error) {
 	var created, updated int64
 	if err := r.Scan(&room.ID, &room.Code, &room.Status, &room.HostPlayerID,
 		&room.Config.GameMode, &room.Config.MatchTimerMinutes, &penalty,
-		&rule7, &rule0, &created, &updated); err != nil {
+		&rule7, &rule0, &room.Config.TurnSeconds, &created, &updated); err != nil {
 		return Room{}, err
 	}
 	room.Config.OutOfTurnPenalty = penalty != 0
@@ -369,10 +371,10 @@ func (s *SQLiteStore) CreateRoom(ctx context.Context, code string, hostSessionID
 	now := nowMs()
 	res, err := tx.ExecContext(ctx,
 		`INSERT INTO rooms (code, status, game_mode, match_timer_minutes, out_of_turn_penalty,
-		                    rule_7_swap, rule_0_rotate, created_at, updated_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		                    rule_7_swap, rule_0_rotate, turn_seconds, created_at, updated_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		code, RoomLobby, cfg.GameMode, cfg.MatchTimerMinutes, boolToInt(cfg.OutOfTurnPenalty),
-		boolToInt(cfg.Rule7Swap), boolToInt(cfg.Rule0Rotate), now, now)
+		boolToInt(cfg.Rule7Swap), boolToInt(cfg.Rule0Rotate), cfg.TurnSeconds, now, now)
 	if err != nil {
 		if isUniqueViolation(err) {
 			return Room{}, Player{}, ErrConflict
@@ -438,10 +440,10 @@ func (s *SQLiteStore) UpdateRoomConfig(ctx context.Context, roomID int64, cfg Ro
 	}
 	if _, err := tx.ExecContext(ctx,
 		`UPDATE rooms SET game_mode = ?, match_timer_minutes = ?, out_of_turn_penalty = ?,
-		                  rule_7_swap = ?, rule_0_rotate = ?, updated_at = ?
+		                  rule_7_swap = ?, rule_0_rotate = ?, turn_seconds = ?, updated_at = ?
 		 WHERE id = ?`,
 		cfg.GameMode, cfg.MatchTimerMinutes, boolToInt(cfg.OutOfTurnPenalty),
-		boolToInt(cfg.Rule7Swap), boolToInt(cfg.Rule0Rotate), nowMs(), roomID); err != nil {
+		boolToInt(cfg.Rule7Swap), boolToInt(cfg.Rule0Rotate), cfg.TurnSeconds, nowMs(), roomID); err != nil {
 		return Room{}, fmt.Errorf("store: actualizar configuracion: %w", err)
 	}
 	room, err := scanRoom(tx.QueryRowContext(ctx,
@@ -827,13 +829,14 @@ func normClock(c ClockState) ClockState {
 	return c
 }
 
-// ListTimedGames devuelve las partidas en curso con reloj activo, ordenadas
-// por id. El WHERE repite literalmente el del indice parcial ix_games_timed
-// (con parametros SQLite no podria demostrar que el indice aplica).
+// ListTimedGames devuelve las partidas en curso con reloj activo o cuya sala
+// tiene limite por turno, ordenadas por id. Una sala en juego no puede
+// cambiar su configuracion, asi que su turn_seconds es el de la partida.
 func (s *SQLiteStore) ListTimedGames(ctx context.Context) ([]Game, error) {
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT `+gameCols+` FROM games
-		  WHERE status = 'playing' AND remaining_ms IS NOT NULL
+		  WHERE status = 'playing' AND (remaining_ms IS NOT NULL OR
+		        room_id IN (SELECT id FROM rooms WHERE turn_seconds > 0))
 		  ORDER BY id ASC`)
 	if err != nil {
 		return nil, fmt.Errorf("store: listar partidas con reloj: %w", err)

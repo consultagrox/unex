@@ -52,6 +52,23 @@ func modeOptions(selected string) []view.Option {
 	return out
 }
 
+// turnLabel es la etiqueta del limite por turno.
+func turnLabel(seconds int) string {
+	if seconds <= 0 {
+		return "Sin limite"
+	}
+	return strconv.Itoa(seconds) + " s"
+}
+
+// turnOptions arma el selector de limite por turno con selected marcado.
+func turnOptions(selected int) []view.Option {
+	out := make([]view.Option, 0, len(store.TurnOptions))
+	for _, n := range store.TurnOptions {
+		out = append(out, view.Option{Value: strconv.Itoa(n), Label: turnLabel(n), Selected: n == selected})
+	}
+	return out
+}
+
 // timerOptions arma el selector de temporizador con selected marcado.
 func timerOptions(selected int) []view.Option {
 	out := make([]view.Option, 0, len(store.TimerOptions))
@@ -78,6 +95,9 @@ func viewConfig(cfg store.RoomConfig) view.RoomConfig {
 		MercyLimit:       limit,
 		ModeOptions:      modeOptions(cfg.GameMode),
 		TimerOptions:     timerOptions(cfg.MatchTimerMinutes),
+		TurnSeconds:      cfg.TurnSeconds,
+		TurnLabel:        turnLabel(cfg.TurnSeconds),
+		TurnOptions:      turnOptions(cfg.TurnSeconds),
 	}
 }
 
@@ -341,6 +361,11 @@ func buildTable(code string, version int64, g *engine.Game, mySeat int, isHost b
 		t.RemainingMs = g.RemainingMs(nowMs)
 		t.ClockText = clockText(t.RemainingMs)
 		t.ClockLow = t.RemainingMs <= clockLowMs
+	}
+	t.TurnLimitMs = g.TurnLimitMs
+	if left := g.TurnLeftMs(nowMs); left >= 0 {
+		t.TurnDeadlineMs = g.TurnDeadlineMs
+		t.TurnLeftMs = left
 	}
 	if d := g.LastDraw; d != nil && nowMs < d.UntilMs && d.Seat >= 0 && d.Seat < n {
 		t.DrawAnim = &view.DrawAnim{

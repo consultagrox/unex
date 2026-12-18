@@ -14,6 +14,7 @@ import (
 	"io/fs"
 	"log"
 	"net/http"
+	"strconv"
 	"sync"
 	"time"
 
@@ -62,6 +63,15 @@ var requiredTemplates = []string{"home", "room", "board", "lobby", "table", "fla
 func templateFuncs() template.FuncMap {
 	return template.FuncMap{
 		"add": func(a, b int) int { return a + b },
+		// turnSecs: segundos restantes del turno, redondeados hacia arriba ("12 s").
+		"turnSecs": func(ms int64) string { return strconv.FormatInt((max(ms, 0)+999)/1000, 10) + " s" },
+		// turnFrac: fraccion restante del turno (0 a 1) para la barra.
+		"turnFrac": func(left, limit int64) string {
+			if limit <= 0 {
+				return "0"
+			}
+			return strconv.FormatFloat(min(max(float64(left)/float64(limit), 0), 1), 'f', 3, 64)
+		},
 		"sub": func(a, b int) int { return a - b },
 		"seq": func(n int) []int {
 			if n < 0 {

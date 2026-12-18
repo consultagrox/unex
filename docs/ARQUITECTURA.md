@@ -415,3 +415,28 @@ con `--left` (funciona sin JS). `app.js` (`markNotice`, en `htmx:afterSwap`)
 pone `is-seen` si el aviso ya se mostro (no repite la entrada ni el pulso) y
 copia el texto de los avisos nuevos a `#notice-live` (`aria-live="polite"`,
 fuera de `#board`).
+
+## v6: limite de tiempo por turno (fuente de verdad)
+
+Diseno: `docs/superpowers/specs/2026-12-18-limite-turno-design.md`.
+
+- Sala: `rooms.turn_seconds` (0, 15, 30, 60; migracion 004). Salas nuevas
+  usan `store.DefaultTurn` (30); las migradas quedan en 0 (sin limite).
+  Formulario: campo `turn`.
+- Engine: `Options.TurnSeconds` -> `Game.TurnLimitMs` (`tlim`) y
+  `Game.TurnDeadlineMs` (`tdl`). `Apply` reinicia el plazo
+  (`max(RefMs, PausedUntilMs) + limite`) cuando actuo el Actor o cambio el
+  Actor o la fase; las acciones de otros no lo tocan.
+- `TimeoutTurn(rng)` (llamar tras `Tick`): en PhasePlay roba el acumulado, o
+  roba si no robo y pasa; en las fases de eleccion elige como un bot. Emite
+  `EvTurnTimeout` ("X se quedo sin tiempo") y deja `NoticeTimeout` con N =
+  cartas robadas (salvo que el robo lo elimine: queda `NoticeEliminated`).
+- Web: el vigilante (`checkClocks`, cada 1 s) lista con `ListTimedGames` las
+  partidas con reloj o con sala con `turn_seconds > 0`; si `TurnExpired(now)`
+  aplica `TimeoutTurn` en la misma transaccion que el `Tick`, avisa por SSE y
+  despierta a los bots. Una accion del jugador que llega tras el plazo pero
+  antes del vigilante se acepta.
+- Mesa: `.turn-timer` en la linea de turno con `data-turn-deadline`,
+  `data-turn-limit` y `data-server-now`; `app.js` (`tickTurn`) descuenta con
+  el mismo intervalo del reloj, en rojo los ultimos 10 s. Es `aria-hidden`
+  (no anuncia cada segundo); la cabecera muestra "N s por turno".

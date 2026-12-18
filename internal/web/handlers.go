@@ -155,6 +155,7 @@ func homeData(r *http.Request, errMsg, code string) view.Home {
 		Code:             code,
 		ModeOptions:      modeOptions(cfg.GameMode),
 		TimerOptions:     timerOptions(cfg.MatchTimerMinutes),
+		TurnOptions:      turnOptions(cfg.TurnSeconds),
 		OutOfTurnPenalty: cfg.OutOfTurnPenalty,
 		Rule7Swap:        cfg.Rule7Swap,
 		Rule0Rotate:      cfg.Rule0Rotate,
@@ -165,6 +166,7 @@ func homeData(r *http.Request, errMsg, code string) view.Home {
 //
 //	mode    "classic" | "no_mercy" (ausente -> base)
 //	timer   uno de store.TimerOptions (ausente -> base)
+//	turn    uno de store.TurnOptions, segundos por turno (ausente -> base)
 //	penalty "1" activa el castigo por precoz. Un checkbox desmarcado no se
 //	        envia: el castigo se apaga solo si viene penalty_present=1 sin
 //	        penalty; si no viene ninguno de los dos se conserva base.
@@ -194,6 +196,13 @@ func parseRoomConfig(r *http.Request, base store.RoomConfig) (store.RoomConfig, 
 			return base, bad
 		}
 		cfg.MatchTimerMinutes = n
+	}
+	if _, ok := r.PostForm["turn"]; ok {
+		n, ok := formInt(r, "turn")
+		if !ok || !slices.Contains(store.TurnOptions, n) {
+			return base, bad
+		}
+		cfg.TurnSeconds = n
 	}
 	_, hasPenalty := r.PostForm["penalty"]
 	_, hasPresent := r.PostForm["penalty_present"]
@@ -631,6 +640,7 @@ func (s *Server) startGame(w http.ResponseWriter, r *http.Request, room store.Ro
 		TimerMinutes:     cfg.MatchTimerMinutes,
 		Rule7Swap:        cfg.Rule7Swap,
 		Rule0Rotate:      cfg.Rule0Rotate,
+		TurnSeconds:      cfg.TurnSeconds,
 		NowMs:            s.nowMs(),
 	}
 	g, evs, err := engine.NewGame(inits, opts, newRNG())

@@ -77,6 +77,11 @@ func buildNotice(g *engine.Game, mySeat int, nowMs int64) *view.Notice {
 		mine, other = "Tiraste fuera de turno: +"+n, x+" tiro fuera de turno: +"+n
 	case engine.NoticeEliminated:
 		mine, other = "Quedaste eliminado (Piedad)", x+" queda eliminado (Piedad)"
+	case engine.NoticeTimeout:
+		mine, other = "Se acabo tu tiempo: pierdes el turno", x+" se quedo sin tiempo"
+		if ni.N > 0 {
+			mine, other = "Se acabo tu tiempo: robaste "+n, x+" se quedo sin tiempo: roba "+n
+		}
 	default:
 		return nil
 	}
@@ -86,6 +91,8 @@ func buildNotice(g *engine.Game, mySeat int, nowMs int64) *view.Notice {
 	switch {
 	case ni.Kind == engine.NoticeRotate && alive:
 		text, tone = me, "me"
+	case ni.Kind == engine.NoticeTimeout && actor == mySeat && actor != engine.NoSeat:
+		text, tone = mine, "me" // te afecta: tono de alerta, no de logro
 	case ni.Kind != engine.NoticeRotate && me != "" && target == mySeat && target != engine.NoSeat:
 		text, tone = me, "me"
 	case mine != "" && actor == mySeat && actor != engine.NoSeat:

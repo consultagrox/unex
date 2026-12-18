@@ -71,13 +71,16 @@ type Table struct {
 
 	// Reloj de partida (el servidor es la fuente de verdad; app.js solo
 	// interpola la cuenta regresiva entre actualizaciones).
-	TimerEnabled  bool
-	RemainingMs   int64  // restante a ServerNowMs (ya descontada la pausa)
-	PausedUntilMs int64  // unix ms; mientras ServerNowMs < PausedUntilMs el reloj esta congelado
-	ServerNowMs   int64  // unix ms del servidor al renderizar
-	Paused        bool   // ServerNowMs < PausedUntilMs
-	ClockText     string // "mm:ss" a ServerNowMs (para render sin JS)
-	ClockLow      bool   // RemainingMs <= 60000
+	TimerEnabled   bool
+	RemainingMs    int64  // restante a ServerNowMs (ya descontada la pausa)
+	PausedUntilMs  int64  // unix ms; mientras ServerNowMs < PausedUntilMs el reloj esta congelado
+	ServerNowMs    int64  // unix ms del servidor al renderizar
+	Paused         bool   // ServerNowMs < PausedUntilMs
+	ClockText      string // "mm:ss" a ServerNowMs (para render sin JS)
+	ClockLow       bool   // RemainingMs <= 60000
+	TurnLimitMs    int64  // v6: limite por turno (0 = sin limite)
+	TurnDeadlineMs int64  // v6: unix ms en que vence el turno del Actor
+	TurnLeftMs     int64  // v6: restante a ServerNowMs
 
 	// Animacion del ultimo robo multiple (solo si sigue en curso al renderizar).
 	DrawAnim *DrawAnim
@@ -163,6 +166,9 @@ type RoomConfig struct {
 	MercyLimit       int  // 30 o 0
 	ModeOptions      []Option
 	TimerOptions     []Option
+	TurnSeconds      int      // v6: limite por turno (0 = sin limite)
+	TurnLabel        string   // "Sin limite" | "30 s"
+	TurnOptions      []Option // v6
 }
 
 // ColorOption es un boton del selector de color.
@@ -202,9 +208,10 @@ type Home struct {
 	// Opciones para crear sala (con la default seleccionada).
 	ModeOptions      []Option
 	TimerOptions     []Option
-	OutOfTurnPenalty bool // default true
-	Rule7Swap        bool // v4: default false
-	Rule0Rotate      bool // v4: default false
+	TurnOptions      []Option // v6
+	OutOfTurnPenalty bool     // default true
+	Rule7Swap        bool     // v4: default false
+	Rule0Rotate      bool     // v4: default false
 }
 
 // Board es el contenido intercambiable de la sala: exactamente uno de Lobby

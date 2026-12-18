@@ -609,13 +609,13 @@ func TestCreateRoomConfig(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := RoomConfig{GameMode: ModeNoMercy, MatchTimerMinutes: 15, OutOfTurnPenalty: true}
+	want := RoomConfig{GameMode: ModeNoMercy, MatchTimerMinutes: 15, OutOfTurnPenalty: true, TurnSeconds: 30}
 	if got.Config != want {
 		t.Fatalf("config por defecto leida = %+v, se esperaba %+v", got.Config, want)
 	}
 
 	sess := mustSession(t, s, "cfg")
-	custom := RoomConfig{GameMode: ModeClassic, MatchTimerMinutes: 0, OutOfTurnPenalty: false}
+	custom := RoomConfig{GameMode: ModeClassic, MatchTimerMinutes: 0, OutOfTurnPenalty: false, TurnSeconds: 15}
 	room2, _, err := s.CreateRoom(ctx, "CUST", sess.ID, "Ana", custom)
 	if err != nil {
 		t.Fatal(err)
@@ -641,6 +641,8 @@ func TestCreateRoomInvalidConfig(t *testing.T) {
 		{GameMode: "", MatchTimerMinutes: 15},
 		{GameMode: ModeClassic, MatchTimerMinutes: 7},
 		{GameMode: ModeNoMercy, MatchTimerMinutes: -5},
+		{GameMode: ModeNoMercy, MatchTimerMinutes: 15, TurnSeconds: 20},
+		{GameMode: ModeNoMercy, MatchTimerMinutes: 15, TurnSeconds: -1},
 	}
 	for i, cfg := range bad {
 		code := fmt.Sprintf("BAD%d", i)
@@ -656,6 +658,12 @@ func TestCreateRoomInvalidConfig(t *testing.T) {
 		cfg := RoomConfig{GameMode: ModeClassic, MatchTimerMinutes: v}
 		if _, _, err := s.CreateRoom(ctx, fmt.Sprintf("OKAY%d", i), sess.ID, "Ana", cfg); err != nil {
 			t.Fatalf("timer %d: %v", v, err)
+		}
+	}
+	for i, v := range TurnOptions {
+		cfg := RoomConfig{GameMode: ModeClassic, MatchTimerMinutes: 5, TurnSeconds: v}
+		if _, _, err := s.CreateRoom(ctx, fmt.Sprintf("TURN%d", i), sess.ID, "Ana", cfg); err != nil {
+			t.Fatalf("turno %d: %v", v, err)
 		}
 	}
 }
@@ -674,6 +682,7 @@ func TestConfigChecksInSQL(t *testing.T) {
 		{`UPDATE rooms SET match_timer_minutes = ? WHERE id = ?`, []any{7, room.ID}},
 		{`UPDATE rooms SET out_of_turn_penalty = ? WHERE id = ?`, []any{2, room.ID}},
 		{`UPDATE rooms SET match_timer_minutes = ? WHERE id = ?`, []any{"quince", room.ID}},
+		{`UPDATE rooms SET turn_seconds = ? WHERE id = ?`, []any{20, room.ID}},
 	}
 	for _, c := range cases {
 		if _, err := s.db.ExecContext(ctx, c.sql, c.args...); err == nil {
@@ -705,7 +714,7 @@ func TestUpdateRoomConfig(t *testing.T) {
 	ctx := context.Background()
 	room, _ := newRoom(t, s, "UCFG")
 
-	cfg := RoomConfig{GameMode: ModeClassic, MatchTimerMinutes: 5, OutOfTurnPenalty: false}
+	cfg := RoomConfig{GameMode: ModeClassic, MatchTimerMinutes: 5, OutOfTurnPenalty: false, TurnSeconds: 60}
 	r, err := s.UpdateRoomConfig(ctx, room.ID, cfg)
 	if err != nil {
 		t.Fatalf("lobby: %v", err)
@@ -918,6 +927,9 @@ func TestListTimedGames(t *testing.T) {
 	mk := func(code string, mode string, c ClockState) Game {
 		t.Helper()
 		room, _ := newRoom(t, s, code)
+		if _, err := s.UpdateRoomConfig(ctx, room.ID, RoomConfig{GameMode: mode, MatchTimerMinutes: 15}); err != nil {
+			t.Fatal(err)
+		}
 		g, err := s.StartGame(ctx, room.ID, []byte(`{"code":"`+code+`"}`), nil, mode, c)
 		if err != nil {
 			t.Fatal(err)
@@ -935,11 +947,18 @@ func TestListTimedGames(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// e: sin reloj de partida pero con limite por turno: tambien se vigila.
+	roomE, _ := newRoom(t, s, "TMRE")
+	e, err := s.StartGame(ctx, roomE.ID, []byte(`{}`), nil, ModeClassic, ClockState{})
+	if err != nil {
+		t.Fatal(err)
+	}
+
 	list, err := s.ListTimedGames(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(list) != 2 || list[0].ID != a.ID || list[1].ID != d.ID {
+	if len(list) != 3 || list[0].ID != a.ID || list[1].ID != d.ID || list[2].ID != e.ID {
 		t.Fatalf("ListTimedGames = %+v", list)
 	}
 	if string(list[0].State) != `{"code":"TMRA"}` || list[0].GameMode != ModeNoMercy ||
@@ -1054,7 +1073,10 @@ func TestMigrateFromV1(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if room.Config != DefaultRoomConfig() || room.Status != RoomPlaying || room.HostPlayerID != 1 {
+	// Las salas migradas quedan sin limite por turno (004).
+	legacy := DefaultRoomConfig()
+	legacy.TurnSeconds = 0
+	if room.Config != legacy || room.Status != RoomPlaying || room.HostPlayerID != 1 {
 		t.Fatalf("sala migrada: %+v", room)
 	}
 	players, err := s.ListPlayers(ctx, room.ID)
@@ -1648,7 +1670,9 @@ func TestMigrateToHouseRules(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if nm.Config != DefaultRoomConfig() {
+		legacy := DefaultRoomConfig()
+		legacy.TurnSeconds = 0 // 004: las salas migradas quedan sin limite por turno
+		if nm.Config != legacy {
 			t.Fatalf("vuelta %d: sala no_mercy migrada = %+v", round, nm.Config)
 		}
 		cl, err := s.GetRoomByCode(ctx, "V3CL")

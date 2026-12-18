@@ -1029,6 +1029,49 @@ kbd {
 }
 @keyframes glow { 50% { box-shadow: 0 0 0 7px rgb(255 212 59 / 0.28); } }
 
+/* Limite por turno: segundos y barra que se vacia (app.js tickTurn). */
+.turn-timer {
+  --turn-frac: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-left: 0.6rem;
+  padding-left: 0.6rem;
+  border-left: 1px solid currentColor;
+  font-size: 0.85em;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  vertical-align: 0.05em;
+}
+.turn-secs { min-width: 2.6ch; text-align: right; }
+.turn-bar {
+  position: relative;
+  width: 2.6rem;
+  height: 5px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.25);
+  overflow: hidden;
+}
+.turn.is-mine .turn-bar { background: rgb(27 21 0 / 0.2); }
+.turn-bar::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: currentColor;
+  transform: scaleX(var(--turn-frac));
+  transform-origin: left center;
+  transition: transform 0.25s linear;
+}
+.turn-timer.is-low { color: #ff8787; }
+.turn.is-mine .turn-timer.is-low { color: #a61e1e; }
+.turn-timer.is-low .turn-secs { animation: turn-tick 1s steps(1, end) infinite; }
+@keyframes turn-tick { 50% { opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) {
+  .turn-bar::after { transition: none; }
+  .turn-timer.is-low .turn-secs { animation: none; }
+}
+
 /* Centro: mazo y tope sobre el anillo, con halo del color activo. */
 .center {
   position: absolute;
@@ -1811,6 +1854,7 @@ kbd {
 }
 .cfg-group { min-width: 0; margin: 0 0 0.9rem; padding: 0; border: 0; }
 .cfg-legend { margin-bottom: 0.35rem; padding: 0; font-size: 0.9rem; font-weight: 600; color: var(--ink-soft); }
+.cfg-hint { margin-left: 0.35rem; font-size: 0.8rem; font-weight: 500; }
 /* Inputs ocultos a la vista pero enfocables (la tarjeta los representa). */
 .mode-input, .chip-input, .switch-input {
   position: absolute;

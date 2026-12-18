@@ -28,7 +28,11 @@ const (
 	ModeNoMercy  = "no_mercy"
 	DefaultMode  = ModeNoMercy
 	DefaultTimer = 15 // minutos
+	DefaultTurn  = 30 // segundos por turno
 )
+
+// TurnOptions son los unicos valores validos de TurnSeconds (0 = sin limite).
+var TurnOptions = []int{0, 15, 30, 60}
 
 // TimerOptions son los unicos valores validos de MatchTimerMinutes (0 = sin limite).
 var TimerOptions = []int{0, 5, 10, 15, 20}
@@ -40,11 +44,12 @@ type RoomConfig struct {
 	OutOfTurnPenalty  bool   // castigo por tirar fuera de turno
 	Rule7Swap         bool   // v4: regla opcional 7 intercambia mano (default false)
 	Rule0Rotate       bool   // v4: regla opcional 0 rota manos (default false)
+	TurnSeconds       int    // v6: limite por turno, uno de TurnOptions
 }
 
 // DefaultRoomConfig devuelve la configuracion por defecto.
 func DefaultRoomConfig() RoomConfig {
-	return RoomConfig{GameMode: DefaultMode, MatchTimerMinutes: DefaultTimer, OutOfTurnPenalty: true}
+	return RoomConfig{GameMode: DefaultMode, MatchTimerMinutes: DefaultTimer, OutOfTurnPenalty: true, TurnSeconds: DefaultTurn}
 }
 
 // ClockState es el espejo en columnas del reloj de partida (la verdad vive en
@@ -186,7 +191,8 @@ type Store interface {
 	// version+1, inserta los eventos con Seq consecutivo y, si finished,
 	// marca la partida terminada (winner) y la sala RoomFinished.
 	UpdateGame(ctx context.Context, gameID int64, fn MutateFunc) (Game, error)
-	// ListTimedGames devuelve las partidas en curso (status playing) con reloj
+	// ListTimedGames devuelve las partidas en curso (status playing) con
+	// limite por turno en su sala o con reloj
 	// activo (remaining_ms no NULL), para el vigilante de tiempo de la web.
 	ListTimedGames(ctx context.Context) ([]Game, error)
 	// ListRecentEvents devuelve los ultimos limit eventos en orden ascendente de Seq.

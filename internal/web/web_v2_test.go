@@ -122,7 +122,7 @@ func TestCreateRoomConfig(t *testing.T) {
 	// classic, sin reloj, castigo apagado (checkbox desmarcado + campo oculto).
 	b := e.newClient()
 	code = b.createRoomWith(url.Values{"name": {"Bob"}, "mode": {"classic"}, "timer": {"0"}, "penalty_present": {"1"}})
-	want := store.RoomConfig{GameMode: store.ModeClassic, MatchTimerMinutes: 0, OutOfTurnPenalty: false}
+	want := store.RoomConfig{GameMode: store.ModeClassic, MatchTimerMinutes: 0, OutOfTurnPenalty: false, TurnSeconds: store.DefaultTurn}
 	if got := e.room(code).Config; got != want {
 		t.Fatalf("config %+v, quiero %+v", got, want)
 	}
@@ -137,7 +137,7 @@ func TestCreateRoomConfig(t *testing.T) {
 	// Con penalty marcado.
 	c := e.newClient()
 	code = c.createRoomWith(url.Values{"name": {"Caro"}, "mode": {"no_mercy"}, "timer": {"5"}, "penalty": {"1"}, "penalty_present": {"1"}})
-	want = store.RoomConfig{GameMode: store.ModeNoMercy, MatchTimerMinutes: 5, OutOfTurnPenalty: true}
+	want = store.RoomConfig{GameMode: store.ModeNoMercy, MatchTimerMinutes: 5, OutOfTurnPenalty: true, TurnSeconds: store.DefaultTurn}
 	if got := e.room(code).Config; got != want {
 		t.Fatalf("config %+v, quiero %+v", got, want)
 	}
@@ -184,13 +184,13 @@ func TestConfigEndpoint(t *testing.T) {
 	if !strings.Contains(r.body, "Modo <strong>Clasico</strong> - Tiempo <strong>10 min</strong>") {
 		t.Fatalf("board sin la config nueva: %q", r.body)
 	}
-	want := store.RoomConfig{GameMode: store.ModeClassic, MatchTimerMinutes: 10, OutOfTurnPenalty: true}
+	want := store.RoomConfig{GameMode: store.ModeClassic, MatchTimerMinutes: 10, OutOfTurnPenalty: true, TurnSeconds: store.DefaultTurn}
 	if got := e.room(code).Config; got != want {
 		t.Fatalf("config %+v, quiero %+v", got, want)
 	}
 	// Formulario completo con el checkbox desmarcado.
 	expectBoard(t, a.post(p, url.Values{"mode": {"no_mercy"}, "timer": {"0"}, "penalty_present": {"1"}}))
-	want = store.RoomConfig{GameMode: store.ModeNoMercy, MatchTimerMinutes: 0, OutOfTurnPenalty: false}
+	want = store.RoomConfig{GameMode: store.ModeNoMercy, MatchTimerMinutes: 0, OutOfTurnPenalty: false, TurnSeconds: store.DefaultTurn}
 	if got := e.room(code).Config; got != want {
 		t.Fatalf("config %+v, quiero %+v", got, want)
 	}
@@ -297,7 +297,7 @@ func TestOutOfTurnPenalty(t *testing.T) {
 func TestClockTimeUpByWatcher(t *testing.T) {
 	e, fc := newFakeEnv(t)
 	a, b := e.newClient(), e.newClient()
-	code := a.createRoomWith(url.Values{"name": {"Alice"}, "mode": {"classic"}, "timer": {"5"}})
+	code := a.createRoomWith(url.Values{"name": {"Alice"}, "mode": {"classic"}, "timer": {"5"}, "turn": {"0"}})
 	b.join("Bob", code)
 	r := a.post("/r/"+code+"/start", nil)
 	expectBoard(t, r)

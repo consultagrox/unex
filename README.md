@@ -35,6 +35,7 @@ que el juego funciona sin conexion a internet.
    cambiarla despues en la sala de espera):
    - **Modo**: Clasico o Extremo.
    - **Tiempo de partida**: sin limite, 5, 10, 15 (por defecto) o 20 minutos.
+   - **Tiempo por turno**: sin limite, 15, 30 (por defecto) o 60 segundos.
    - **Castigo por precoz** (activo por defecto).
 2. Comparte el codigo o el enlace; agrega bots si quieres.
 3. En tu turno toca una carta jugable o **Robar**. Con 1 carta pulsa
@@ -55,6 +56,9 @@ por que no. En tu turno, una linea sobre la mano resume que puedes hacer.
 - **ULTIMA**: obligatorio al quedar con 1 carta (o pre-declararlo con 2 en tu turno).
 - **Castigo por precoz** (opcional): si tiras una carta fuera de turno, la
   carta vuelve a tu mano y robas 2. Toda la sala ve el aviso.
+- **Tiempo por turno** (opcional): si se te acaba, robas y pasas
+  automaticamente (con acumulado, lo robas; si estabas eligiendo color o con
+  quien intercambiar, se elige por ti). La cuenta atras se ve junto al turno.
 - **Avisos de eventos**: cada evento especial (salto, acumulado, ruleta,
   intercambio, rotacion, acusacion, eliminacion...) aparece sobre la mesa
   escrito para quien mira: "Bot Ana te salto: pierdes el turno", "Le tiras
