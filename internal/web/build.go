@@ -69,6 +69,37 @@ func modeOptions(selected string) []view.Option {
 	return out
 }
 
+// modeArt: cartas de muestra de cada tarjeta de modo del inicio (v8).
+var modeArt = map[string][]engine.Card{
+	string(engine.ModeClassic): {
+		{Kind: engine.KindNumber, Color: engine.Green, Number: 3},
+		{Kind: engine.KindNumber, Color: engine.Red, Number: 7},
+		{Kind: engine.KindReverse, Color: engine.Blue},
+	},
+	string(engine.ModeNoMercy): {
+		{Kind: engine.KindDraw4, Color: engine.Red},
+		{Kind: engine.KindDraw10},
+		{Kind: engine.KindReverse, Color: engine.Blue},
+	},
+}
+
+// modeCards arma las tarjetas grandes de "Elige tu modo" con selected marcado.
+func modeCards(selected string) []view.ModeCard {
+	subs := map[string]string{
+		string(engine.ModeClassic): "Partidas rapidas y divertidas",
+		string(engine.ModeNoMercy): "Robos extremos y eliminacion",
+	}
+	out := make([]view.ModeCard, 0, len(modeOrder))
+	for _, m := range []string{store.ModeClassic, store.ModeNoMercy} {
+		mc := view.ModeCard{Value: m, Title: modeLabel(m), Sub: subs[m], Selected: m == selected}
+		for _, c := range modeArt[m] {
+			mc.Art = append(mc.Art, viewCard(c, false))
+		}
+		out = append(out, mc)
+	}
+	return out
+}
+
 // timerOptions arma el selector de temporizador con selected marcado.
 func timerOptions(selected int) []view.Option {
 	out := make([]view.Option, 0, len(store.TimerOptions))

@@ -4,22 +4,22 @@
 <meta charset="utf-8">
 <link rel="icon" href="data:,">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="color-scheme" content="light dark">
-<meta name="theme-color" content="#dfeaf6">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#1a0f45">
 <meta name="htmx-config" content='{"allowEval":false,"responseHandling":[{"code":"204","swap":false},{"code":"[23]..","swap":true},{"code":"[45]..","swap":true,"error":true,"target":"#flash"}]}'>
 <title>Avalancha - Sala {{.RoomCode}}</title>
-<link rel="stylesheet" href="/static/app.css?v=7">
+<link rel="stylesheet" href="/static/app.css?v=8">
 <script src="/static/htmx.min.js"></script>
 <script src="/static/sse.js"></script>
-<script src="/static/app.js?v=7" defer></script>
-<script src="/static/anim.js?v=7" defer></script>
-<script src="/static/sound.js?v=7" defer></script>
-<script src="/static/live.js?v=7" defer></script>
-<script src="/static/help.js?v=7" defer></script>
+<script src="/static/app.js?v=8" defer></script>
+<script src="/static/anim.js?v=8" defer></script>
+<script src="/static/sound.js?v=8" defer></script>
+<script src="/static/live.js?v=8" defer></script>
+<script src="/static/help.js?v=8" defer></script>
 </head>
 <body class="page-room" hx-ext="sse" sse-connect="/r/{{.RoomCode}}/events">
 <header class="topbar">
-<a class="brand" href="/" aria-label="Avalancha, volver al inicio"><span class="brand-peak" aria-hidden="true"></span><span class="brand-word">AVALANCHA</span></a>
+<a class="brand" href="/" aria-label="Avalancha, volver al inicio"><span class="brand-peak" aria-hidden="true"></span><span class="brand-word">AVALAN<em>CHA</em></span></a>
 <span class="topbar-room">Sala <strong>{{.RoomCode}}</strong></span>
 {{if .Spectator}}<span class="topbar-me topbar-spect" title="Estas mirando la sala sin jugar"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 12S5.5 5 12 5s10.5 7 10.5 7-4 7-10.5 7S1.5 12 1.5 12z"/><circle cx="12" cy="12" r="3.2"/></svg><span class="topbar-name">Espectador</span></span>{{else}}{{with .Avatar}}<button type="button" class="topbar-me" data-dlg-open="avatar-dlg" aria-haspopup="dialog" title="Personalizar tu avatar"><span class="seat-av me-av av-{{.Seat}}{{with .Av.Color}} avc-{{.}}{{end}}" data-my-av data-initial="{{if .Name}}{{slice .Name 0 1}}{{end}}" data-seat="{{.Seat}}" aria-hidden="true">{{template "avtxt" .}}</span><span class="topbar-name">{{.Name}}</span><span class="sr-only">: personalizar avatar</span></button>{{end}}{{end}}
 {{template "soundtools"}}

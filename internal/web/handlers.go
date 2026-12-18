@@ -63,6 +63,9 @@ var botNames = []string{
 
 // flashClear se agrega a las respuestas exitosas de los POST para limpiar el
 // mensaje de error anterior (swap out-of-band de htmx sobre #flash).
+// quickBots: bots que agrega "Jugar contra bots" antes de empezar (v8).
+const quickBots = 3
+
 const flashClear = "\n<div id=\"flash\" hx-swap-oob=\"innerHTML\"></div>\n"
 
 // ---------- validacion de entrada ----------
@@ -169,6 +172,7 @@ func homeData(r *http.Request, errMsg, code string) view.Home {
 		Rule0Rotate:      cfg.Rule0Rotate,
 		SpecialWin:       cfg.SpecialWin,
 		PlayersOptions:   playersOptions(cfg.MaxPlayers),
+		ModeCards:        modeCards(cfg.GameMode),
 	}
 }
 
@@ -319,11 +323,34 @@ func (s *Server) handleCreateRoom(w http.ResponseWriter, r *http.Request) {
 		}
 		s.applyRememberedAvatar(r, room.ID, host.ID)
 		s.rememberName(w, name)
+		if r.PostFormValue("quick") == "bots" {
+			s.quickPlay(r.Context(), room)
+		}
 		redirect(w, r, "/r/"+room.Code)
 		return
 	}
 	s.log.Printf("web: crear sala: no se encontro un codigo libre")
 	s.homeError(w, r, msgInternal, "")
+}
+
+// quickPlay ("Jugar contra bots", v8): completa la sala recien creada con
+// quickBots bots (sin pasar la capacidad) y empieza la partida. Si algo
+// falla, la sala queda en espera y el anfitrion sigue desde el lobby.
+func (s *Server) quickPlay(ctx context.Context, room store.Room) {
+	for range min(quickBots, room.Config.MaxPlayers-1) {
+		players, err := s.st.ListPlayers(ctx, room.ID)
+		if err != nil {
+			s.log.Printf("web: jugar contra bots: %v", err)
+			return
+		}
+		if msg, err := s.addBot(ctx, room, players); err != nil || msg != "" {
+			s.log.Printf("web: jugar contra bots: %v %s", err, msg)
+			return
+		}
+	}
+	if msg, err := s.beginGame(ctx, room); err != nil || msg != "" {
+		s.log.Printf("web: jugar contra bots: %v %s", err, msg)
+	}
 }
 
 // handleJoin une la sesion a una sala en espera.
@@ -584,36 +611,11 @@ func (s *Server) handleAddBot(w http.ResponseWriter, r *http.Request) {
 		s.flash(w, r, http.StatusOK, msgRoomFull)
 		return
 	}
-	used := map[string]bool{}
-	for _, p := range players {
-		used[strings.ToLower(p.Name)] = true
-	}
-	added := false
-	for _, name := range botNames {
-		if used[strings.ToLower(name)] {
-			continue
-		}
-		_, err := s.st.AddPlayer(ctx, room.ID, 0, name, true, room.Config.MaxPlayers)
-		if errors.Is(err, store.ErrNameTaken) {
-			continue
-		}
-		if errors.Is(err, store.ErrRoomFull) {
-			s.flash(w, r, http.StatusOK, msgRoomFull)
-			return
-		}
-		if errors.Is(err, store.ErrRoomStarted) {
-			s.flash(w, r, http.StatusOK, msgStarted)
-			return
-		}
-		if err != nil {
-			s.internalError(w, r, err)
-			return
-		}
-		added = true
-		break
-	}
-	if !added {
-		s.flash(w, r, http.StatusOK, msgNoBotNames)
+	if msg, err := s.addBot(ctx, room, players); err != nil {
+		s.internalError(w, r, err)
+		return
+	} else if msg != "" {
+		s.flash(w, r, http.StatusOK, msg)
 		return
 	}
 	s.hub.Notify(room.ID)
@@ -670,6 +672,33 @@ func (s *Server) handleConfig(w http.ResponseWriter, r *http.Request) {
 	s.respondBoard(w, r, room.Code, me)
 }
 
+// addBot sienta el siguiente bot libre de botNames. Devuelve un mensaje
+// para el usuario (sala llena, empezada, sin nombres) o un error interno.
+func (s *Server) addBot(ctx context.Context, room store.Room, players []store.Player) (string, error) {
+	used := map[string]bool{}
+	for _, p := range players {
+		used[strings.ToLower(p.Name)] = true
+	}
+	for _, name := range botNames {
+		if used[strings.ToLower(name)] {
+			continue
+		}
+		_, err := s.st.AddPlayer(ctx, room.ID, 0, name, true, room.Config.MaxPlayers)
+		switch {
+		case errors.Is(err, store.ErrNameTaken):
+			continue
+		case errors.Is(err, store.ErrRoomFull):
+			return msgRoomFull, nil
+		case errors.Is(err, store.ErrRoomStarted):
+			return msgStarted, nil
+		case err != nil:
+			return "", err
+		}
+		return "", nil
+	}
+	return msgNoBotNames, nil
+}
+
 // handleStart inicia la primera partida (solo anfitrion, en espera).
 func (s *Server) handleStart(w http.ResponseWriter, r *http.Request) {
 	room, me, ok := s.member(w, r)
@@ -706,21 +735,33 @@ func (s *Server) handleRematch(w http.ResponseWriter, r *http.Request) {
 
 // startGame crea el estado inicial con el engine y lo persiste.
 func (s *Server) startGame(w http.ResponseWriter, r *http.Request, room store.Room, me store.Player) {
-	ctx := r.Context()
-	players, err := s.st.ListPlayers(ctx, room.ID)
+	msg, err := s.beginGame(r.Context(), room)
 	if err != nil {
 		s.internalError(w, r, err)
 		return
 	}
-	if len(players) < engine.MinPlayers {
-		s.flash(w, r, http.StatusOK, msgFewPlayers)
+	if msg != "" {
+		s.flash(w, r, http.StatusOK, msg)
 		return
+	}
+	s.respondBoard(w, r, room.Code, me)
+}
+
+// beginGame reparte una partida nueva con los jugadores de la sala, la
+// guarda y avisa al hub y a los bots. Devuelve un mensaje para el usuario
+// (pocos jugadores, ya empezada, configuracion invalida) o un error interno.
+func (s *Server) beginGame(ctx context.Context, room store.Room) (string, error) {
+	players, err := s.st.ListPlayers(ctx, room.ID)
+	if err != nil {
+		return "", err
+	}
+	if len(players) < engine.MinPlayers {
+		return msgFewPlayers, nil
 	}
 	inits := make([]engine.PlayerInit, len(players))
 	for i, p := range players {
 		if p.Seat != i {
-			s.internalError(w, r, fmt.Errorf("asientos no consecutivos en sala %d", room.ID))
-			return
+			return "", fmt.Errorf("asientos no consecutivos en sala %d", room.ID)
 		}
 		inits[i] = engine.PlayerInit{Name: p.Name, IsBot: p.IsBot}
 	}
@@ -738,32 +779,26 @@ func (s *Server) startGame(w http.ResponseWriter, r *http.Request, room store.Ro
 	g, evs, err := engine.NewGame(inits, opts, newRNG())
 	if err != nil {
 		if msg, ok := engineMessage(err); ok {
-			s.flash(w, r, http.StatusOK, msg)
-			return
+			return msg, nil
 		}
-		s.internalError(w, r, err)
-		return
+		return "", err
 	}
 	state, err := json.Marshal(g)
 	if err != nil {
-		s.internalError(w, r, err)
-		return
+		return "", err
 	}
 	if _, err := s.st.StartGame(ctx, room.ID, state, toStoreEvents(evs), string(g.GameMode()), clockState(g)); err != nil {
 		if errors.Is(err, store.ErrConflict) {
-			s.flash(w, r, http.StatusOK, msgStarted)
-			return
+			return msgStarted, nil
 		}
 		if errors.Is(err, store.ErrInvalidConfig) {
-			s.flash(w, r, http.StatusOK, msgBadConfig)
-			return
+			return msgBadConfig, nil
 		}
-		s.internalError(w, r, err)
-		return
+		return "", err
 	}
 	s.hub.Notify(room.ID)
 	s.bots.Kick(room.ID)
-	s.respondBoard(w, r, room.Code, me)
+	return "", nil
 }
 
 // ---------- acciones de juego ----------

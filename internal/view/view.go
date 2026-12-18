@@ -277,6 +277,18 @@ type Home struct {
 	Rule0Rotate      bool     // v4: default false
 	SpecialWin       bool     // v7: default false
 	PlayersOptions   []Option // v7: capacidad de la sala (default 6)
+	// v8: tarjetas grandes de "Elige tu modo" (mismo orden que ModeOptions).
+	ModeCards []ModeCard
+}
+
+// ModeCard es una tarjeta del selector de modo del inicio (v8): radio
+// name="mode" con titulo, bajada y un abanico de cartas de muestra.
+type ModeCard struct {
+	Value    string
+	Title    string
+	Sub      string
+	Selected bool
+	Art      []Card
 }
 
 // Board es el contenido intercambiable de la sala: exactamente uno de Lobby
