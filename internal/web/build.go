@@ -360,6 +360,9 @@ func buildTable(code string, version int64, g *engine.Game, mySeat int, isHost b
 		Rule0Rotate:      g.Rule0Active(),
 		ServerNowMs:      nowMs,
 	}
+	if g.Top().ID != 0 {
+		t.Top.Tip = cardTip(g, g.Top(), nil)
+	}
 	if actor >= 0 && actor < n {
 		t.ActorName = g.Players[actor].Name
 	}
@@ -414,7 +417,10 @@ func buildTable(code string, version int64, g *engine.Game, mySeat int, isHost b
 		playable := g.PlayableIDs(mySeat)
 		t.Hand = make([]view.Card, 0, len(hand))
 		for _, c := range hand {
-			t.Hand = append(t.Hand, viewCard(c, playable[c.ID]))
+			vc := viewCard(c, playable[c.ID])
+			vc.Tip = cardTip(g, c, me.Hand)
+			vc.Hint = cardHint(g, mySeat, c, playable[c.ID])
+			t.Hand = append(t.Hand, vc)
 		}
 	}
 
@@ -428,6 +434,9 @@ func buildTable(code string, version int64, g *engine.Game, mySeat int, isHost b
 	t.CanPass = t.MyTurn && g.DrewThisTurn && g.PendingDraw == 0
 	hn := len(me.Hand)
 	t.CanCallLast = alive && !finished && !me.CalledLast && (hn == 1 || (hn == 2 && t.MyTurn))
+	if t.MyTurn {
+		t.TurnHint = turnHint(g, mySeat, g.PlayableIDs(mySeat), t.CanCallLast)
+	}
 
 	// Modales.
 	t.ChooseColor = isActor && g.Phase == engine.PhaseChooseColor

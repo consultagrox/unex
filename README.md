@@ -42,6 +42,10 @@ que el juego funciona sin conexion a internet.
 
 Atajos en PC: `D` robar, `P` pasar, `U` ultima, `1`-`4` en los selectores.
 
+Ayuda en la mesa: pasa el mouse sobre una carta (o enfocala con el teclado;
+en el movil, mantenla pulsada) para ver que hace y si puedes jugarla ahora o
+por que no. En tu turno, una linea sobre la mano resume que puedes hacer.
+
 ### Reglas comunes
 
 - Se juega color, numero o tipo igual al tope; los comodines siempre.
@@ -229,7 +233,7 @@ go test ./... -count=1 -cover
 |---|---|---|---|
 | `internal/engine` | 88 | 98.1% | mazos de 108 y 176, acumulacion en ambos modos (incluida Reversa +8), Piedad a 30, reglas opcionales 7/0 en ambos modos, ruleta, descartar todo, salta a todos, robo obligatorio, ULTIMA y acusacion, castigo por precoz, reloj y pausa, fin por tiempo y empates |
 | `internal/store` | 31 | 79.0% | migraciones (incluida la de v1 a v2), WAL, restricciones, transacciones, concurrencia (20 escrituras simultaneas) |
-| `internal/web` | 31 | 79.2% | flujo de salas, permisos, CSRF, SSE, partidas completas por HTTP en ambos modos, reloj con tiempo falso, fuera de turno, metadatos de animacion, que no se filtren cartas ajenas |
+| `internal/web` | 37 | 80.6% | flujo de salas, permisos, CSRF, SSE, partidas completas por HTTP en ambos modos, reloj con tiempo falso, fuera de turno, metadatos de animacion, que no se filtren cartas ajenas, textos de ayuda de cartas y pista de turno |
 
 Ademas, el motor simula cientos de partidas completas solo con bots en cada
 modo (con y sin reloj) y verifica invariantes tras cada accion: total de cartas

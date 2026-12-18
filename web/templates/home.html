@@ -8,9 +8,9 @@
 <meta name="theme-color" content="#dfeaf6">
 <meta name="htmx-config" content='{"allowEval":false,"responseHandling":[{"code":"204","swap":false},{"code":"[23]..","swap":true},{"code":"[45]..","swap":true,"error":true,"target":"#flash"}]}'>
 <title>Avalancha</title>
-<link rel="stylesheet" href="/static/app.css?v=4">
+<link rel="stylesheet" href="/static/app.css?v=5">
 <script src="/static/htmx.min.js"></script>
-<script src="/static/app.js?v=4" defer></script>
+<script src="/static/app.js?v=5" defer></script>
 </head>
 <body class="page-home">
 <div id="flash" role="alert" aria-live="assertive">{{if .Error}}{{template "flash" .Error}}{{end}}</div>
@@ -55,6 +55,7 @@
 <li><strong>Todos</strong> (vuelves a jugar), <strong>Descarte</strong> (descartas tambien todas las cartas de ese color) y <strong>Ruleta</strong> (el siguiente elige un color y revela cartas hasta encontrarlo).</li>
 <li><strong>Tirar fuera de turno</strong> (si la sala lo activa): la carta vuelve a tu mano y robas 2.</li>
 <li><strong>Reloj:</strong> al acabarse el tiempo gana quien tiene menos cartas (desempate: menos puntos). El reloj se congela mientras se reparten robos multiples.</li>
+<li>Pasa el mouse sobre una carta (en el movil, mantenla pulsada) para ver que hace y si puedes jugarla ahora.</li>
 <li>Con una carta, pulsa <strong>ULTIMA!</strong>; si no lo haces, cualquiera puede acusarte y robas 2.</li>
 <li>Gana quien se queda sin cartas o el ultimo que sigue en pie.</li>
 </ul>

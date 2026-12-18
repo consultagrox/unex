@@ -14,7 +14,9 @@ type Card struct {
 	Label    string // texto corto de la cara: "7", "+4", "SALTO", "RULETA"
 	Name     string // nombre accesible: "Rojo 7", "Comodin +10"
 	Wild     bool
-	Playable bool // solo en la mano propia: se puede jugar ahora
+	Playable bool   // solo en la mano propia: se puede jugar ahora
+	Tip      string // que hace al jugarla ("" en numeros sin efecto)
+	Hint     string // solo en la mano propia: si se puede jugar ahora y si no, por que
 }
 
 // Seat es un jugador en la mesa tal como lo ve el espectador.
@@ -94,6 +96,7 @@ type Table struct {
 	DrawLabel   string // "Robar" o "Robar +N"
 	CanPass     bool
 	CanCallLast bool
+	TurnHint    string // pista breve de que hacer en el propio turno ("" si no aplica)
 
 	// Modales a mostrar al espectador.
 	ChooseColor    bool   // eligio comodin: elegir color

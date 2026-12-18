@@ -2,7 +2,8 @@
 // con la CSP script-src 'self'). No contiene reglas del juego: solo
 // atajos de teclado, copiar enlace, abrir/cerrar el historial, conservar el
 // estado visual (scroll de la mano, historial abierto) entre los reemplazos
-// de #board por htmx/SSE e interpolar la cuenta regresiva del reloj.
+// de #board por htmx/SSE, interpolar la cuenta regresiva del reloj y mostrar
+// la ayuda de cada carta (los textos vienen del servidor).
 (function () {
   'use strict';
 
@@ -187,6 +188,217 @@
   // Un solo intervalo global para toda la vida de la pagina.
   setInterval(tickClock, 250);
 
+  // Ayuda de cartas: un unico tooltip con lo que hace la carta y si se puede
+  // jugar (textos del servidor en data-tip-*). Raton: al pasar por encima
+  // tras una breve espera. Teclado: al enfocar. Tactil: mantener pulsada la
+  // carta; al soltar se oculta y ese toque no juega la carta.
+  var TIP_DELAY = 260;
+  var PRESS_MS = 430;
+  var tip = { el: null, key: '', timer: 0, press: 0, sx: 0, sy: 0, mx: -1, my: -1, quiet: 0, suppress: false };
+
+  function tipTarget(t) {
+    return t && t.closest ? t.closest('[data-tip-title]') : null;
+  }
+
+  function tipKey(el) {
+    return el.id === 'discard-top' ? 'top' : el.getAttribute('data-card') || '';
+  }
+
+  function tipEl() {
+    if (!tip.el) {
+      var el = document.createElement('div');
+      el.className = 'card-tip';
+      el.setAttribute('aria-hidden', 'true'); // los lectores usan aria-describedby
+      el.innerHTML = '<strong class="tip-title"></strong><span class="tip-body"></span><span class="tip-hint"></span>';
+      document.body.appendChild(el);
+      tip.el = el;
+    }
+    return tip.el;
+  }
+
+  function showTip(card) {
+    clearTimeout(tip.timer);
+    var body = card.getAttribute('data-tip') || '';
+    var hint = card.getAttribute('data-tip-hint') || '';
+    if (!body && !hint) {
+      hideTip();
+      return;
+    }
+    var el = tipEl();
+    el.children[0].textContent = card.getAttribute('data-tip-title') || '';
+    el.children[1].textContent = body;
+    el.children[2].textContent = hint;
+    setClass(el, 'is-ok', card.hasAttribute('data-tip-ok'));
+    setClass(el, 'is-plain', card.id === 'discard-top');
+    var r = card.getBoundingClientRect();
+    var w = el.offsetWidth;
+    var h = el.offsetHeight;
+    var vw = document.documentElement.clientWidth;
+    var cx = r.left + r.width / 2;
+    var left = Math.min(Math.max(8, cx - w / 2), vw - w - 8);
+    var top = r.top - h - 12;
+    var below = top < 8;
+    if (below) {
+      top = r.bottom + 12;
+    }
+    el.style.left = Math.round(left) + 'px';
+    el.style.top = Math.round(top) + 'px';
+    el.style.setProperty('--ax', Math.round(Math.min(Math.max(14, cx - left), w - 14)) + 'px');
+    setClass(el, 'is-below', below);
+    setClass(el, 'is-on', true);
+    tip.key = tipKey(card);
+  }
+
+  function hideTip() {
+    clearTimeout(tip.timer);
+    tip.key = '';
+    if (tip.el) {
+      setClass(tip.el, 'is-on', false);
+    }
+  }
+
+  document.addEventListener('pointerover', function (ev) {
+    if (ev.pointerType === 'touch') {
+      return;
+    }
+    var card = tipTarget(ev.target);
+    if (!card) {
+      return;
+    }
+    clearTimeout(tip.timer);
+    if (tip.key) {
+      showTip(card); // ya habia uno abierto: pasar de carta en carta sin espera
+      return;
+    }
+    tip.timer = setTimeout(function () {
+      if (card.isConnected && card.matches(':hover')) {
+        showTip(card);
+      }
+    }, TIP_DELAY);
+  });
+
+  document.addEventListener('pointerout', function (ev) {
+    if (ev.pointerType === 'touch') {
+      return;
+    }
+    var from = tipTarget(ev.target);
+    if (from && tipTarget(ev.relatedTarget) !== from) {
+      hideTip();
+    }
+  });
+
+  document.addEventListener('focusin', function (ev) {
+    var card = tipTarget(ev.target);
+    if (card && card.matches(':focus-visible')) {
+      showTip(card);
+    }
+  });
+
+  document.addEventListener('focusout', function (ev) {
+    if (tipTarget(ev.target)) {
+      hideTip();
+    }
+  });
+
+  document.addEventListener('pointerdown', function (ev) {
+    if (ev.pointerType !== 'touch') {
+      return;
+    }
+    var card = tipTarget(ev.target);
+    clearTimeout(tip.press);
+    if (!card) {
+      hideTip();
+      return;
+    }
+    tip.sx = ev.clientX;
+    tip.sy = ev.clientY;
+    tip.press = setTimeout(function () {
+      if (card.isConnected) {
+        showTip(card);
+        tip.suppress = true;
+      }
+    }, PRESS_MS);
+  });
+
+  document.addEventListener('pointermove', function (ev) {
+    if (ev.pointerType !== 'touch') {
+      tip.mx = ev.clientX;
+      tip.my = ev.clientY;
+      return;
+    }
+    if ( Math.abs(ev.clientX - tip.sx) + Math.abs(ev.clientY - tip.sy) > 10) {
+      clearTimeout(tip.press); // es un deslizamiento de la mano, no una pulsacion
+    }
+  });
+
+  function endPress(ev) {
+    if (ev.pointerType !== 'touch') {
+      return;
+    }
+    clearTimeout(tip.press);
+    if (tip.suppress) {
+      hideTip();
+    }
+  }
+  document.addEventListener('pointerup', endPress);
+  document.addEventListener('pointercancel', function (ev) {
+    endPress(ev);
+    tip.suppress = false;
+  });
+
+  // La pulsacion larga solo muestra la ayuda: el click que sigue no juega.
+  // Tocar una carta que no se puede jugar muestra por que, unos segundos.
+  document.addEventListener('click', function (ev) {
+    if (tip.suppress) {
+      tip.suppress = false;
+      ev.preventDefault();
+      ev.stopPropagation();
+      return;
+    }
+    var card = tipTarget(ev.target);
+    if (card && card.getAttribute('aria-disabled') === 'true') {
+      showTip(card);
+      tip.timer = setTimeout(hideTip, 2600);
+    }
+  }, true);
+
+  document.addEventListener('contextmenu', function (ev) {
+    if (tipTarget(ev.target)) {
+      ev.preventDefault();
+    }
+  });
+
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Escape') {
+      hideTip();
+    }
+  });
+
+  document.addEventListener('scroll', function () {
+    // El scroll restaurado de la mano tras un swap no cierra la ayuda.
+    if (tip.key && Date.now() > tip.quiet) {
+      hideTip();
+    }
+  }, true);
+
+  // Tras un reemplazo de #board la carta es otro nodo: reabrir la ayuda sobre
+  // la misma carta si sigue bajo el puntero, con foco o pulsada.
+  function restoreTip(root) {
+    if (!tip.key || !root.querySelector) {
+      return;
+    }
+    var key = tip.key;
+    var card = key === 'top' ? root.querySelector('#discard-top') :
+      root.querySelector('[data-card="' + key + '"]');
+    var under = tip.mx >= 0 ? document.elementFromPoint(tip.mx, tip.my) : null;
+    var hovered = card && (card.matches(':hover') || card.contains(under));
+    if (card && (hovered || card.matches(':focus-visible') || tip.suppress)) {
+      showTip(card);
+    } else {
+      hideTip();
+    }
+  }
+
   // Tras cada swap (respuesta de accion o evento SSE) restaurar el estado.
   document.addEventListener('htmx:load', function (ev) {
     readClock();
@@ -199,14 +411,52 @@
       hand.scrollLeft = saved.hand;
     }
     restoreLog(root);
+    tip.quiet = Date.now() + 200;
+    restoreTip(root);
   });
 
-  // Reaplicar el historial abierto apenas se reemplaza #board (antes del
-  // primer pintado; htmx:load llega recien al asentar).
+  // Conservar el foco del teclado entre reemplazos de #board: sin esto cada
+  // jugada de un rival (SSE) devolveria el foco al inicio de la pagina.
+  var focusSel = '';
+  var focusIdx = -1; // posicion en la mano, por si la carta enfocada se jugo
+
+  function focusSelector(el) {
+    if (el.getAttribute('data-card')) {
+      return '[data-card="' + el.getAttribute('data-card') + '"]';
+    }
+    if (el.id) {
+      return '#' + el.id;
+    }
+    if (el.getAttribute('data-key')) {
+      return '[data-key="' + el.getAttribute('data-key') + '"]';
+    }
+    return el.matches('.log-toggle') ? '.log-toggle' : '';
+  }
+
+  // Se anota en cada focusin (los swaps por SSE no pasan por beforeSwap).
+  document.addEventListener('focusin', function (ev) {
+    var t = ev.target;
+    var board = document.getElementById('board');
+    focusSel = board && t && t.closest && board.contains(t) && !t.closest('.modal') ? focusSelector(t) : '';
+    focusIdx = focusSel && t.parentNode && t.parentNode.matches('[data-keep="hand"]') ?
+      Array.prototype.indexOf.call(t.parentNode.querySelectorAll('[data-card]'), t) : -1;
+  });
+
+  // Reaplicar el historial abierto y el foco apenas se reemplaza #board
+  // (antes del primer pintado; htmx:load llega recien al asentar).
   document.addEventListener('htmx:afterSwap', function (ev) {
     var t = (ev.detail && ev.detail.target) || ev.target;
     if (t && t.id === 'board') {
       restoreLog(t);
+      var lost = !document.activeElement || document.activeElement === document.body;
+      var el = lost && focusSel && !t.querySelector('.modal') ? t.querySelector(focusSel) : null;
+      if (lost && !el && focusIdx >= 0 && !t.querySelector('.modal')) {
+        var cards = t.querySelectorAll('[data-keep="hand"] [data-card]');
+        el = cards[Math.min(focusIdx, cards.length - 1)] || t.querySelector('[data-key="d"]');
+      }
+      if (el) {
+        el.focus({ preventScroll: true });
+      }
     }
   });
 

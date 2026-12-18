@@ -196,7 +196,7 @@
   // Copia inerte de una carta para la capa (sin ids, htmx ni foco).
   function cleanClone(el) {
     var c = el.cloneNode(true);
-    each(['id', 'data-card', 'data-top-card', 'hx-post', 'hx-vals', 'hx-target', 'hx-swap', 'hx-disabled-elt', 'role', 'aria-label', 'disabled', 'style'], function (a) {
+    each(['id', 'data-card', 'data-top-card', 'hx-post', 'hx-vals', 'hx-target', 'hx-swap', 'hx-disabled-elt', 'role', 'aria-label', 'aria-describedby', 'aria-disabled', 'data-tip', 'data-tip-title', 'data-tip-hint', 'data-tip-ok', 'tabindex', 'disabled', 'style'], function (a) {
       c.removeAttribute(a);
     });
     c.setAttribute('tabindex', '-1');
