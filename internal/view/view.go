@@ -1,0 +1,194 @@
+// Package view define los modelos de vista que la capa web (http-htmx)
+// construye y que las plantillas (ui-responsive) renderizan.
+//
+// CONTRATO COMPARTIDO (definido por el arquitecto). Regla de seguridad:
+// estos structs son lo UNICO que llega al navegador. Nunca incluir aqui
+// cartas de manos ajenas: de los rivales solo se expone CardCount.
+package view
+
+// Card es una carta visible para el espectador (su propia mano o el tope).
+type Card struct {
+	ID       int
+	Kind     string // engine.Kind: "number", "skip", "draw10", ...
+	Color    string // "red" | "yellow" | "green" | "blue" | "wild"
+	Label    string // texto corto de la cara: "7", "+4", "SALTO", "RULETA"
+	Name     string // nombre accesible: "Rojo 7", "Comodin +10"
+	Wild     bool
+	Playable bool // solo en la mano propia: se puede jugar ahora
+}
+
+// Seat es un jugador en la mesa tal como lo ve el espectador.
+type Seat struct {
+	Seat       int
+	Name       string
+	IsBot      bool
+	IsMe       bool
+	CardCount  int
+	IsTurn     bool // tiene el turno (Game.Turn)
+	IsActor    bool // se espera una accion suya ahora (Game.Actor())
+	Eliminated bool
+	Vulnerable bool // quedo con 1 carta sin cantar ULTIMA: se puede acusar
+	CalledLast bool
+	Danger     bool // MercyLimit > 0 y CardCount >= MercyLimit-5: cerca de la regla de Piedad
+	IsWinner   bool
+}
+
+// LogEntry es una linea del historial corto.
+type LogEntry struct {
+	Seq  int64
+	Text string
+}
+
+// Table es la mesa de juego personalizada para un espectador.
+type Table struct {
+	RoomCode string
+	Version  int64  // version del estado (games.version)
+	Phase    string // engine.Phase
+
+	Me        Seat   // el espectador
+	Opponents []Seat // resto de asientos en orden de turno empezando despues de Me
+	Hand      []Card // mano propia ordenada por color y valor
+
+	Top            Card   // carta del tope del descarte
+	CurrentColor   string // color activo: "red" | "yellow" | "green" | "blue"
+	CurrentColorES string // "Rojo", "Amarillo", ...
+	Direction      int    // +1 horario, -1 antihorario
+	PendingDraw    int    // acumulado +N (0 si no hay)
+	StackMin       int    // valor minimo para apilar
+	DrawPileCount  int
+	ActorName      string // a quien se espera
+	MercyLimit     int    // 30 en no_mercy; 0 = sin eliminacion (classic)
+
+	// Modo y opciones de la partida.
+	Mode             string // "classic" | "no_mercy"
+	ModeLabel        string // "Clasico" | "Extremo"
+	OutOfTurnPenalty bool   // si true, las cartas propias son clicables aunque no sea tu turno (castigo +2)
+
+	// Reloj de partida (el servidor es la fuente de verdad; app.js solo
+	// interpola la cuenta regresiva entre actualizaciones).
+	TimerEnabled  bool
+	RemainingMs   int64  // restante a ServerNowMs (ya descontada la pausa)
+	PausedUntilMs int64  // unix ms; mientras ServerNowMs < PausedUntilMs el reloj esta congelado
+	ServerNowMs   int64  // unix ms del servidor al renderizar
+	Paused        bool   // ServerNowMs < PausedUntilMs
+	ClockText     string // "mm:ss" a ServerNowMs (para render sin JS)
+	ClockLow      bool   // RemainingMs <= 60000
+
+	// Animacion del ultimo robo multiple (solo si sigue en curso al renderizar).
+	DrawAnim *DrawAnim
+
+	// Aviso destacado para toda la sala (castigo fuera de turno, eliminacion,
+	// fin por tiempo): texto del ultimo evento si es de ese tipo y reciente.
+	Alert     string
+	AlertKind string // "out_of_turn" | "eliminated" | "time_up"
+
+	// Acciones disponibles para el espectador (calculadas en el servidor).
+	MyTurn      bool // soy el actor en PhasePlay
+	CanDraw     bool
+	DrawLabel   string // "Robar" o "Robar +N"
+	CanPass     bool
+	CanCallLast bool
+
+	// Modales a mostrar al espectador.
+	ChooseColor    bool   // eligio comodin: elegir color
+	ChooseSwap     bool   // jugo un 7: elegir con quien intercambiar
+	RouletteChoose bool   // es victima de la ruleta: elegir color
+	SwapTargets    []Seat // asientos vivos distintos de Me
+	Colors         []ColorOption
+
+	Log []LogEntry // ultimos eventos, el mas reciente al final
+
+	// Fin de partida / eliminacion.
+	Finished      bool
+	EndReason     string   // "empty_hand" | "last_alive" | "time_up"
+	WinnerNames   []string // varios si hubo empate por tiempo
+	WinnerName    string
+	IWon          bool
+	IAmEliminated bool
+	IsHost        bool // puede iniciar revancha
+}
+
+// DrawAnim describe la animacion del ultimo robo multiple.
+type DrawAnim struct {
+	Seat      int
+	Name      string
+	IsMe      bool
+	Count     int   // cartas robadas
+	PerCardMs int   // 350
+	DelayMs   int64 // ms desde ServerNowMs hasta que empieza (0 si ya empezo)
+	LeftMs    int64 // ms que faltan para que termine
+}
+
+// Option es una opcion de un selector (modo, temporizador).
+type Option struct {
+	Value    string
+	Label    string
+	Selected bool
+}
+
+// RoomConfig es la configuracion de sala tal como se muestra/edita.
+type RoomConfig struct {
+	Mode             string
+	ModeLabel        string
+	TimerMinutes     int
+	TimerLabel       string // "Sin limite" | "15 min"
+	OutOfTurnPenalty bool
+	MercyLimit       int // 30 o 0
+	ModeOptions      []Option
+	TimerOptions     []Option
+}
+
+// ColorOption es un boton del selector de color.
+type ColorOption struct {
+	Value string // "red"
+	Label string // "Rojo"
+}
+
+// LobbyPlayer es un jugador en la sala de espera.
+type LobbyPlayer struct {
+	Seat   int
+	Name   string
+	IsBot  bool
+	IsHost bool
+	IsMe   bool
+}
+
+// Lobby es la sala de espera.
+type Lobby struct {
+	RoomCode   string
+	Players    []LobbyPlayer
+	IsHost     bool
+	CanStart   bool // host y al menos MinPlayers
+	CanAddBot  bool // host y hay lugar
+	MinPlayers int
+	MaxPlayers int
+	Config     RoomConfig
+	CanConfig  bool // host: puede cambiar la configuracion (POST /r/{code}/config)
+}
+
+// Home es la pantalla inicial (crear o unirse a sala).
+type Home struct {
+	Error string
+	Name  string // nombre recordado
+	Code  string // codigo prellenado (p.ej. /?code=ABCDE)
+	// Opciones para crear sala (con la default seleccionada).
+	ModeOptions      []Option
+	TimerOptions     []Option
+	OutOfTurnPenalty bool // default true
+}
+
+// Board es el contenido intercambiable de la sala: exactamente uno de Lobby
+// o Table es no nulo. Es el dato de la plantilla "board", que se usa en la
+// pagina completa, en cada evento SSE y en las respuestas de los POST.
+type Board struct {
+	RoomCode string
+	Lobby    *Lobby
+	Table    *Table
+}
+
+// RoomPage es la pagina completa de una sala.
+type RoomPage struct {
+	RoomCode string
+	MyName   string
+	Board    Board
+}

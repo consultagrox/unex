@@ -1,0 +1,410 @@
+package web
+
+import (
+	"context"
+	"fmt"
+	"slices"
+	"strconv"
+	"strings"
+
+	"avalancha/internal/engine"
+	"avalancha/internal/store"
+	"avalancha/internal/view"
+)
+
+const (
+	logSize      = 8     // eventos del historial corto
+	dangerMargin = 5     // peligro: a 5 cartas o menos del limite de Piedad
+	clockLowMs   = 60000 // reloj en rojo con un minuto o menos
+)
+
+// Etiquetas de UI de los modos.
+var modeLabels = map[string]string{
+	store.ModeClassic: "Clasico",
+	store.ModeNoMercy: "Extremo",
+}
+
+// modeOrder es el orden de los modos en los selectores.
+var modeOrder = []string{store.ModeNoMercy, store.ModeClassic}
+
+// modeLabel devuelve la etiqueta de UI de un modo (desconocido -> Extremo).
+func modeLabel(m string) string {
+	if l, ok := modeLabels[m]; ok {
+		return l
+	}
+	return modeLabels[store.DefaultMode]
+}
+
+// timerLabel devuelve "Sin limite" o "N min".
+func timerLabel(minutes int) string {
+	if minutes <= 0 {
+		return "Sin limite"
+	}
+	return strconv.Itoa(minutes) + " min"
+}
+
+// modeOptions arma el selector de modo con selected marcado.
+func modeOptions(selected string) []view.Option {
+	out := make([]view.Option, 0, len(modeOrder))
+	for _, m := range modeOrder {
+		out = append(out, view.Option{Value: m, Label: modeLabel(m), Selected: m == selected})
+	}
+	return out
+}
+
+// timerOptions arma el selector de temporizador con selected marcado.
+func timerOptions(selected int) []view.Option {
+	out := make([]view.Option, 0, len(store.TimerOptions))
+	for _, n := range store.TimerOptions {
+		out = append(out, view.Option{Value: strconv.Itoa(n), Label: timerLabel(n), Selected: n == selected})
+	}
+	return out
+}
+
+// viewConfig convierte la configuracion de sala para mostrarla/editarla.
+func viewConfig(cfg store.RoomConfig) view.RoomConfig {
+	limit := 0
+	if cfg.GameMode != store.ModeClassic {
+		limit = engine.MercyLimitNoMercy
+	}
+	return view.RoomConfig{
+		Mode:             cfg.GameMode,
+		ModeLabel:        modeLabel(cfg.GameMode),
+		TimerMinutes:     cfg.MatchTimerMinutes,
+		TimerLabel:       timerLabel(cfg.MatchTimerMinutes),
+		OutOfTurnPenalty: cfg.OutOfTurnPenalty,
+		MercyLimit:       limit,
+		ModeOptions:      modeOptions(cfg.GameMode),
+		TimerOptions:     timerOptions(cfg.MatchTimerMinutes),
+	}
+}
+
+// buildBoard arma el tablero personalizado para el jugador me: sala de espera
+// o mesa de juego. Solo lee del store; nunca expone manos ajenas.
+func (s *Server) buildBoard(ctx context.Context, room store.Room, me store.Player) (view.Board, error) {
+	b := view.Board{RoomCode: room.Code}
+	if room.Status == store.RoomLobby {
+		players, err := s.st.ListPlayers(ctx, room.ID)
+		if err != nil {
+			return b, err
+		}
+		b.Lobby = buildLobby(room, players, me)
+		return b, nil
+	}
+	game, g, err := s.loadGame(ctx, room.ID)
+	if err != nil {
+		return b, err
+	}
+	events, err := s.st.ListRecentEvents(ctx, game.ID, logSize)
+	if err != nil {
+		return b, err
+	}
+	t, err := buildTable(room.Code, game.Version, g, me.Seat, me.ID == room.HostPlayerID, events, s.nowMs())
+	if err != nil {
+		return b, err
+	}
+	b.Table = t
+	return b, nil
+}
+
+// buildLobby arma la sala de espera.
+func buildLobby(room store.Room, players []store.Player, me store.Player) *view.Lobby {
+	isHost := me.ID == room.HostPlayerID
+	l := &view.Lobby{
+		RoomCode:   room.Code,
+		Players:    make([]view.LobbyPlayer, 0, len(players)),
+		IsHost:     isHost,
+		CanStart:   isHost && len(players) >= engine.MinPlayers,
+		CanAddBot:  isHost && len(players) < engine.MaxPlayers,
+		MinPlayers: engine.MinPlayers,
+		MaxPlayers: engine.MaxPlayers,
+		Config:     viewConfig(room.Config),
+		CanConfig:  isHost,
+	}
+	for _, p := range players {
+		l.Players = append(l.Players, view.LobbyPlayer{
+			Seat:   p.Seat,
+			Name:   p.Name,
+			IsBot:  p.IsBot,
+			IsHost: p.ID == room.HostPlayerID,
+			IsMe:   p.ID == me.ID,
+		})
+	}
+	return l
+}
+
+// colorRank y kindRank definen el orden de la mano propia.
+var colorRank = map[engine.Color]int{engine.Red: 0, engine.Yellow: 1, engine.Green: 2, engine.Blue: 3}
+
+var kindRank = map[engine.Kind]int{
+	engine.KindNumber: 0, engine.KindSkip: 1, engine.KindReverse: 2, engine.KindDraw2: 3,
+	engine.KindDraw4: 4, engine.KindSkipAll: 5, engine.KindDiscardAll: 6,
+	engine.KindReverseDraw4: 7, engine.KindDraw6: 8, engine.KindDraw10: 9, engine.KindColorRoulette: 10,
+}
+
+func cardColorRank(c engine.Card) int {
+	if r, ok := colorRank[c.Color]; ok && !c.IsWild() {
+		return r
+	}
+	return len(colorRank) // comodines al final
+}
+
+// compareCards ordena por color (rojo, amarillo, verde, azul, comodin), luego
+// por tipo/numero y por ultimo por ID (orden estable).
+func compareCards(a, b engine.Card) int {
+	if d := cardColorRank(a) - cardColorRank(b); d != 0 {
+		return d
+	}
+	if d := kindRank[a.Kind] - kindRank[b.Kind]; d != 0 {
+		return d
+	}
+	if d := a.Number - b.Number; d != 0 {
+		return d
+	}
+	return a.ID - b.ID
+}
+
+// viewCard convierte una carta visible (mano propia o tope).
+func viewCard(c engine.Card, playable bool) view.Card {
+	color := string(c.Color)
+	if c.IsWild() || !c.Color.Valid() {
+		color = "wild"
+	}
+	return view.Card{
+		ID:       c.ID,
+		Kind:     string(c.Kind),
+		Color:    color,
+		Label:    c.Label(),
+		Name:     c.Name(),
+		Wild:     c.IsWild(),
+		Playable: playable,
+	}
+}
+
+// viewSeat expone un asiento: de los rivales solo la cantidad de cartas.
+func viewSeat(g *engine.Game, seat, me int) view.Seat {
+	p := &g.Players[seat]
+	finished := g.Phase == engine.PhaseFinished
+	n := len(p.Hand)
+	limit := g.MercyLimit()
+	return view.Seat{
+		Seat:       seat,
+		Name:       p.Name,
+		IsBot:      p.IsBot,
+		IsMe:       seat == me,
+		CardCount:  n,
+		IsTurn:     !finished && g.Turn == seat,
+		IsActor:    g.Actor() == seat,
+		Eliminated: p.Eliminated,
+		Vulnerable: p.Vulnerable && !p.Eliminated,
+		CalledLast: p.CalledLast,
+		Danger:     !p.Eliminated && limit > 0 && n >= limit-dangerMargin,
+		IsWinner:   finished && slices.Contains(winners(g), seat),
+	}
+}
+
+// winners devuelve los asientos ganadores (varios si hubo empate por tiempo).
+func winners(g *engine.Game) []int {
+	if g.Phase != engine.PhaseFinished {
+		return nil
+	}
+	if len(g.Winners) > 0 {
+		return g.Winners
+	}
+	if g.Winner >= 0 && g.Winner < len(g.Players) {
+		return []int{g.Winner}
+	}
+	return nil
+}
+
+// joinNames devuelve "Ana", "Ana y Beto" o "Ana, Beto y Caro".
+func joinNames(names []string) string {
+	if len(names) <= 1 {
+		return strings.Join(names, "")
+	}
+	return strings.Join(names[:len(names)-1], ", ") + " y " + names[len(names)-1]
+}
+
+// clockText formatea ms como "mm:ss" redondeando los segundos hacia arriba
+// (la cuenta regresiva muestra 00:00 solo al llegar a cero).
+func clockText(ms int64) string {
+	if ms < 0 {
+		ms = 0
+	}
+	sec := (ms + 999) / 1000
+	return fmt.Sprintf("%02d:%02d", sec/60, sec%60)
+}
+
+// alertKinds son los eventos que se destacan como aviso para toda la sala.
+var alertKinds = map[string]string{
+	string(engine.EvOutOfTurn):  "out_of_turn",
+	string(engine.EvEliminated): "eliminated",
+	string(engine.EvTimeUp):     "time_up",
+}
+
+// alertWindowMs es cuanto tiempo se sigue mostrando un aviso despues de su
+// evento (la UI lo desvanece a los 6 s).
+const alertWindowMs = 5000
+
+// alertFrom devuelve el aviso a destacar: el evento mas reciente (mayor Seq)
+// de tipo castigo fuera de turno, eliminacion o fin por tiempo entre los
+// eventos recientes, si su CreatedAt esta dentro de los ultimos alertWindowMs
+// respecto a nowMs. Con la partida terminada por tiempo, el aviso time_up se
+// muestra siempre (la partida ya no cambia).
+func alertFrom(events []store.GameEvent, endReason string, nowMs int64) (text, kind string) {
+	if endReason == engine.EndTimeUp {
+		var best *store.GameEvent
+		for i := range events {
+			e := &events[i]
+			if e.Type == string(engine.EvTimeUp) && (best == nil || e.Seq > best.Seq) {
+				best = e
+			}
+		}
+		if best != nil {
+			return best.Text, "time_up"
+		}
+		return "Se acabo el tiempo", "time_up"
+	}
+	var best *store.GameEvent
+	for i := range events {
+		e := &events[i]
+		if _, ok := alertKinds[e.Type]; !ok || nowMs-e.CreatedAt.UnixMilli() > alertWindowMs {
+			continue
+		}
+		if best == nil || e.Seq > best.Seq {
+			best = e
+		}
+	}
+	if best == nil {
+		return "", ""
+	}
+	return best.Text, alertKinds[best.Type]
+}
+
+// buildTable arma la mesa para el espectador mySeat a la hora nowMs (unix
+// ms del servidor). Funcion pura.
+//
+// SEGURIDAD: de los rivales solo se copia CardCount; la unica mano que se
+// convierte a view.Card es la de mySeat (y vacia si esta eliminado).
+func buildTable(code string, version int64, g *engine.Game, mySeat int, isHost bool, events []store.GameEvent, nowMs int64) (*view.Table, error) {
+	n := len(g.Players)
+	if mySeat < 0 || mySeat >= n {
+		return nil, fmt.Errorf("web: asiento %d fuera de la partida (%d jugadores)", mySeat, n)
+	}
+	me := &g.Players[mySeat]
+	finished := g.Phase == engine.PhaseFinished
+	alive := !me.Eliminated
+	actor := g.Actor()
+	isActor := alive && !finished && actor == mySeat
+
+	t := &view.Table{
+		RoomCode:       code,
+		Version:        version,
+		Phase:          string(g.Phase),
+		Me:             viewSeat(g, mySeat, mySeat),
+		Top:            viewCard(g.Top(), false),
+		CurrentColor:   string(g.CurrentColor),
+		CurrentColorES: engine.ColorName(g.CurrentColor),
+		Direction:      g.Direction,
+		PendingDraw:    g.PendingDraw,
+		StackMin:       g.StackMin,
+		DrawPileCount:  len(g.DrawPile),
+		MercyLimit:     g.MercyLimit(),
+		Finished:       finished,
+		IAmEliminated:  me.Eliminated,
+		IsHost:         isHost,
+
+		Mode:             string(g.GameMode()),
+		ModeLabel:        modeLabel(string(g.GameMode())),
+		OutOfTurnPenalty: g.OutOfTurnPenalty,
+		ServerNowMs:      nowMs,
+	}
+	if actor >= 0 && actor < n {
+		t.ActorName = g.Players[actor].Name
+	}
+
+	// Fin de partida.
+	if finished {
+		t.EndReason = g.EndReason
+		for _, w := range winners(g) {
+			if w >= 0 && w < n {
+				t.WinnerNames = append(t.WinnerNames, g.Players[w].Name)
+				t.IWon = t.IWon || w == mySeat
+			}
+		}
+		t.WinnerName = joinNames(t.WinnerNames)
+	}
+
+	// Reloj de partida.
+	t.PausedUntilMs = g.Clock.PausedUntilMs
+	t.Paused = g.Paused(nowMs)
+	if g.Clock.Enabled {
+		t.TimerEnabled = true
+		t.RemainingMs = g.RemainingMs(nowMs)
+		t.ClockText = clockText(t.RemainingMs)
+		t.ClockLow = t.RemainingMs <= clockLowMs
+	}
+	if d := g.LastDraw; d != nil && nowMs < d.UntilMs && d.Seat >= 0 && d.Seat < n {
+		t.DrawAnim = &view.DrawAnim{
+			Seat:      d.Seat,
+			Name:      g.Players[d.Seat].Name,
+			IsMe:      d.Seat == mySeat,
+			Count:     d.Count,
+			PerCardMs: engine.DrawPauseMsPerCard,
+			DelayMs:   max(0, d.StartMs-nowMs),
+			LeftMs:    d.UntilMs - nowMs,
+		}
+	}
+	t.Alert, t.AlertKind = alertFrom(events, g.EndReason, nowMs)
+	if t.Direction != -1 {
+		t.Direction = 1
+	}
+
+	// Rivales en orden de asiento circular empezando despues de mi.
+	for i := 1; i < n; i++ {
+		t.Opponents = append(t.Opponents, viewSeat(g, (mySeat+i)%n, mySeat))
+	}
+
+	// Mano propia (vacia si estoy eliminado).
+	if alive {
+		hand := slices.Clone(me.Hand)
+		slices.SortFunc(hand, compareCards)
+		playable := g.PlayableIDs(mySeat)
+		t.Hand = make([]view.Card, 0, len(hand))
+		for _, c := range hand {
+			t.Hand = append(t.Hand, viewCard(c, playable[c.ID]))
+		}
+	}
+
+	// Acciones disponibles.
+	t.MyTurn = isActor && g.Phase == engine.PhasePlay
+	t.CanDraw = t.MyTurn && (g.PendingDraw > 0 || !g.DrewThisTurn)
+	t.DrawLabel = "Robar"
+	if g.PendingDraw > 0 {
+		t.DrawLabel = fmt.Sprintf("Robar +%d", g.PendingDraw)
+	}
+	t.CanPass = t.MyTurn && g.DrewThisTurn && g.PendingDraw == 0
+	hn := len(me.Hand)
+	t.CanCallLast = alive && !finished && !me.CalledLast && (hn == 1 || (hn == 2 && t.MyTurn))
+
+	// Modales.
+	t.ChooseColor = isActor && g.Phase == engine.PhaseChooseColor
+	t.RouletteChoose = isActor && g.Phase == engine.PhaseRoulette
+	t.ChooseSwap = isActor && g.Phase == engine.PhaseChooseSwap
+	if t.ChooseSwap {
+		for _, o := range t.Opponents {
+			if !o.Eliminated {
+				t.SwapTargets = append(t.SwapTargets, o)
+			}
+		}
+	}
+	t.Colors = make([]view.ColorOption, 0, len(engine.Colors))
+	for _, c := range engine.Colors {
+		t.Colors = append(t.Colors, view.ColorOption{Value: string(c), Label: engine.ColorName(c)})
+	}
+
+	for _, e := range events {
+		t.Log = append(t.Log, view.LogEntry{Seq: e.Seq, Text: e.Text})
+	}
+	return t, nil
+}

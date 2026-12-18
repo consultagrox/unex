@@ -1,0 +1,35 @@
+{{/* Campos de configuracion de sala, compartidos por el formulario de crear
+     sala (home, dato view.Home) y el de la sala de espera (dato
+     view.RoomConfig). Ambos tienen ModeOptions, TimerOptions y
+     OutOfTurnPenalty. Nombres de campo: mode, timer, penalty y
+     penalty_present (indica que el checkbox venia en el formulario). */}}
+{{define "configfields"}}<fieldset class="cfg-group">
+<legend class="cfg-legend">Modo de juego</legend>
+<div class="mode-pick">
+{{range .ModeOptions}}<label class="mode-opt mode-opt-{{.Value}}"><input class="mode-input" id="cfg-mode-{{.Value}}" type="radio" name="mode" value="{{.Value}}"{{if .Selected}} checked{{end}}>
+<span class="mode-card"><span class="mode-head">{{template "modeicon" .Value}}<strong class="mode-name">{{.Label}}</strong><span class="mode-check" aria-hidden="true"></span></span>
+{{if eq .Value "classic"}}<span class="mode-desc">Mazo de 108. Apila cualquier robo. Sin eliminacion.</span>
+{{else}}<span class="mode-desc">Mazo de 164. Apila igual o mayor. Eliminacion a 30 cartas. 7 intercambia, 0 rota.</span>{{end}}</span></label>
+{{end}}</div>
+</fieldset>
+<fieldset class="cfg-group">
+<legend class="cfg-legend">Tiempo de partida</legend>
+<div class="chips">
+{{range .TimerOptions}}<label class="chip"><input class="chip-input" id="cfg-timer-{{.Value}}" type="radio" name="timer" value="{{.Value}}"{{if .Selected}} checked{{end}}><span class="chip-face">{{.Label}}</span></label>
+{{end}}</div>
+</fieldset>
+<input type="hidden" name="penalty_present" value="1">
+<label class="switch"><input class="switch-input" id="cfg-penalty" type="checkbox" name="penalty" value="1"{{if .OutOfTurnPenalty}} checked{{end}}><span class="switch-track" aria-hidden="true"></span><span class="switch-text"><strong>Castigo por precoz</strong><span>Tirar fuera de turno: carta devuelta y +2</span></span></label>
+{{end}}
+
+{{/* modeicon: emblema del modo (string "classic" | "no_mercy"). */}}
+{{define "modeicon"}}{{if eq . "classic"}}<svg class="mode-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="5" width="11" height="15" rx="2"/><rect x="10" y="3" width="11" height="15" rx="2" fill="currentColor" fill-opacity=".25"/></svg>
+{{- else}}<svg class="mode-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M1.5 21 8.5 7l3.5 6 2.5-4 8 12z" fill="currentColor" fill-opacity=".3"/><path d="M6.6 11 8.5 7l1.9 3.3M13.2 11.1l1.3-2.1 1.5 2.3"/><path d="M17 2.5l1 2 2-.6-.9 1.9 1.9 1-2 .6.4 2.1-1.8-1.2-1.4 1.6-.1-2.1-2.1-.3 1.7-1.2-.9-1.9 2 .5z" fill="currentColor" stroke-width="1"/></svg>{{end}}{{end}}
+
+{{/* configsummary: resumen de la configuracion con iconos (view.RoomConfig). */}}
+{{define "configsummary"}}<ul class="cfg-chips" aria-hidden="true">
+<li class="cfg-chip cfg-chip-{{.Mode}}">{{template "modeicon" .Mode}}{{.ModeLabel}}</li>
+<li class="cfg-chip"><svg viewBox="0 0 24 24" focusable="false" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="13" r="8.5"/><path d="M12 8.5V13l3 2M9.5 2h5"/></svg>{{.TimerLabel}}</li>
+<li class="cfg-chip{{if not .OutOfTurnPenalty}} is-off{{end}}"><svg viewBox="0 0 24 24" focusable="false"><path d="M13.5 1.5 4 13.5h6.5L9 22.5l10-12.5h-6.5z" fill="currentColor"/></svg>{{if .OutOfTurnPenalty}}Precoz +2{{else}}Sin castigo{{end}}</li>
+<li class="cfg-chip{{if gt .MercyLimit 0}} is-danger{{end}}"><svg viewBox="0 0 24 24" focusable="false" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><rect x="4" y="3" width="11" height="15" rx="2"/><rect x="9" y="6" width="11" height="15" rx="2" fill="currentColor" fill-opacity=".25"/></svg>{{if gt .MercyLimit 0}}Limite {{.MercyLimit}} cartas{{else}}Sin eliminacion{{end}}</li>
+</ul>{{end}}

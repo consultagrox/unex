@@ -1,0 +1,1093 @@
+package store
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+)
+
+// openTemp abre un store en un archivo temporal y lo cierra al terminar.
+func openTemp(t *testing.T) (*SQLiteStore, string) {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "test.db")
+	s, err := Open(path)
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	t.Cleanup(func() { s.Close() })
+	return s, path
+}
+
+func mustSession(t *testing.T, s *SQLiteStore, hash string) Session {
+	t.Helper()
+	sess, err := s.CreateSession(context.Background(), hash)
+	if err != nil {
+		t.Fatalf("CreateSession(%s): %v", hash, err)
+	}
+	return sess
+}
+
+// newRoom crea una sala con un host nuevo.
+func newRoom(t *testing.T, s *SQLiteStore, code string) (Room, Player) {
+	t.Helper()
+	host := mustSession(t, s, "host-"+code)
+	room, p, err := s.CreateRoom(context.Background(), code, host.ID, "Host", DefaultRoomConfig())
+	if err != nil {
+		t.Fatalf("CreateRoom: %v", err)
+	}
+	return room, p
+}
+
+func evs(types ...string) []NewEvent {
+	out := make([]NewEvent, len(types))
+	for i, ty := range types {
+		out[i] = NewEvent{Type: ty, Seat: i % 2, Text: "ev " + ty}
+	}
+	return out
+}
+
+func TestMigrationsIdempotent(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "m.db")
+	s1, err := Open(path)
+	if err != nil {
+		t.Fatalf("Open 1: %v", err)
+	}
+	ctx := context.Background()
+	mustSession(t, s1, "abc")
+	if err := s1.Close(); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+
+	s2, err := Open(path)
+	if err != nil {
+		t.Fatalf("Open 2: %v", err)
+	}
+	defer s2.Close()
+	var n int
+	if err := s2.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM schema_migrations`).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	migs, _ := listMigrations()
+	if n != len(migs) || n == 0 {
+		t.Fatalf("schema_migrations = %d, se esperaban %d", n, len(migs))
+	}
+	if _, err := s2.GetSessionByTokenHash(ctx, "abc"); err != nil {
+		t.Fatalf("los datos no sobrevivieron al reabrir: %v", err)
+	}
+}
+
+func TestPragmas(t *testing.T) {
+	s, _ := openTemp(t)
+	ctx := context.Background()
+	var mode string
+	if err := s.db.QueryRowContext(ctx, `PRAGMA journal_mode`).Scan(&mode); err != nil {
+		t.Fatal(err)
+	}
+	if strings.ToLower(mode) != "wal" {
+		t.Fatalf("journal_mode = %q, se esperaba wal", mode)
+	}
+	var fk, busy int
+	if err := s.db.QueryRowContext(ctx, `PRAGMA foreign_keys`).Scan(&fk); err != nil {
+		t.Fatal(err)
+	}
+	if fk != 1 {
+		t.Fatalf("foreign_keys = %d", fk)
+	}
+	if err := s.db.QueryRowContext(ctx, `PRAGMA busy_timeout`).Scan(&busy); err != nil {
+		t.Fatal(err)
+	}
+	if busy != 5000 {
+		t.Fatalf("busy_timeout = %d", busy)
+	}
+}
+
+func TestOpenMemory(t *testing.T) {
+	s, err := Open(":memory:")
+	if err != nil {
+		t.Fatalf("Open memory: %v", err)
+	}
+	defer s.Close()
+	room, _ := newRoom(t, s, "MEMO")
+	got, err := s.GetRoomByCode(context.Background(), "MEMO")
+	if err != nil || got.ID != room.ID {
+		t.Fatalf("GetRoomByCode en memoria: %v %+v", err, got)
+	}
+}
+
+func TestSessions(t *testing.T) {
+	s, _ := openTemp(t)
+	ctx := context.Background()
+	sess := mustSession(t, s, "hash1")
+	if sess.ID <= 0 || sess.CreatedAt.IsZero() {
+		t.Fatalf("sesion invalida: %+v", sess)
+	}
+	got, err := s.GetSessionByTokenHash(ctx, "hash1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.ID != sess.ID || got.TokenHash != "hash1" || !got.CreatedAt.Equal(sess.CreatedAt) {
+		t.Fatalf("got %+v want %+v", got, sess)
+	}
+	if _, err := s.GetSessionByTokenHash(ctx, "nope"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("esperaba ErrNotFound, got %v", err)
+	}
+	if _, err := s.CreateSession(ctx, "hash1"); !errors.Is(err, ErrConflict) {
+		t.Fatalf("hash duplicado: esperaba ErrConflict, got %v", err)
+	}
+}
+
+func TestCreateRoom(t *testing.T) {
+	s, _ := openTemp(t)
+	ctx := context.Background()
+	room, host := newRoom(t, s, "ABCD")
+	if room.Status != RoomLobby || room.HostPlayerID != host.ID || host.Seat != 0 || host.IsBot {
+		t.Fatalf("sala/host invalidos: %+v %+v", room, host)
+	}
+	got, err := s.GetRoomByCode(ctx, "ABCD")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.ID != room.ID || got.HostPlayerID != host.ID {
+		t.Fatalf("GetRoomByCode: %+v", got)
+	}
+	other := mustSession(t, s, "other")
+	if _, _, err := s.CreateRoom(ctx, "ABCD", other.ID, "Otro", DefaultRoomConfig()); !errors.Is(err, ErrConflict) {
+		t.Fatalf("codigo duplicado: esperaba ErrConflict, got %v", err)
+	}
+	// La transaccion fallida no debe dejar jugadores huerfanos.
+	var n int
+	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM players`).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	if n != 1 {
+		t.Fatalf("players = %d, se esperaba 1", n)
+	}
+	if _, err := s.GetRoomByCode(ctx, "ZZZZ"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("esperaba ErrNotFound, got %v", err)
+	}
+}
+
+func TestAddPlayer(t *testing.T) {
+	s, _ := openTemp(t)
+	ctx := context.Background()
+	room, host := newRoom(t, s, "ROOM1")
+	const max = 4
+
+	a := mustSession(t, s, "a")
+	pa, err := s.AddPlayer(ctx, room.ID, a.ID, "Ana", false, max)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bot, err := s.AddPlayer(ctx, room.ID, 0, "Bot 1", true, max)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if pa.Seat != 1 || bot.Seat != 2 || !bot.IsBot || bot.SessionID != 0 {
+		t.Fatalf("seats/bot invalidos: %+v %+v", pa, bot)
+	}
+
+	// Misma sesion dos veces -> ErrConflict.
+	if _, err := s.AddPlayer(ctx, room.ID, a.ID, "Ana2", false, max); !errors.Is(err, ErrConflict) {
+		t.Fatalf("sesion repetida: esperaba ErrConflict, got %v", err)
+	}
+	// Nombre repetido sin distinguir mayusculas -> ErrNameTaken.
+	b := mustSession(t, s, "b")
+	if _, err := s.AddPlayer(ctx, room.ID, b.ID, "aNA", false, max); !errors.Is(err, ErrNameTaken) {
+		t.Fatalf("nombre repetido: esperaba ErrNameTaken, got %v", err)
+	}
+	if _, err := s.AddPlayer(ctx, room.ID, 0, "BOT 1", true, max); !errors.Is(err, ErrNameTaken) {
+		t.Fatalf("bot repetido: esperaba ErrNameTaken, got %v", err)
+	}
+	// Dos bots en la sala (session NULL) no chocan con el indice parcial.
+	pb, err := s.AddPlayer(ctx, room.ID, b.ID, "Beto", false, max)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if pb.Seat != 3 {
+		t.Fatalf("seat = %d, se esperaba 3", pb.Seat)
+	}
+	// Sala llena.
+	if _, err := s.AddPlayer(ctx, room.ID, 0, "Bot 2", true, max); !errors.Is(err, ErrRoomFull) {
+		t.Fatalf("esperaba ErrRoomFull, got %v", err)
+	}
+
+	list, err := s.ListPlayers(ctx, room.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(list) != 4 {
+		t.Fatalf("ListPlayers = %d", len(list))
+	}
+	for i, p := range list {
+		if p.Seat != i {
+			t.Fatalf("orden por seat roto: %+v", list)
+		}
+	}
+	if list[0].ID != host.ID || list[2].SessionID != 0 || !list[2].IsBot {
+		t.Fatalf("ListPlayers contenido: %+v", list)
+	}
+
+	got, err := s.GetPlayerBySession(ctx, room.ID, a.ID)
+	if err != nil || got.ID != pa.ID {
+		t.Fatalf("GetPlayerBySession: %v %+v", err, got)
+	}
+	if _, err := s.GetPlayerBySession(ctx, room.ID, 9999); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("esperaba ErrNotFound, got %v", err)
+	}
+	if _, err := s.GetPlayerBySession(ctx, room.ID, 0); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("sesion 0: esperaba ErrNotFound, got %v", err)
+	}
+	if _, err := s.AddPlayer(ctx, 9999, b.ID, "X", false, max); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("sala inexistente: esperaba ErrNotFound, got %v", err)
+	}
+
+	// Una misma sesion puede estar en otra sala.
+	room2, _ := newRoom(t, s, "ROOM2")
+	if _, err := s.AddPlayer(ctx, room2.ID, a.ID, "Ana", false, max); err != nil {
+		t.Fatalf("misma sesion en otra sala: %v", err)
+	}
+}
+
+func TestAddPlayerRoomStarted(t *testing.T) {
+	s, _ := openTemp(t)
+	ctx := context.Background()
+	room, _ := newRoom(t, s, "STRT")
+	if _, err := s.AddPlayer(ctx, room.ID, 0, "Bot", true, 6); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.StartGame(ctx, room.ID, []byte(`{"n":0}`), nil, ModeNoMercy, ClockState{}); err != nil {
+		t.Fatal(err)
+	}
+	c := mustSession(t, s, "late")
+	if _, err := s.AddPlayer(ctx, room.ID, c.ID, "Tarde", false, 6); !errors.Is(err, ErrRoomStarted) {
+		t.Fatalf("esperaba ErrRoomStarted, got %v", err)
+	}
+}
+
+func TestStartGameAndGetCurrent(t *testing.T) {
+	s, _ := openTemp(t)
+	ctx := context.Background()
+	room, _ := newRoom(t, s, "GAME")
+
+	if _, err := s.GetCurrentGame(ctx, room.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("sin partida: esperaba ErrNotFound, got %v", err)
+	}
+	g, err := s.StartGame(ctx, room.ID, []byte(`{"n":0}`), evs("start", "deal"), ModeNoMercy, ClockState{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if g.Version != 1 || g.Status != GamePlaying || g.Winner != -1 {
+		t.Fatalf("partida invalida: %+v", g)
+	}
+	cur, err := s.GetCurrentGame(ctx, room.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cur.ID != g.ID || string(cur.State) != `{"n":0}` || cur.Version != 1 {
+		t.Fatalf("GetCurrentGame: %+v", cur)
+	}
+	r, _ := s.GetRoomByCode(ctx, "GAME")
+	if r.Status != RoomPlaying {
+		t.Fatalf("sala status = %s", r.Status)
+	}
+	if _, err := s.StartGame(ctx, room.ID, []byte(`{}`), nil, ModeNoMercy, ClockState{}); !errors.Is(err, ErrConflict) {
+		t.Fatalf("segunda partida: esperaba ErrConflict, got %v", err)
+	}
+	list, err := s.ListRecentEvents(ctx, g.ID, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(list) != 2 || list[0].Seq != 1 || list[1].Seq != 2 || list[0].Type != "start" {
+		t.Fatalf("eventos iniciales: %+v", list)
+	}
+}
+
+// incFn incrementa el contador "n" del JSON y emite un evento.
+func incFn(state []byte) (MutateResult, error) {
+	var st struct {
+		N int `json:"n"`
+	}
+	if err := json.Unmarshal(state, &st); err != nil {
+		return MutateResult{}, err
+	}
+	st.N++
+	out, err := json.Marshal(st)
+	if err != nil {
+		return MutateResult{}, err
+	}
+	return MutateResult{
+		State:  out,
+		Events: []NewEvent{{Type: "inc", Seat: -1, Text: fmt.Sprintf("n=%d", st.N)}},
+		Winner: -1,
+	}, nil
+}
+
+func TestUpdateGame(t *testing.T) {
+	s, _ := openTemp(t)
+	ctx := context.Background()
+	room, _ := newRoom(t, s, "UPDT")
+	g, err := s.StartGame(ctx, room.ID, []byte(`{"n":0}`), evs("start"), ModeNoMercy, ClockState{})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Mutacion con varios eventos.
+	g2, err := s.UpdateGame(ctx, g.ID, func(state []byte) (MutateResult, error) {
+		return MutateResult{State: []byte(`{"n":10}`), Events: evs("a", "b", "c"), Winner: -1}, nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if g2.Version != 2 || string(g2.State) != `{"n":10}` || g2.Status != GamePlaying {
+		t.Fatalf("UpdateGame: %+v", g2)
+	}
+	g3, err := s.UpdateGame(ctx, g.ID, incFn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if g3.Version != 3 || string(g3.State) != `{"n":11}` {
+		t.Fatalf("UpdateGame 2: %+v", g3)
+	}
+	list, err := s.ListRecentEvents(ctx, g.ID, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(list) != 5 {
+		t.Fatalf("eventos = %d, se esperaban 5", len(list))
+	}
+	for i, ev := range list {
+		if ev.Seq != int64(i+1) || ev.GameID != g.ID {
+			t.Fatalf("seq con huecos: %+v", list)
+		}
+	}
+	if list[4].Type != "inc" || list[4].Seat != -1 || list[4].Text != "n=11" {
+		t.Fatalf("ultimo evento: %+v", list[4])
+	}
+
+	if _, err := s.UpdateGame(ctx, 9999, incFn); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("partida inexistente: esperaba ErrNotFound, got %v", err)
+	}
+}
+
+type ruleError struct{ msg string }
+
+func (e *ruleError) Error() string { return e.msg }
+
+var errNotYourTurn = errors.New("engine: no es tu turno")
+
+func TestUpdateGameFnErrorRollsBack(t *testing.T) {
+	s, _ := openTemp(t)
+	ctx := context.Background()
+	room, _ := newRoom(t, s, "ROLL")
+	g, err := s.StartGame(ctx, room.ID, []byte(`{"n":0}`), evs("start"), ModeNoMercy, ClockState{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = s.UpdateGame(ctx, g.ID, func(state []byte) (MutateResult, error) {
+		return MutateResult{State: []byte(`{"n":99}`), Events: evs("x"), Finished: true}, fmt.Errorf("jugada: %w", errNotYourTurn)
+	})
+	if !errors.Is(err, errNotYourTurn) {
+		t.Fatalf("errors.Is fallo, got %v", err)
+	}
+	var re *ruleError
+	_, err = s.UpdateGame(ctx, g.ID, func(state []byte) (MutateResult, error) {
+		return MutateResult{Winner: -1}, &ruleError{msg: "carta ilegal"}
+	})
+	if !errors.As(err, &re) || re.msg != "carta ilegal" {
+		t.Fatalf("errors.As fallo, got %v", err)
+	}
+
+	cur, err := s.GetCurrentGame(ctx, room.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cur.Version != 1 || string(cur.State) != `{"n":0}` || cur.Status != GamePlaying {
+		t.Fatalf("el estado cambio tras error: %+v", cur)
+	}
+	list, _ := s.ListRecentEvents(ctx, g.ID, 0)
+	if len(list) != 1 {
+		t.Fatalf("eventos cambiaron tras error: %+v", list)
+	}
+	r, _ := s.GetRoomByCode(ctx, "ROLL")
+	if r.Status != RoomPlaying {
+		t.Fatalf("sala cambio tras error: %s", r.Status)
+	}
+	// El store sigue usable tras el rollback.
+	if _, err := s.UpdateGame(ctx, g.ID, incFn); err != nil {
+		t.Fatalf("UpdateGame tras rollback: %v", err)
+	}
+}
+
+func TestUpdateGameFinished(t *testing.T) {
+	s, _ := openTemp(t)
+	ctx := context.Background()
+	room, _ := newRoom(t, s, "FINI")
+	g, err := s.StartGame(ctx, room.ID, []byte(`{"n":0}`), nil, ModeNoMercy, ClockState{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	g2, err := s.UpdateGame(ctx, g.ID, func(state []byte) (MutateResult, error) {
+		return MutateResult{State: []byte(`{"n":1}`), Events: evs("win"), Finished: true, Winner: 2}, nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if g2.Status != GameFinished || g2.Winner != 2 || g2.Version != 2 {
+		t.Fatalf("partida terminada: %+v", g2)
+	}
+	cur, _ := s.GetCurrentGame(ctx, room.ID)
+	if cur.Status != GameFinished || cur.Winner != 2 {
+		t.Fatalf("GetCurrentGame: %+v", cur)
+	}
+	r, _ := s.GetRoomByCode(ctx, "FINI")
+	if r.Status != RoomFinished {
+		t.Fatalf("sala status = %s", r.Status)
+	}
+	// Revancha: se puede iniciar otra partida y pasa a ser la actual.
+	g3, err := s.StartGame(ctx, room.ID, []byte(`{"n":0}`), evs("start"), ModeNoMercy, ClockState{})
+	if err != nil {
+		t.Fatalf("revancha: %v", err)
+	}
+	cur, _ = s.GetCurrentGame(ctx, room.ID)
+	if cur.ID != g3.ID || cur.Status != GamePlaying {
+		t.Fatalf("revancha no es la actual: %+v", cur)
+	}
+	r, _ = s.GetRoomByCode(ctx, "FINI")
+	if r.Status != RoomPlaying {
+		t.Fatalf("sala tras revancha = %s", r.Status)
+	}
+	ev3, _ := s.ListRecentEvents(ctx, g3.ID, 0)
+	if len(ev3) != 1 || ev3[0].Seq != 1 {
+		t.Fatalf("seq de la revancha debe empezar en 1: %+v", ev3)
+	}
+}
+
+func TestListRecentEventsLimit(t *testing.T) {
+	s, _ := openTemp(t)
+	ctx := context.Background()
+	room, _ := newRoom(t, s, "LIMT")
+	g, err := s.StartGame(ctx, room.ID, []byte(`{"n":0}`), nil, ModeNoMercy, ClockState{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 10; i++ {
+		if _, err := s.UpdateGame(ctx, g.ID, incFn); err != nil {
+			t.Fatal(err)
+		}
+	}
+	list, err := s.ListRecentEvents(ctx, g.ID, 3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(list) != 3 {
+		t.Fatalf("len = %d", len(list))
+	}
+	want := []int64{8, 9, 10}
+	for i, ev := range list {
+		if ev.Seq != want[i] {
+			t.Fatalf("orden/limit incorrecto: %+v", list)
+		}
+	}
+	if list[2].Text != "n=10" {
+		t.Fatalf("texto: %q", list[2].Text)
+	}
+	empty, err := s.ListRecentEvents(ctx, 9999, 5)
+	if err != nil || len(empty) != 0 {
+		t.Fatalf("partida sin eventos: %v %+v", err, empty)
+	}
+}
+
+func TestUpdateGameConcurrent(t *testing.T) {
+	s, _ := openTemp(t)
+	ctx := context.Background()
+	room, _ := newRoom(t, s, "CONC")
+	g, err := s.StartGame(ctx, room.ID, []byte(`{"n":0}`), nil, ModeNoMercy, ClockState{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	const workers = 20
+	var wg sync.WaitGroup
+	errs := make(chan error, workers)
+	for i := 0; i < workers; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if _, err := s.UpdateGame(ctx, g.ID, incFn); err != nil {
+				errs <- err
+			}
+		}()
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		t.Fatalf("UpdateGame concurrente: %v", err)
+	}
+	cur, err := s.GetCurrentGame(ctx, room.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(cur.State) != fmt.Sprintf(`{"n":%d}`, workers) {
+		t.Fatalf("estado final = %s", cur.State)
+	}
+	if cur.Version != 1+workers {
+		t.Fatalf("version = %d, se esperaba %d", cur.Version, 1+workers)
+	}
+	list, _ := s.ListRecentEvents(ctx, g.ID, 0)
+	if len(list) != workers {
+		t.Fatalf("eventos = %d", len(list))
+	}
+	for i, ev := range list {
+		if ev.Seq != int64(i+1) {
+			t.Fatalf("seq con huecos: %+v", list)
+		}
+	}
+}
+
+func TestSQLiteStoreOpenTwoHandles(t *testing.T) {
+	// Dos procesos/handles sobre el mismo archivo: el segundo ve lo que
+	// confirmo el primero (WAL + busy_timeout).
+	s1, path := openTemp(t)
+	ctx := context.Background()
+	newRoom(t, s1, "SHRD")
+	s2, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s2.Close()
+	if _, err := s2.GetRoomByCode(ctx, "SHRD"); err != nil {
+		t.Fatalf("segundo handle: %v", err)
+	}
+}
+
+func TestUniqueViolationDetection(t *testing.T) {
+	s, _ := openTemp(t)
+	ctx := context.Background()
+	room, _ := newRoom(t, s, "UNIQ")
+	// Insercion directa que salta las verificaciones previas de AddPlayer.
+	_, err := s.db.ExecContext(ctx,
+		`INSERT INTO players (room_id, session_id, name, is_bot, seat, created_at)
+		 VALUES (?, NULL, ?, 1, 5, 0)`, room.ID, "host")
+	if !isUniqueViolation(err) || !strings.Contains(err.Error(), "players.name") {
+		t.Fatalf("nombre duplicado no detectado: %v", err)
+	}
+	_, err = s.db.ExecContext(ctx,
+		`INSERT INTO players (room_id, session_id, name, is_bot, seat, created_at)
+		 VALUES (?, NULL, ?, 1, 0, 0)`, room.ID, "Otro")
+	if !isUniqueViolation(err) {
+		t.Fatalf("seat duplicado no detectado: %v", err)
+	}
+	// Bot con sesion viola el CHECK (no es UNIQUE).
+	_, err = s.db.ExecContext(ctx,
+		`INSERT INTO players (room_id, session_id, name, is_bot, seat, created_at)
+		 VALUES (?, 1, ?, 1, 9, 0)`, room.ID, "Raro")
+	if err == nil || isUniqueViolation(err) {
+		t.Fatalf("CHECK de bot esperado, got %v", err)
+	}
+	if isUniqueViolation(nil) {
+		t.Fatal("nil no es violacion")
+	}
+}
+
+// ---------------------------------------------------------------------------
+// v2: configuracion de sala, modo y reloj
+// ---------------------------------------------------------------------------
+
+func TestCreateRoomConfig(t *testing.T) {
+	s, _ := openTemp(t)
+	ctx := context.Background()
+
+	room, _ := newRoom(t, s, "DEFC")
+	if room.Config != DefaultRoomConfig() {
+		t.Fatalf("config devuelta = %+v", room.Config)
+	}
+	got, err := s.GetRoomByCode(ctx, "DEFC")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := RoomConfig{GameMode: ModeNoMercy, MatchTimerMinutes: 15, OutOfTurnPenalty: true}
+	if got.Config != want {
+		t.Fatalf("config por defecto leida = %+v, se esperaba %+v", got.Config, want)
+	}
+
+	sess := mustSession(t, s, "cfg")
+	custom := RoomConfig{GameMode: ModeClassic, MatchTimerMinutes: 0, OutOfTurnPenalty: false}
+	room2, _, err := s.CreateRoom(ctx, "CUST", sess.ID, "Ana", custom)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if room2.Config != custom {
+		t.Fatalf("config devuelta = %+v", room2.Config)
+	}
+	got2, err := s.GetRoomByCode(ctx, "CUST")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got2.Config != custom {
+		t.Fatalf("config leida = %+v, se esperaba %+v", got2.Config, custom)
+	}
+}
+
+func TestCreateRoomInvalidConfig(t *testing.T) {
+	s, _ := openTemp(t)
+	ctx := context.Background()
+	sess := mustSession(t, s, "bad")
+	bad := []RoomConfig{
+		{GameMode: "raro", MatchTimerMinutes: 15, OutOfTurnPenalty: true},
+		{GameMode: "", MatchTimerMinutes: 15},
+		{GameMode: ModeClassic, MatchTimerMinutes: 7},
+		{GameMode: ModeNoMercy, MatchTimerMinutes: -5},
+	}
+	for i, cfg := range bad {
+		code := fmt.Sprintf("BAD%d", i)
+		if _, _, err := s.CreateRoom(ctx, code, sess.ID, "Ana", cfg); !errors.Is(err, ErrInvalidConfig) {
+			t.Fatalf("cfg %+v: esperaba ErrInvalidConfig, got %v", cfg, err)
+		}
+		if _, err := s.GetRoomByCode(ctx, code); !errors.Is(err, ErrNotFound) {
+			t.Fatalf("cfg invalida creo la sala %s: %v", code, err)
+		}
+	}
+	// Todas las opciones validas se aceptan.
+	for i, v := range TimerOptions {
+		cfg := RoomConfig{GameMode: ModeClassic, MatchTimerMinutes: v}
+		if _, _, err := s.CreateRoom(ctx, fmt.Sprintf("OKAY%d", i), sess.ID, "Ana", cfg); err != nil {
+			t.Fatalf("timer %d: %v", v, err)
+		}
+	}
+}
+
+// Los CHECK agregados con ALTER TABLE en la tabla STRICT rechazan valores
+// fuera de dominio aunque se salte la validacion de Go.
+func TestConfigChecksInSQL(t *testing.T) {
+	s, _ := openTemp(t)
+	ctx := context.Background()
+	room, _ := newRoom(t, s, "CHEK")
+	cases := []struct {
+		sql  string
+		args []any
+	}{
+		{`UPDATE rooms SET game_mode = ? WHERE id = ?`, []any{"raro", room.ID}},
+		{`UPDATE rooms SET match_timer_minutes = ? WHERE id = ?`, []any{7, room.ID}},
+		{`UPDATE rooms SET out_of_turn_penalty = ? WHERE id = ?`, []any{2, room.ID}},
+		{`UPDATE rooms SET match_timer_minutes = ? WHERE id = ?`, []any{"quince", room.ID}},
+	}
+	for _, c := range cases {
+		if _, err := s.db.ExecContext(ctx, c.sql, c.args...); err == nil {
+			t.Fatalf("%s %v: se esperaba error de CHECK/STRICT", c.sql, c.args)
+		}
+	}
+	g, err := s.StartGame(ctx, room.ID, []byte(`{}`), nil, ModeClassic, ClockState{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	gcases := []struct {
+		sql string
+		arg any
+	}{
+		{`UPDATE games SET game_mode = ? WHERE id = ?`, "otro"},
+		{`UPDATE games SET clock_ref_ms = ? WHERE id = ?`, -1},
+		{`UPDATE games SET paused_until = ? WHERE id = ?`, -1},
+		{`UPDATE games SET remaining_ms = ? WHERE id = ?`, "mucho"},
+	}
+	for _, c := range gcases {
+		if _, err := s.db.ExecContext(ctx, c.sql, c.arg, g.ID); err == nil {
+			t.Fatalf("%s %v: se esperaba error de CHECK/STRICT", c.sql, c.arg)
+		}
+	}
+}
+
+func TestUpdateRoomConfig(t *testing.T) {
+	s, _ := openTemp(t)
+	ctx := context.Background()
+	room, _ := newRoom(t, s, "UCFG")
+
+	cfg := RoomConfig{GameMode: ModeClassic, MatchTimerMinutes: 5, OutOfTurnPenalty: false}
+	r, err := s.UpdateRoomConfig(ctx, room.ID, cfg)
+	if err != nil {
+		t.Fatalf("lobby: %v", err)
+	}
+	if r.Config != cfg || r.Status != RoomLobby || r.ID != room.ID || r.Code != "UCFG" {
+		t.Fatalf("sala devuelta: %+v", r)
+	}
+	if r.UpdatedAt.Before(room.UpdatedAt) {
+		t.Fatalf("updated_at no avanzo: %v < %v", r.UpdatedAt, room.UpdatedAt)
+	}
+	got, _ := s.GetRoomByCode(ctx, "UCFG")
+	if got.Config != cfg {
+		t.Fatalf("config persistida = %+v", got.Config)
+	}
+
+	// Config invalida no cambia nada.
+	if _, err := s.UpdateRoomConfig(ctx, room.ID, RoomConfig{GameMode: ModeClassic, MatchTimerMinutes: 7}); !errors.Is(err, ErrInvalidConfig) {
+		t.Fatalf("timer 7: esperaba ErrInvalidConfig, got %v", err)
+	}
+	if _, err := s.UpdateRoomConfig(ctx, room.ID, RoomConfig{GameMode: "raro", MatchTimerMinutes: 5}); !errors.Is(err, ErrInvalidConfig) {
+		t.Fatalf("modo raro: esperaba ErrInvalidConfig, got %v", err)
+	}
+	got, _ = s.GetRoomByCode(ctx, "UCFG")
+	if got.Config != cfg {
+		t.Fatalf("config cambio tras error: %+v", got.Config)
+	}
+	if _, err := s.UpdateRoomConfig(ctx, 9999, cfg); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("sala inexistente: esperaba ErrNotFound, got %v", err)
+	}
+
+	// En partida -> ErrRoomStarted.
+	g, err := s.StartGame(ctx, room.ID, []byte(`{"n":0}`), nil, ModeClassic, ClockState{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.UpdateRoomConfig(ctx, room.ID, DefaultRoomConfig()); !errors.Is(err, ErrRoomStarted) {
+		t.Fatalf("playing: esperaba ErrRoomStarted, got %v", err)
+	}
+	got, _ = s.GetRoomByCode(ctx, "UCFG")
+	if got.Config != cfg {
+		t.Fatalf("config cambio en partida: %+v", got.Config)
+	}
+
+	// Terminada -> se puede cambiar para la revancha.
+	if _, err := s.UpdateGame(ctx, g.ID, func(state []byte) (MutateResult, error) {
+		return MutateResult{State: state, Finished: true, Winner: 0}, nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	cfg2 := RoomConfig{GameMode: ModeNoMercy, MatchTimerMinutes: 20, OutOfTurnPenalty: true}
+	r, err = s.UpdateRoomConfig(ctx, room.ID, cfg2)
+	if err != nil {
+		t.Fatalf("finished: %v", err)
+	}
+	if r.Config != cfg2 || r.Status != RoomFinished {
+		t.Fatalf("sala devuelta: %+v", r)
+	}
+	// La partida terminada conserva el modo con el que se jugo.
+	cur, _ := s.GetCurrentGame(ctx, room.ID)
+	if cur.GameMode != ModeClassic {
+		t.Fatalf("game_mode de la partida = %q", cur.GameMode)
+	}
+}
+
+func TestStartGameModeAndClock(t *testing.T) {
+	s, _ := openTemp(t)
+	ctx := context.Background()
+
+	room, _ := newRoom(t, s, "CLK1")
+	clock := ClockState{Enabled: true, RemainingMs: 15 * 60 * 1000, RefMs: 1700000000000, PausedUntilMs: 1700000000700}
+	g, err := s.StartGame(ctx, room.ID, []byte(`{"n":0}`), nil, ModeClassic, clock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if g.GameMode != ModeClassic || g.Clock != clock {
+		t.Fatalf("partida devuelta: modo %q reloj %+v", g.GameMode, g.Clock)
+	}
+	cur, err := s.GetCurrentGame(ctx, room.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cur.GameMode != ModeClassic || cur.Clock != clock {
+		t.Fatalf("partida leida: modo %q reloj %+v", cur.GameMode, cur.Clock)
+	}
+
+	// Sin reloj: remaining_ms queda NULL aunque RemainingMs traiga basura.
+	room2, _ := newRoom(t, s, "CLK2")
+	g2, err := s.StartGame(ctx, room2.ID, []byte(`{}`), nil, ModeNoMercy,
+		ClockState{Enabled: false, RemainingMs: 123, RefMs: 5})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var isNull int
+	if err := s.db.QueryRowContext(ctx,
+		`SELECT remaining_ms IS NULL FROM games WHERE id = ?`, g2.ID).Scan(&isNull); err != nil {
+		t.Fatal(err)
+	}
+	if isNull != 1 {
+		t.Fatal("sin reloj remaining_ms deberia ser NULL")
+	}
+	cur2, _ := s.GetCurrentGame(ctx, room2.ID)
+	want2 := ClockState{RefMs: 5}
+	if cur2.GameMode != ModeNoMercy || cur2.Clock != want2 || g2.Clock != want2 {
+		t.Fatalf("sin reloj: leido %+v devuelto %+v", cur2.Clock, g2.Clock)
+	}
+
+	// Modo invalido o tiempos negativos: no se crea nada.
+	room3, _ := newRoom(t, s, "CLK3")
+	if _, err := s.StartGame(ctx, room3.ID, []byte(`{}`), nil, "raro", ClockState{}); !errors.Is(err, ErrInvalidConfig) {
+		t.Fatalf("modo raro: esperaba ErrInvalidConfig, got %v", err)
+	}
+	if _, err := s.StartGame(ctx, room3.ID, []byte(`{}`), nil, "", ClockState{}); !errors.Is(err, ErrInvalidConfig) {
+		t.Fatalf("modo vacio: esperaba ErrInvalidConfig, got %v", err)
+	}
+	if _, err := s.StartGame(ctx, room3.ID, []byte(`{}`), nil, ModeClassic, ClockState{Enabled: true, RefMs: -1}); err == nil {
+		t.Fatal("RefMs negativo: se esperaba error")
+	}
+	if _, err := s.GetCurrentGame(ctx, room3.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("se creo una partida invalida: %v", err)
+	}
+	r3, _ := s.GetRoomByCode(ctx, "CLK3")
+	if r3.Status != RoomLobby {
+		t.Fatalf("sala cambio tras error: %s", r3.Status)
+	}
+}
+
+func TestUpdateGameClock(t *testing.T) {
+	s, _ := openTemp(t)
+	ctx := context.Background()
+	room, _ := newRoom(t, s, "UCLK")
+	start := ClockState{Enabled: true, RemainingMs: 600000, RefMs: 1000}
+	g, err := s.StartGame(ctx, room.ID, []byte(`{"n":0}`), nil, ModeNoMercy, start)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Una mutacion que descuenta tiempo y pausa por animacion de robo.
+	paused := ClockState{Enabled: true, RemainingMs: 590000, RefMs: 11000, PausedUntilMs: 13100}
+	g2, err := s.UpdateGame(ctx, g.ID, func(state []byte) (MutateResult, error) {
+		return MutateResult{State: []byte(`{"n":1}`), Events: evs("draw"), Winner: -1, Clock: paused}, nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if g2.Clock != paused || g2.GameMode != ModeNoMercy {
+		t.Fatalf("devuelto: %+v %q", g2.Clock, g2.GameMode)
+	}
+	cur, _ := s.GetCurrentGame(ctx, room.ID)
+	if cur.Clock != paused {
+		t.Fatalf("reloj persistido = %+v, se esperaba %+v", cur.Clock, paused)
+	}
+
+	// Un error de la mutacion no toca el reloj.
+	if _, err := s.UpdateGame(ctx, g.ID, func(state []byte) (MutateResult, error) {
+		return MutateResult{State: state, Clock: ClockState{Enabled: true, RemainingMs: 1}}, errNotYourTurn
+	}); !errors.Is(err, errNotYourTurn) {
+		t.Fatalf("esperaba errNotYourTurn, got %v", err)
+	}
+	// Tiempos negativos: error y rollback.
+	if _, err := s.UpdateGame(ctx, g.ID, func(state []byte) (MutateResult, error) {
+		return MutateResult{State: []byte(`{"n":9}`), Clock: ClockState{Enabled: true, PausedUntilMs: -3}}, nil
+	}); err == nil {
+		t.Fatal("PausedUntilMs negativo: se esperaba error")
+	}
+	cur, _ = s.GetCurrentGame(ctx, room.ID)
+	if cur.Clock != paused || cur.Version != 2 || string(cur.State) != `{"n":1}` {
+		t.Fatalf("cambio tras error: %+v", cur)
+	}
+
+	// Fin por tiempo: remaining negativo se guarda tal cual (sin CHECK de signo).
+	over := ClockState{Enabled: true, RemainingMs: -250, RefMs: 700000}
+	g3, err := s.UpdateGame(ctx, g.ID, func(state []byte) (MutateResult, error) {
+		return MutateResult{State: []byte(`{"n":2}`), Events: evs("time_up", "win"), Finished: true, Winner: 1, Clock: over}, nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cur, _ = s.GetCurrentGame(ctx, room.ID)
+	if g3.Clock != over || cur.Clock != over || cur.Status != GameFinished || cur.Winner != 1 {
+		t.Fatalf("fin por tiempo: %+v", cur)
+	}
+
+	// Desactivar el reloj deja remaining_ms en NULL.
+	room2, _ := newRoom(t, s, "UCL2")
+	gb, err := s.StartGame(ctx, room2.ID, []byte(`{}`), nil, ModeClassic, start)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.UpdateGame(ctx, gb.ID, func(state []byte) (MutateResult, error) {
+		return MutateResult{State: state, Winner: -1, Clock: ClockState{RemainingMs: 99}}, nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	cur, _ = s.GetCurrentGame(ctx, room2.ID)
+	if cur.Clock != (ClockState{}) {
+		t.Fatalf("reloj desactivado = %+v", cur.Clock)
+	}
+}
+
+func TestListTimedGames(t *testing.T) {
+	s, _ := openTemp(t)
+	ctx := context.Background()
+
+	empty, err := s.ListTimedGames(ctx)
+	if err != nil || len(empty) != 0 {
+		t.Fatalf("sin partidas: %v %+v", err, empty)
+	}
+
+	clock := func(ms int64) ClockState { return ClockState{Enabled: true, RemainingMs: ms, RefMs: 1} }
+	mk := func(code string, mode string, c ClockState) Game {
+		t.Helper()
+		room, _ := newRoom(t, s, code)
+		g, err := s.StartGame(ctx, room.ID, []byte(`{"code":"`+code+`"}`), nil, mode, c)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return g
+	}
+	a := mk("TMRA", ModeNoMercy, clock(1000))
+	mk("TMRB", ModeClassic, ClockState{}) // en curso sin reloj
+	c := mk("TMRC", ModeClassic, clock(2000))
+	d := mk("TMRD", ModeClassic, clock(3000))
+	// c termina: no debe aparecer aunque conserve remaining_ms.
+	if _, err := s.UpdateGame(ctx, c.ID, func(state []byte) (MutateResult, error) {
+		return MutateResult{State: state, Finished: true, Winner: 0, Clock: clock(0)}, nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	list, err := s.ListTimedGames(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(list) != 2 || list[0].ID != a.ID || list[1].ID != d.ID {
+		t.Fatalf("ListTimedGames = %+v", list)
+	}
+	if string(list[0].State) != `{"code":"TMRA"}` || list[0].GameMode != ModeNoMercy ||
+		list[0].Clock != clock(1000) || list[0].Status != GamePlaying || list[0].Version != 1 {
+		t.Fatalf("partida A incompleta: %+v", list[0])
+	}
+	if list[1].GameMode != ModeClassic || list[1].Clock != clock(3000) || list[1].RoomID != d.RoomID {
+		t.Fatalf("partida D incompleta: %+v", list[1])
+	}
+
+	// La consulta usa el indice parcial.
+	rows, err := s.db.QueryContext(ctx,
+		`EXPLAIN QUERY PLAN SELECT `+gameCols+` FROM games
+		  WHERE status = 'playing' AND remaining_ms IS NOT NULL ORDER BY id ASC`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	var plan strings.Builder
+	for rows.Next() {
+		var id, parent, notused int
+		var detail string
+		if err := rows.Scan(&id, &parent, &notused, &detail); err != nil {
+			t.Fatal(err)
+		}
+		plan.WriteString(detail + "\n")
+	}
+	if !strings.Contains(plan.String(), "ix_games_timed") {
+		t.Fatalf("el plan no usa ix_games_timed:\n%s", plan.String())
+	}
+}
+
+// Una BD creada con la v1 (solo 001_init.sql) migra a la v2 sin perder datos
+// y con los valores por defecto en las columnas nuevas.
+func TestMigrateFromV1(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "v1.db")
+	ctx := context.Background()
+
+	v1, err := openUpTo(path, 1)
+	if err != nil {
+		t.Fatalf("abrir v1: %v", err)
+	}
+	var cols int
+	if err := v1.db.QueryRowContext(ctx,
+		`SELECT COUNT(*) FROM pragma_table_info('rooms') WHERE name = 'game_mode'`).Scan(&cols); err != nil {
+		t.Fatal(err)
+	}
+	if cols != 0 {
+		t.Fatal("la BD v1 no deberia tener game_mode")
+	}
+	// Datos de la v1 insertados con el esquema viejo.
+	stmts := []string{
+		`INSERT INTO sessions (id, token_hash, created_at) VALUES (1, 'h1', 10)`,
+		`INSERT INTO rooms (id, code, status, host_player_id, created_at, updated_at)
+		 VALUES (1, 'OLDR', 'playing', 1, 10, 20)`,
+		`INSERT INTO rooms (id, code, status, host_player_id, created_at, updated_at)
+		 VALUES (2, 'OLDL', 'lobby', NULL, 10, 20)`,
+		`INSERT INTO players (id, room_id, session_id, name, is_bot, seat, created_at)
+		 VALUES (1, 1, 1, 'Ana', 0, 0, 10)`,
+		`INSERT INTO players (id, room_id, session_id, name, is_bot, seat, created_at)
+		 VALUES (2, 1, NULL, 'Bot 1', 1, 1, 10)`,
+		`INSERT INTO games (id, room_id, state_json, version, status, winner, created_at, updated_at)
+		 VALUES (1, 1, X'7B226E223A377D', 4, 'playing', -1, 10, 30)`,
+		`INSERT INTO game_events (game_id, seq, type, seat, text, created_at)
+		 VALUES (1, 1, 'start', -1, 'inicio', 10), (1, 2, 'play', 0, 'Ana juega', 11)`,
+	}
+	for _, q := range stmts {
+		if _, err := v1.db.ExecContext(ctx, q); err != nil {
+			t.Fatalf("%s: %v", q, err)
+		}
+	}
+	if err := v1.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	s, err := Open(path)
+	if err != nil {
+		t.Fatalf("migrar a v2: %v", err)
+	}
+	defer s.Close()
+
+	var n int
+	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM schema_migrations`).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	migs, _ := listMigrations()
+	if n != len(migs) || n < 2 {
+		t.Fatalf("schema_migrations = %d, se esperaban %d", n, len(migs))
+	}
+
+	// Las tablas siguen siendo STRICT y las FK intactas.
+	for _, tbl := range []string{"rooms", "games"} {
+		var strict int
+		if err := s.db.QueryRowContext(ctx,
+			`SELECT strict FROM pragma_table_list WHERE name = ?`, tbl).Scan(&strict); err != nil {
+			t.Fatal(err)
+		}
+		if strict != 1 {
+			t.Fatalf("%s dejo de ser STRICT", tbl)
+		}
+	}
+	fkRows, err := s.db.QueryContext(ctx, `PRAGMA foreign_key_check`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fkRows.Next() {
+		t.Fatal("foreign_key_check informa violaciones")
+	}
+	fkRows.Close()
+
+	room, err := s.GetRoomByCode(ctx, "OLDR")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if room.Config != DefaultRoomConfig() || room.Status != RoomPlaying || room.HostPlayerID != 1 {
+		t.Fatalf("sala migrada: %+v", room)
+	}
+	players, err := s.ListPlayers(ctx, room.ID)
+	if err != nil || len(players) != 2 || players[1].Name != "Bot 1" || !players[1].IsBot {
+		t.Fatalf("jugadores migrados: %v %+v", err, players)
+	}
+	g, err := s.GetCurrentGame(ctx, room.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if g.GameMode != ModeNoMercy || g.Clock != (ClockState{}) || g.Version != 4 || string(g.State) != `{"n":7}` {
+		t.Fatalf("partida migrada: %+v", g)
+	}
+	list, _ := s.ListRecentEvents(ctx, g.ID, 0)
+	if len(list) != 2 || list[1].Text != "Ana juega" {
+		t.Fatalf("eventos migrados: %+v", list)
+	}
+	// Las partidas viejas no tienen reloj.
+	timed, err := s.ListTimedGames(ctx)
+	if err != nil || len(timed) != 0 {
+		t.Fatalf("ListTimedGames tras migrar: %v %+v", err, timed)
+	}
+
+	// La BD migrada se usa normalmente con la API v2.
+	if _, err := s.UpdateGame(ctx, g.ID, incFn); err != nil {
+		t.Fatalf("UpdateGame tras migrar: %v", err)
+	}
+	lobby, err := s.GetRoomByCode(ctx, "OLDL")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := RoomConfig{GameMode: ModeClassic, MatchTimerMinutes: 10}
+	if r, err := s.UpdateRoomConfig(ctx, lobby.ID, cfg); err != nil || r.Config != cfg {
+		t.Fatalf("UpdateRoomConfig tras migrar: %v %+v", err, r)
+	}
+}

@@ -1,0 +1,41 @@
+{{define "lobby"}}
+<section class="lobby" aria-labelledby="h-lobby">
+<div class="panel lobby-card">
+<p class="eyebrow" id="h-lobby">Sala de espera</p>
+<div class="code-box">
+<span class="code-label">Codigo de sala</span>
+<span class="code-big">{{.RoomCode}}</span>
+</div>
+<p class="share">Invita con el enlace <a href="/?code={{.RoomCode}}">/?code={{.RoomCode}}</a>
+<button type="button" class="btn btn-ghost btn-small" data-copy="/?code={{.RoomCode}}">Copiar enlace</button></p>
+
+<section class="cfg-box" aria-labelledby="h-cfg">
+<h2 class="cfg-title" id="h-cfg">Configuracion</h2>
+<p class="room-config sr-only" data-mode="{{.Config.Mode}}">Modo <strong>{{.Config.ModeLabel}}</strong> - Tiempo <strong>{{.Config.TimerLabel}}</strong> - Castigo fuera de turno <strong>{{if .Config.OutOfTurnPenalty}}si{{else}}no{{end}}</strong>{{if gt .Config.MercyLimit 0}} - Eliminacion con {{.Config.MercyLimit}} cartas{{else}} - Sin eliminacion{{end}}</p>
+{{if .CanConfig}}
+<form class="config-form" hx-post="/r/{{.RoomCode}}/config" hx-trigger="change" hx-sync="this:replace" hx-target="#board" hx-swap="innerHTML">
+{{template "configfields" .Config}}
+<p class="hint">Eres el anfitrion: los cambios se guardan al instante y todos los ven.</p>
+</form>
+{{else}}{{template "configsummary" .Config}}
+<p class="hint">Solo el anfitrion puede cambiar la configuracion.</p>
+{{end}}</section>
+
+<h2 class="players-title">Jugadores <span class="count">{{len .Players}} / {{.MaxPlayers}}</span></h2>
+<ul class="players">
+{{range .Players}}<li class="player{{if .IsMe}} is-me{{end}}"><span class="avatar{{if .IsBot}} avatar-bot{{end}}" aria-hidden="true">{{if .Name}}{{slice .Name 0 1}}{{end}}</span><span class="player-name">{{.Name}}</span>{{if .IsHost}}<span class="tag tag-host">anfitrion</span>{{end}}{{if .IsBot}}<span class="tag tag-bot">bot</span>{{end}}{{if .IsMe}}<span class="tag tag-me">tu</span>{{end}}</li>
+{{end}}{{range seq (sub .MaxPlayers (len .Players))}}<li class="player is-empty" aria-hidden="true"><span class="avatar"></span><span class="player-name">Libre</span></li>
+{{end}}</ul>
+
+{{if .IsHost}}
+<div class="lobby-actions">
+<button type="button" class="btn btn-ghost" hx-post="/r/{{.RoomCode}}/bots" hx-target="#board" hx-swap="innerHTML" hx-disabled-elt="this"{{if not .CanAddBot}} disabled{{end}}>Agregar bot</button>
+<button type="button" class="btn btn-accent" hx-post="/r/{{.RoomCode}}/start" hx-target="#board" hx-swap="innerHTML" hx-disabled-elt="this"{{if not .CanStart}} disabled{{end}}>Iniciar partida</button>
+</div>
+{{if not .CanStart}}<p class="hint">Se necesitan al menos {{.MinPlayers}} jugadores. Agrega bots para probar en solitario.</p>{{end}}
+{{else}}
+<p class="waiting"><span class="dots" aria-hidden="true"><span></span><span></span><span></span></span> Esperando a que el anfitrion inicie la partida.</p>
+{{end}}
+</div>
+</section>
+{{end}}

@@ -1,0 +1,227 @@
+package engine
+
+import (
+	"math/rand/v2"
+	"strconv"
+)
+
+// Composicion del mazo no_mercy por color (cartas con color) segun
+// docs/ARQUITECTURA.md.
+const (
+	perNumber     = 2 // copias de cada numero 0-9 por color
+	perSkip       = 3
+	perReverse    = 3
+	perDraw2      = 2
+	perDraw4      = 2
+	perSkipAll    = 2
+	perDiscardAll = 3
+
+	numReverseDraw4  = 8
+	numDraw6         = 4
+	numDraw10        = 4
+	numColorRoulette = 8
+
+	// DeckSize es el total de cartas del mazo no_mercy.
+	DeckSize = 164
+)
+
+// Composicion del mazo classic.
+const (
+	classicPerZero    = 1 // un 0 por color
+	classicPerNumber  = 2 // dos de cada 1-9 por color
+	classicPerSkip    = 2
+	classicPerReverse = 2
+	classicPerDraw2   = 2
+	classicWild       = 4
+	classicWildDraw4  = 4
+
+	// DeckSizeClassic es el total de cartas del mazo classic.
+	DeckSizeClassic = 108
+)
+
+// DeckSizeFor devuelve el tamano del mazo del modo (vacio o desconocido ->
+// DefaultMode).
+func DeckSizeFor(m Mode) int {
+	if m == ModeClassic {
+		return DeckSizeClassic
+	}
+	return DeckSize
+}
+
+// NewDeck devuelve el mazo completo del modo, sin barajar, con IDs 1..N
+// (164 en no_mercy, 108 en classic). Modo vacio o desconocido -> DefaultMode.
+func NewDeck(mode Mode) []Card {
+	deck := make([]Card, 0, DeckSizeFor(mode))
+	id := 0
+	add := func(k Kind, c Color, n int, count int) {
+		for i := 0; i < count; i++ {
+			id++
+			deck = append(deck, Card{ID: id, Kind: k, Color: c, Number: n})
+		}
+	}
+	if mode == ModeClassic {
+		for _, c := range Colors {
+			add(KindNumber, c, 0, classicPerZero)
+			for n := 1; n <= 9; n++ {
+				add(KindNumber, c, n, classicPerNumber)
+			}
+			add(KindSkip, c, 0, classicPerSkip)
+			add(KindReverse, c, 0, classicPerReverse)
+			add(KindDraw2, c, 0, classicPerDraw2)
+		}
+		add(KindWild, ColorNone, 0, classicWild)
+		add(KindWildDraw4, ColorNone, 0, classicWildDraw4)
+		return deck
+	}
+	for _, c := range Colors {
+		for n := 0; n <= 9; n++ {
+			add(KindNumber, c, n, perNumber)
+		}
+		add(KindSkip, c, 0, perSkip)
+		add(KindReverse, c, 0, perReverse)
+		add(KindDraw2, c, 0, perDraw2)
+		add(KindDraw4, c, 0, perDraw4)
+		add(KindSkipAll, c, 0, perSkipAll)
+		add(KindDiscardAll, c, 0, perDiscardAll)
+	}
+	add(KindReverseDraw4, ColorNone, 0, numReverseDraw4)
+	add(KindDraw6, ColorNone, 0, numDraw6)
+	add(KindDraw10, ColorNone, 0, numDraw10)
+	add(KindColorRoulette, ColorNone, 0, numColorRoulette)
+	return deck
+}
+
+// shuffleCards baraja in situ con el rng inyectado.
+func shuffleCards(cards []Card, rng *rand.Rand) {
+	rng.Shuffle(len(cards), func(i, j int) { cards[i], cards[j] = cards[j], cards[i] })
+}
+
+// IsWild indica si la carta es un comodin (no tiene color propio).
+func (c Card) IsWild() bool {
+	switch c.Kind {
+	case KindReverseDraw4, KindDraw6, KindDraw10, KindColorRoulette, KindWild, KindWildDraw4:
+		return true
+	}
+	return false
+}
+
+// DrawValue devuelve el valor de robo de la carta (0 si no es carta de robo).
+func (c Card) DrawValue() int {
+	switch c.Kind {
+	case KindDraw2:
+		return 2
+	case KindDraw4, KindReverseDraw4, KindWildDraw4:
+		return 4
+	case KindDraw6:
+		return 6
+	case KindDraw10:
+		return 10
+	}
+	return 0
+}
+
+// Points devuelve el valor en puntos de la carta (desempate por tiempo):
+// numero = su valor; accion con color = 20; comodin = 50.
+func (c Card) Points() int {
+	switch c.Kind {
+	case KindNumber:
+		return c.Number
+	case KindSkip, KindReverse, KindDraw2, KindDraw4, KindSkipAll, KindDiscardAll:
+		return 20
+	case KindWild, KindWildDraw4, KindReverseDraw4, KindDraw6, KindDraw10, KindColorRoulette:
+		return 50
+	}
+	return 0
+}
+
+// Label devuelve el texto corto ASCII de la cara de la carta.
+func (c Card) Label() string {
+	switch c.Kind {
+	case KindNumber:
+		return strconv.Itoa(c.Number)
+	case KindSkip:
+		return "SALTO"
+	case KindReverse:
+		return "REVERSA"
+	case KindDraw2:
+		return "+2"
+	case KindDraw4:
+		return "+4"
+	case KindSkipAll:
+		return "TODOS"
+	case KindDiscardAll:
+		return "DESCARTE"
+	case KindReverseDraw4:
+		return "R+4"
+	case KindDraw6:
+		return "+6"
+	case KindDraw10:
+		return "+10"
+	case KindColorRoulette:
+		return "RULETA"
+	case KindWild:
+		return "COMODIN"
+	case KindWildDraw4:
+		return "+4"
+	}
+	return "?"
+}
+
+// kindName es el nombre legible del tipo de carta.
+func kindName(c Card) string {
+	switch c.Kind {
+	case KindNumber:
+		return strconv.Itoa(c.Number)
+	case KindSkip:
+		return "Salto"
+	case KindReverse:
+		return "Reversa"
+	case KindDraw2:
+		return "+2"
+	case KindDraw4:
+		return "+4"
+	case KindSkipAll:
+		return "Salta a todos"
+	case KindDiscardAll:
+		return "Descartar todo"
+	case KindReverseDraw4:
+		return "Reversa +4"
+	case KindDraw6:
+		return "+6"
+	case KindDraw10:
+		return "+10"
+	case KindColorRoulette:
+		return "Ruleta de color"
+	case KindWild:
+		return "Comodin"
+	case KindWildDraw4:
+		return "+4"
+	}
+	return "Desconocida"
+}
+
+// Name devuelve el nombre accesible ASCII de la carta: "Rojo 7", "Comodin +10".
+func (c Card) Name() string {
+	if c.Kind == KindWild {
+		return "Comodin"
+	}
+	if c.IsWild() {
+		return "Comodin " + kindName(c)
+	}
+	return ColorName(c.Color) + " " + kindName(c)
+}
+
+// ColorName devuelve el nombre en espanol ASCII del color.
+func ColorName(c Color) string {
+	switch c {
+	case Red:
+		return "Rojo"
+	case Yellow:
+		return "Amarillo"
+	case Green:
+		return "Verde"
+	case Blue:
+		return "Azul"
+	}
+	return "Sin color"
+}

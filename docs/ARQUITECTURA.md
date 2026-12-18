@@ -1,0 +1,261 @@
+# Avalancha - Arquitectura y contratos
+
+Juego de cartas de descarte, original, multijugador en tiempo real.
+Todo el codigo, comentarios, logs y mensajes: ASCII puro de 7 bits.
+
+## Estructura de carpetas
+
+```
+avalancha/
+  go.mod                      modulo "avalancha"
+  cmd/avalancha/main.go       arranque: flags, store.Open, web.NewServer, http.ListenAndServe   [http-htmx]
+  internal/engine/            reglas puras, sin SQL/HTTP                                         [game-engine]
+    types.go                  CONTRATO (arquitecto)
+  internal/store/             SQLite WAL + migraciones embebidas + repositorios                  [db-architect]
+    store.go                  CONTRATO (arquitecto)
+    migrations/*.sql
+  internal/view/view.go       CONTRATO de modelos de vista (arquitecto)
+  internal/web/               handlers net/http, sesiones, hub SSE, runner de bots, render      [http-htmx]
+  web/                        paquete "assets": //go:embed templates static                     [ui-responsive]
+    assets.go
+    templates/*.html          html/template
+    static/app.css, htmx.min.js (2.0.4), sse.js (htmx-ext-sse 2.2.2)
+  docs/ARQUITECTURA.md
+```
+
+Flujo de capas: `web` -> (`engine`, `store`, `view`, `assets`). `engine` y `store`
+no se importan entre si. `view` no importa nada del proyecto.
+
+## Driver SQLite
+
+`modernc.org/sqlite`: SQLite traducido a Go puro, sin CGO. Compila igual en
+Windows, Linux y macOS sin gcc/MinGW y permite compilacion cruzada
+(`GOOS=windows go build`). Costo: algo mas lento que mattn/go-sqlite3, irrelevante
+para este volumen.
+
+DSN (ruta sin prefijo `file:` para tolerar rutas de Windows): `<path>?_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)&_pragma=synchronous(NORMAL)&_txlock=immediate`.
+`db.SetMaxOpenConns(1)`: un unico escritor serializa las transacciones, sin SQLITE_BUSY.
+Consecuencia: dentro de la MutateFunc de UpdateGame NO se puede llamar al store (deadlock).
+
+## Mazo (164 cartas)
+
+| Carta | Tipo | Por color | Total |
+|---|---|---|---|
+| Numeros 0-9 | color | 2 de cada numero | 80 |
+| Salto (skip) | color | 3 | 12 |
+| Reversa (reverse) | color | 3 | 12 |
+| +2 (draw2) | color | 2 | 8 |
+| +4 (draw4) | color | 2 | 8 |
+| Salta a todos (skip_all) | color | 2 | 8 |
+| Descartar todo (discard_all) | color | 3 | 12 |
+| Reversa +4 (reverse_draw4) | comodin | - | 8 |
+| +6 (draw6) | comodin | - | 4 |
+| +10 (draw10) | comodin | - | 4 |
+| Ruleta de color (color_roulette) | comodin | - | 8 |
+
+Valores de robo: draw2=2, draw4=4, reverse_draw4=4, draw6=6, draw10=10.
+
+## Reglas (fuente de verdad para engine/)
+
+1. **Inicio**: 2-6 jugadores, 7 cartas, Turn=0, Direction=+1. La carta inicial
+   debe ser numero (si no, se mete al fondo del mazo y se voltea otra).
+   CurrentColor = color de la inicial.
+2. **Jugada normal** (sin acumulado): legal si es comodin, o mismo color que
+   CurrentColor, o mismo numero (numero vs numero), o mismo Kind (no numero).
+3. **Comodin** (no ruleta): tras jugarlo Phase=choose_color con el mismo Actor;
+   ActChooseColor fija CurrentColor y recien entonces avanza el turno.
+4. **Acumulacion**: con PendingDraw>0 solo son legales cartas de robo con
+   DrawValue >= StackMin (sin importar color). Al apilar: PendingDraw += valor,
+   StackMin = valor. ActDraw con acumulado = roba PendingDraw de a una, pierde
+   turno, PendingDraw=StackMin=0. Reversa +4 invierte el sentido y el acumulado
+   va al siguiente en el nuevo sentido. Una carta de robo con color fija
+   CurrentColor a su color; la de comodin pasa por choose_color.
+5. **Salto**: salta al siguiente vivo. **Reversa**: invierte; con 2 vivos actua
+   como salto (el mismo jugador vuelve a jugar). **Salta a todos**: el mismo
+   jugador vuelve a jugar (DrewThisTurn=false).
+6. **Descartar todo**: ademas de la carta jugada, se descartan todas las demas
+   cartas de ese color de la mano (no comodines). Se insertan bajo el tope;
+   el tope sigue siendo la carta Descartar todo. Sin efectos de las descartadas.
+7. **7**: si al jugador le quedan cartas, Phase=choose_swap; ActChooseSwap
+   intercambia manos completas con Target (vivo, distinto) y avanza turno.
+8. **0**: si al jugador le quedan cartas, cada jugador vivo pasa su mano al
+   siguiente vivo en el sentido actual. Luego avanza turno.
+9. **Ruleta de color**: tras jugarla, Phase=roulette, RouletteSeat = siguiente
+   vivo. Esa persona hace ActChooseColor; revela cartas del mazo de a una
+   llevandolas a su mano hasta que aparece una con ese color (los comodines no
+   cuentan); CurrentColor = color elegido; pierde el turno (el turno pasa al
+   siguiente despues de ella).
+10. **Robo obligatorio**: ActDraw sin acumulado roba de a una hasta obtener una
+    carta jugable; DrewThisTurn=true; el jugador sigue en su turno y puede jugar
+    o hacer ActPass. Si el mazo y el descarte se agotan sin jugable, pasa turno.
+11. **Mazo vacio**: se rebaraja el descarte excepto el tope (EvReshuffle).
+12. **Regla de Piedad**: al llegar a MercyLimit (25) cartas en mano el jugador
+    queda eliminado al instante (se corta su robo). Sus cartas van al fondo del
+    mazo. Si era el Actor, el turno pasa al siguiente vivo, Phase=play, se
+    limpia el acumulado. Si queda 1 vivo, gana.
+13. **ULTIMA**: ActCallLast valido con 1 carta (cualquier momento, aunque no
+    sea su turno) o con 2 cartas siendo Actor en PhasePlay (pre-declara).
+    Al jugar y quedar con 1 carta sin CalledLast -> Vulnerable=true.
+    ActAccuse(Target) por cualquier vivo != Target: si Target.Vulnerable roba
+    AccusePenal (2) (con chequeo de Piedad) y Vulnerable=false; si no,
+    ErrNotVuln. Robar cartas, intercambios (7) y rotaciones (0) limpian
+    CalledLast y Vulnerable de los afectados.
+14. **Victoria**: el primero en quedarse sin cartas (se chequea apenas juega,
+    antes de cualquier efecto o fase) o el ultimo vivo. Phase=finished, Winner.
+15. **Bots** (`BotNext`), prioridad: (a) un bot Vulnerable canta ULTIMA;
+    (b) si el Actor es bot: si hay otro jugador Vulnerable, lo acusa; si tiene 2
+    cartas en PhasePlay sin cantar, canta; si no, su accion de fase:
+    choose_color/roulette -> color mas frecuente en su mano; choose_swap ->
+    rival vivo con menos cartas; play -> con acumulado apila la carta de robo
+    legal de menor valor o roba; sin acumulado juega una legal (prefiere
+    color/numero, luego acciones, comodines al final), si no hay roba, y si ya
+    robo y no puede, pasa.
+
+## Persistencia (tablas minimas)
+
+`sessions`, `rooms`, `players`, `games`, `game_events` (ver migrations/001_init.sql).
+El estado de la partida es `games.state_json` (engine.Game serializado) con
+`games.version`. Cada accion: `Store.UpdateGame` abre BEGIN IMMEDIATE, lee el
+estado, la web deserializa, llama `engine.Apply`, serializa, y el store guarda
+estado + version+1 + eventos en la misma transaccion. Error -> rollback.
+
+## HTTP + htmx (contrato web <-> plantillas)
+
+Cookie `avs` HttpOnly, SameSite=Lax, Path=/, token aleatorio 32 bytes
+(base64url); en BD solo sha256 hex. POST con chequeo de Origin/Host.
+
+| Metodo y ruta | Form | Quien | Respuesta |
+|---|---|---|---|
+| GET `/` | `?code=` | todos | pagina `home` |
+| POST `/rooms` | `name` | todos | HX-Redirect `/r/{code}` |
+| POST `/join` | `name`, `code` | todos | HX-Redirect `/r/{code}` |
+| GET `/r/{code}` | | miembro | pagina `room` (no miembro -> 303 a `/?code=`) |
+| GET `/r/{code}/events` | | miembro | SSE |
+| POST `/r/{code}/bots` | | host, lobby | fragmento `board` |
+| POST `/r/{code}/start` | | host | fragmento `board` |
+| POST `/r/{code}/rematch` | | host, partida terminada | fragmento `board` |
+| POST `/r/{code}/play` | `card` | actor | fragmento `board` |
+| POST `/r/{code}/color` | `color` | actor (choose_color o roulette) | fragmento `board` |
+| POST `/r/{code}/swap` | `target` | actor (choose_swap) | fragmento `board` |
+| POST `/r/{code}/draw` | | actor | fragmento `board` |
+| POST `/r/{code}/pass` | | actor | fragmento `board` |
+| POST `/r/{code}/call` | | jugador | fragmento `board` |
+| POST `/r/{code}/accuse` | `target` | jugador | fragmento `board` |
+| GET `/static/*` | | todos | embebidos |
+
+Errores de accion: HTTP 200 con `HX-Retarget: #flash` y `HX-Reswap: innerHTML`,
+cuerpo = plantilla `flash` (dato: string). Los botones de accion usan
+`hx-post`, `hx-target="#board"`, `hx-swap="innerHTML"`.
+
+### Plantillas (nombres exactos, `{{define "..."}}`)
+
+| Nombre | Dato | Uso |
+|---|---|---|
+| `home` | `view.Home` | pagina completa |
+| `room` | `view.RoomPage` | pagina completa; contiene `#flash` y `#board` con SSE |
+| `board` | `view.Board` | contenido de `#board`: llama a `lobby` o `table` |
+| `lobby` | `*view.Lobby` | sala de espera |
+| `table` | `*view.Table` | mesa, incluye modales segun flags |
+| `flash` | `string` | mensaje de error |
+
+### SSE
+
+`GET /r/{code}/events` con `Content-Type: text/event-stream`. Al conectar envia
+un `board` inicial; luego, cada vez que el hub de la sala notifica un cambio,
+renderiza `board` PERSONALIZADO para ese jugador y lo emite como:
+
+```
+event: board
+data: <linea 1 del html>
+data: <linea 2 del html>
+
+```
+
+(cada linea del HTML en su propio `data:`). Comentario `: ping` cada 20 s.
+En la pagina `room`:
+
+```html
+<div id="flash" role="alert" aria-live="assertive"></div>
+<div id="board" hx-ext="sse" sse-connect="/r/CODE/events" sse-swap="board">...</div>
+```
+
+El hub solo envia una senal "cambio" por sala; cada suscriptor renderiza su
+propia vista, por lo que nunca se serializa la mano de otro jugador.
+
+## v2: modos, reloj y castigo por precoz (fuente de verdad)
+
+Esta seccion PREVALECE sobre las anteriores donde se contradigan.
+
+### Modos (`rooms.game_mode`, `engine.Mode`)
+
+Etiquetas de UI: `classic` = "Clasico", `no_mercy` = "Extremo".
+
+**classic** - mazo de 108:
+
+| Carta | Tipo | Por color | Total |
+|---|---|---|---|
+| 0 | color | 1 | 4 |
+| 1-9 | color | 2 de cada | 72 |
+| Salto | color | 2 | 8 |
+| Reversa | color | 2 | 8 |
+| +2 (draw2) | color | 2 | 8 |
+| Comodin (wild) | comodin | - | 4 |
+| Comodin +4 (wild_draw4) | comodin | - | 4 |
+
+- Sin regla de Piedad (MercyLimit() = 0), sin efectos de 7 y 0 (son numeros comunes).
+- Stacking LIBRE: con PendingDraw > 0 es legal CUALQUIER carta de robo
+  (draw2 o wild_draw4) sin importar valor ni color. StackMin no se usa (0).
+- Robo: ActDraw sin acumulado roba UNA carta; DrewThisTurn = true; luego
+  puede jugar cualquier carta legal o pasar. Con acumulado: roba todo y pierde turno.
+- Reversa con 2 vivos = salto. ULTIMA/acusar igual que en no_mercy.
+- Comodines (wild, wild_draw4) pasan por choose_color.
+
+**no_mercy** - todo lo de las secciones anteriores, con estos cambios:
+- Piedad a **30** cartas (`MercyLimitNoMercy`), en cualquier robo: normal,
+  acumulado, ruleta, acusacion o castigo por precoz.
+- Stacking ESTRICTO: carta de robo con DrawValue >= StackMin (igual que antes).
+
+### Castigo por precoz (`rooms.out_of_turn_penalty`, default true)
+
+ActPlay de un asiento vivo que NO es el Actor (cualquier fase en curso), con
+carta propia: si `Game.OutOfTurnPenalty`, la carta NO se juega (queda en la
+mano), el jugador roba `OutOfTurnPenal` (2) con chequeo de Piedad en no_mercy,
+se emite `EvOutOfTurn` con texto "X tiro fuera de turno! Carta devuelta y +2
+cartas de castigo", y Apply devuelve nil. Si la opcion esta apagada:
+`ErrNotYourTurn` como antes. Carta ajena: `ErrCardNotOwned` siempre. Los bots
+nunca tiran fuera de turno.
+
+### Reloj de partida (`rooms.match_timer_minutes`: 0, 5, 10, 15, 20; default 15)
+
+- El estado vive en `Game.Clock` (engine) y se espeja en `games.remaining_ms`
+  (NULL sin reloj), `games.clock_ref_ms`, `games.paused_until` (unix ms).
+- `Tick(now)`: descuenta `now - max(RefMs, PausedUntilMs)` si es positivo;
+  `RefMs = now`. Si `RemainingMs <= 0` y la partida sigue: termina por tiempo.
+- Pausa por animacion: toda accion que hace robar 2 o mas cartas a un jugador
+  (acumulado, ruleta, robo obligatorio de varias, acusacion, castigo por
+  precoz) suma `min(n * 350, 6000)` ms: `PausedUntilMs = max(PausedUntilMs,
+  RefMs) + pausa`, y deja `LastDraw{Seat, Count, StartMs, UntilMs}` para la
+  animacion del cliente. Si en una accion roban varios jugadores (no deberia),
+  se suma todo y LastDraw apunta al ultimo.
+- Fin por tiempo: gana el vivo con menos cartas; desempate por menor suma de
+  `Points()`; si sigue el empate, todos ellos son ganadores (`Winners`,
+  `Winner = Winners[0]`). Eventos `EvTimeUp` ("Se acabo el tiempo") y `EvWin`.
+  `EndReason = EndTimeUp`.
+- Puntos: numero = su valor; accion con color = 20; comodin = 50.
+- La web: en cada mutacion llama `g.Tick(now)` y, si eso termino la partida,
+  guarda ese resultado (exito) y responde con el board (y flash "Se acabo el
+  tiempo"); si no, `Apply`. Un vigilante (goroutine, cada 1 s) usa
+  `ListTimedGames` y, si `RemainingMs(now) <= 0`, hace UpdateGame con solo Tick.
+- Los bots esperan `max(BotDelay, PausedUntilMs - now)` antes de actuar.
+- Cliente: el board lleva `data-remaining-ms`, `data-paused-until`,
+  `data-server-now`; `app.js` interpola la cuenta regresiva (corrigiendo el
+  desfase con server-now) y la muestra congelada con indicador mientras
+  `now < paused-until`. El servidor decide el fin.
+
+### Endpoints nuevos o cambiados
+
+| Metodo y ruta | Form | Quien |
+|---|---|---|
+| POST `/rooms` | `name`, `mode`, `timer`, `penalty` (checkbox "1") | todos |
+| POST `/r/{code}/config` | `mode`, `timer`, `penalty` | host, sala lobby o finished |
+| POST `/r/{code}/play` | `card` | cualquier jugador (fuera de turno -> castigo si la sala lo activa) |

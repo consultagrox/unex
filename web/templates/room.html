@@ -1,0 +1,28 @@
+{{define "room"}}<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#dfeaf6">
+<meta name="htmx-config" content='{"allowEval":false,"responseHandling":[{"code":"204","swap":false},{"code":"[23]..","swap":true},{"code":"[45]..","swap":true,"error":true,"target":"#flash"}]}'>
+<title>Avalancha - Sala {{.RoomCode}}</title>
+<link rel="stylesheet" href="/static/app.css">
+<script src="/static/htmx.min.js"></script>
+<script src="/static/sse.js"></script>
+<script src="/static/app.js" defer></script>
+</head>
+<body class="page-room">
+<header class="topbar">
+<a class="brand" href="/" aria-label="Avalancha, volver al inicio"><span class="brand-peak" aria-hidden="true"></span>AVALANCHA</a>
+<span class="topbar-room">Sala <strong>{{.RoomCode}}</strong></span>
+<span class="topbar-me" title="Tu nombre">{{.MyName}}</span>
+</header>
+<div id="flash" role="alert" aria-live="assertive"></div>
+<main id="board" hx-ext="sse" sse-connect="/r/{{.RoomCode}}/events" sse-swap="board">
+{{template "board" .Board}}
+</main>
+</body>
+</html>
+{{end}}
