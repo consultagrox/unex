@@ -132,6 +132,29 @@ todos por SSE (evento `chat`), se guardan en la base y al entrar o
 reconectar se recibe el historial (ultimos 50). Limite anti-spam: rafagas de
 5 mensajes, luego 1 por segundo.
 
+### Ayuda y texto de las cartas
+
+El boton **?** de la barra superior (tambien en la pantalla de inicio, o la
+tecla `?`) abre la ayuda: cada carta con su dibujo, que hace y en que modo
+existe (pestanas Todas / Clasico / Extremo; en una partida abre en el modo de
+la mesa), las reglas clave y los atajos de teclado.
+
+En tu turno, al pasar el puntero (o enfocar con el teclado) una carta de tu
+mano aparece un texto con lo que hara si la juegas, con los nombres reales:
+"Bob pierde el turno; despues juega Cami", "Apilas +4: el acumulado sube a
++10 y Bob debe robarlo o seguir apilando", "Descartas ademas 3 cartas Rojo",
+"Es tu ultima carta: al jugarla ganas la partida!". En las cartas que no se
+pueden jugar explica por que (color o numero distinto, acumulado pendiente).
+En el movil se ve manteniendo pulsada la carta; esa pulsacion no la juega.
+
+### Avatares
+
+Pulsando tu nombre en la barra superior eliges un icono (18 animales y
+personajes) y un color (10). El cambio se guarda al instante, todos lo ven
+por SSE en el lobby, la mesa y el chat, y se recuerda para tus proximas
+salas. Por defecto el avatar es la inicial del nombre con el color del
+asiento; los bots conservan el suyo.
+
 ### Reglas opcionales (cualquier modo, apagadas por defecto)
 
 Se activan al crear la sala o en el lobby:
@@ -206,9 +229,10 @@ reglas puras      SQLite (WAL) + migraciones + repositorios
 Tablas: `sessions`, `rooms` (con `game_mode`, `match_timer_minutes`,
 `out_of_turn_penalty`, `rule_7_swap`, `rule_0_rotate`, `turn_timer_seconds`),
 `players`, `games` (estado JSON, `version`, `remaining_ms`, `clock_ref_ms`,
-`paused_until`), `game_events` (historial) y `chat_messages`.
+`paused_until`), `game_events` (historial) y `chat_messages`; `players`
+guarda ademas el avatar (`avatar_icon`, `avatar_color`).
 Migraciones en `internal/store/migrations/` (`001_init.sql` a
-`004_turn_chat.sql`); una base de una version anterior se actualiza sola sin
+`005_avatars.sql`); una base de una version anterior se actualiza sola sin
 perder datos.
 
 ## Estructura
@@ -220,7 +244,7 @@ internal/store/         SQLite, migraciones embebidas, repositorios + tests
 internal/view/          modelos de vista
 internal/web/           handlers htmx, sesiones, SSE, bots, reloj + tests
 web/templates/          html/template (home, sala, mesa, cartas, configuracion)
-web/static/             app.css, app.js, anim.js, sound.js, live.js, htmx.min.js, sse.js
+web/static/             app.css, app.js, anim.js, sound.js, live.js, help.js, htmx.min.js, sse.js
 docs/ARQUITECTURA.md    contratos entre capas y reglas detalladas
 ```
 
@@ -283,9 +307,9 @@ go test ./... -count=1 -cover
 
 | Paquete | Tests | Cobertura | Que cubre |
 |---|---|---|---|
-| `internal/engine` | 96 | 97.3% | mazos de 108 y 176, acumulacion en ambos modos (incluida Reversa +8), Piedad a 30, reglas opcionales 7/0 en ambos modos, ruleta, descartar todo, salta a todos, robo obligatorio, ULTIMA y acusacion, castigo por precoz, reloj y pausa, fin por tiempo y empates, tiempo por turno en cada fase |
-| `internal/store` | 34 | 79.1% | migraciones (incluida la de v1 a v2), WAL, restricciones, transacciones, concurrencia (20 escrituras simultaneas), chat y tiempo por turno |
-| `internal/web` | 38 | 79.9% | flujo de salas, permisos, CSRF, SSE, partidas completas por HTTP en ambos modos, reloj con tiempo falso, fuera de turno, metadatos de animacion, que no se filtren cartas ajenas, turno vencido por el vigilante, chat por HTTP y SSE, limite anti-spam |
+| `internal/engine` | 97 | 97.5% | mazos de 108 y 176, acumulacion en ambos modos (incluida Reversa +8), Piedad a 30, reglas opcionales 7/0 en ambos modos, ruleta, descartar todo, salta a todos, robo obligatorio, ULTIMA y acusacion, castigo por precoz, reloj y pausa, fin por tiempo y empates, tiempo por turno en cada fase |
+| `internal/store` | 35 | 79.1% | migraciones (incluida la de v1 a v2), WAL, restricciones, transacciones, concurrencia (20 escrituras simultaneas), chat, tiempo por turno y avatares |
+| `internal/web` | 46 | 81.4% | flujo de salas, permisos, CSRF, SSE, partidas completas por HTTP en ambos modos, reloj con tiempo falso, fuera de turno, metadatos de animacion, que no se filtren cartas ajenas, turno vencido por el vigilante, chat por HTTP y SSE, limite anti-spam, ayuda, texto de cada carta segun la jugada y avatares (endpoint, recordado al crear o unirse) |
 
 Ademas, el motor simula cientos de partidas completas solo con bots en cada
 modo (con y sin reloj) y verifica invariantes tras cada accion: total de cartas

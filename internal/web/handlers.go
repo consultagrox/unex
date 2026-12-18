@@ -154,6 +154,7 @@ func (s *Server) handleHome(w http.ResponseWriter, r *http.Request) {
 func homeData(r *http.Request, errMsg, code string) view.Home {
 	cfg := store.DefaultRoomConfig()
 	return view.Home{
+		Help:             helpData,
 		Error:            errMsg,
 		Name:             rememberedName(r),
 		Code:             code,
@@ -285,7 +286,7 @@ func (s *Server) handleCreateRoom(w http.ResponseWriter, r *http.Request) {
 	}
 	sess := sessionFrom(r)
 	for range 10 {
-		room, _, err := s.st.CreateRoom(r.Context(), newRoomCode(), sess.ID, name, cfg)
+		room, host, err := s.st.CreateRoom(r.Context(), newRoomCode(), sess.ID, name, cfg)
 		if errors.Is(err, store.ErrConflict) {
 			continue
 		}
@@ -298,6 +299,7 @@ func (s *Server) handleCreateRoom(w http.ResponseWriter, r *http.Request) {
 			s.homeError(w, r, msgInternal, "")
 			return
 		}
+		s.applyRememberedAvatar(r, room.ID, host.ID)
 		s.rememberName(w, name)
 		redirect(w, r, "/r/"+room.Code)
 		return
@@ -339,9 +341,10 @@ func (s *Server) handleJoin(w http.ResponseWriter, r *http.Request) {
 		redirect(w, r, "/r/"+room.Code) // ya es miembro
 		return
 	}
-	_, err = s.st.AddPlayer(ctx, room.ID, sess.ID, name, false, engine.MaxPlayers)
+	joined, err := s.st.AddPlayer(ctx, room.ID, sess.ID, name, false, engine.MaxPlayers)
 	switch {
 	case err == nil:
+		s.applyRememberedAvatar(r, room.ID, joined.ID)
 	case errors.Is(err, store.ErrConflict):
 		redirect(w, r, "/r/"+room.Code)
 		return
@@ -402,6 +405,7 @@ func (s *Server) handleRoom(w http.ResponseWriter, r *http.Request) {
 	s.renderPage(w, r, http.StatusOK, "room", view.RoomPage{
 		RoomCode: room.Code, MyName: me.Name, Board: board,
 		Emojis: chatEmojis, Quick: chatQuick,
+		Help: helpData, Avatar: avatarPicker(room.Code, me),
 	})
 	if room.Status == store.RoomPlaying {
 		s.bots.Kick(room.ID) // por si el servidor se reinicio en el turno de un bot

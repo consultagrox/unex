@@ -54,7 +54,7 @@ type Server struct {
 }
 
 // Plantillas obligatorias (contrato docs/ARQUITECTURA.md).
-var requiredTemplates = []string{"home", "room", "board", "lobby", "table", "flash", "chatmsgs"}
+var requiredTemplates = []string{"home", "room", "board", "lobby", "table", "flash", "chatmsgs", "help", "helpbtn", "avatarpick"}
 
 // templateFuncs son las funciones disponibles en las plantillas:
 //
@@ -173,6 +173,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("POST /r/{code}/call", page(s.handleCall))
 	mux.Handle("POST /r/{code}/accuse", page(s.handleAccuse))
 	mux.Handle("POST /r/{code}/chat", page(s.handleChat))
+	mux.Handle("POST /r/{code}/avatar", page(s.handleAvatar))
 
 	return s.securityHeaders(s.checkOrigin(mux))
 }

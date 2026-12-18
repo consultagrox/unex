@@ -142,6 +142,7 @@ Cookie `avs` HttpOnly, SameSite=Lax, Path=/, token aleatorio 32 bytes
 | POST `/r/{code}/call` | | jugador | fragmento `board` |
 | POST `/r/{code}/accuse` | `target` | jugador | fragmento `board` |
 | POST `/r/{code}/chat` | `text` | jugador | 204 (el mensaje llega por SSE) o `flash` |
+| POST `/r/{code}/avatar` | `icon`, `color` | jugador | v6: 204 (el cambio llega por SSE) o `flash` |
 | GET `/static/*` | | todos | embebidos |
 
 Errores de accion: HTTP 200 con `HX-Retarget: #flash` y `HX-Reswap: innerHTML`,
@@ -160,6 +161,9 @@ cuerpo = plantilla `flash` (dato: string). Los botones de accion usan
 | `flash` | `string` | mensaje de error |
 | `chatmsgs` | `view.ChatBatch` | v5: mensajes del chat, un `<li>` por mensaje |
 | `chat`, `soundtools`, `hourglass` | varios | v5: panel de chat, botones de sonido, icono |
+| `help`, `helpbtn` | `view.Help` / - | v6: dialogo de ayuda y su boton |
+| `avatarpick` | `view.AvatarPicker` | v6: dialogo del avatar propio |
+| `avtxt` | `view.Seat`, `view.LobbyPlayer`, `view.ChatMessage` | v6: contenido de un avatar (emoji o inicial) |
 
 ### SSE
 
@@ -419,3 +423,43 @@ programador adelantado 2 s. Preferencias en localStorage (`av-music`,
 `av-sfx`); botones `[data-sound]`. `live.js` dispara `shuffle` cuando llega
 una mesa con otro `data-game` (inicio o revancha) y `turn` cuando
 `data-my-turn` pasa a true.
+
+## v6: ayuda, texto de las cartas y avatares
+
+### Ayuda (web/cardhelp.go, plantilla `help`)
+
+- `helpData` (fijo): una entrada por tipo de carta con una carta de ejemplo,
+  titulo, texto y `Modes` (`all`, `classic`, `no_mercy`, `house` para 7/0).
+  Un test verifica que todo tipo de los dos mazos tenga su entrada.
+- `<dialog id="help-dlg">` nativo en el inicio y en la sala; `help.js` lo
+  abre con `showModal` (boton `[data-dlg-open]` o tecla `?`) y filtra por
+  modo. Con un dialogo abierto `app.js` ignora los atajos de la mesa.
+
+### Texto de la carta (`view.Card.Tip`)
+
+- `buildTable` lo llena solo si el espectador es el Actor en `PhasePlay`
+  (`cardTip`): efecto concreto con nombres (`engine.Game.NextAlive`,
+  `PlayerName`), acumulado resultante, Descartar todo con su cuenta, aviso
+  de ULTIMA con 2 cartas y victoria con la ultima. Si no es jugable,
+  `blockedTip` da el motivo.
+- La mano lo expone como `data-tip` y `aria-description`. `help.js` muestra
+  `#card-tip` (fijo, fuera de `#board`) con hover o foco de teclado; en
+  tactil con pulsacion larga de 450 ms, y el clic que la sigue se anula en
+  fase de captura (no juega la carta).
+
+### Avatares
+
+- Migracion `005_avatars.sql`: `players.avatar_icon`, `players.avatar_color`
+  (TEXT, claves ASCII de hasta 16, vacio = por defecto). Store:
+  `SetPlayerAvatar(ctx, roomID, playerID, icon, color)` (otra sala o
+  inexistente -> `ErrNotFound`).
+- La web valida contra listas fijas (`avatarIcons` con emojis escapados,
+  `avatarColors` -> clases CSS `.avc-<color>` que redefinen `--av-bg`).
+  `view.Avatar{Icon, Color}` en `Seat`, `LobbyPlayer` y `ChatMessage`; los
+  bots siempre con avatar vacio (conservan el suyo).
+- `POST /r/{code}/avatar` guarda, deja la cookie `ava` ("icono.color") y
+  notifica el hub de la sala. Al crear una sala o unirse se aplica el
+  avatar de esa cookie al jugador nuevo.
+- `buildBoard` lee `ListPlayers` tambien en partida para poner los avatares;
+  el SSE del chat los resuelve por ID de jugador en cada envio.
+

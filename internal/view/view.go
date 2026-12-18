@@ -15,6 +15,50 @@ type Card struct {
 	Name     string // nombre accesible: "Rojo 7", "Comodin +10"
 	Wild     bool
 	Playable bool // solo en la mano propia: se puede jugar ahora
+	// v6: Tip describe lo que hara la carta si la juegas ahora (o por que no
+	// se puede). Solo en la mano propia y en tu turno; vacio en otro caso.
+	Tip string
+}
+
+// Avatar es el avatar elegido por un jugador (v6). Icon es el emoji ya
+// resuelto (vacio = inicial del nombre); Color es la clave de color
+// (vacio = color del asiento), que la plantilla usa como clase avc-<Color>.
+type Avatar struct {
+	Icon  string
+	Color string
+}
+
+// AvatarOption es una opcion del selector de avatar.
+type AvatarOption struct {
+	Key      string // clave enviada en el formulario ("" = por defecto)
+	Emoji    string // icono (solo en las opciones de icono)
+	Label    string // nombre accesible
+	Selected bool
+}
+
+// AvatarPicker es el formulario para personalizar el avatar propio.
+type AvatarPicker struct {
+	RoomCode string
+	Name     string
+	Seat     int
+	Av       Avatar
+	Icons    []AvatarOption
+	Colors   []AvatarOption
+}
+
+// HelpCard es una entrada de la ayuda: una carta de ejemplo con su
+// descripcion y en que modos existe.
+type HelpCard struct {
+	Card    Card
+	Title   string
+	Text    string
+	Modes   string // "all" | "classic" | "no_mercy" | "house" (regla opcional)
+	ModeTag string // texto de la etiqueta: "Ambos", "Clasico", "Extremo", "Opcional"
+}
+
+// Help es el contenido del panel de ayuda.
+type Help struct {
+	Cards []HelpCard
 }
 
 // Seat es un jugador en la mesa tal como lo ve el espectador.
@@ -31,6 +75,7 @@ type Seat struct {
 	CalledLast bool
 	Danger     bool // MercyLimit > 0 y CardCount >= MercyLimit-5: cerca de la regla de Piedad
 	IsWinner   bool
+	Av         Avatar // v6
 }
 
 // LogEntry es una linea del historial corto.
@@ -187,6 +232,7 @@ type LobbyPlayer struct {
 	IsBot  bool
 	IsHost bool
 	IsMe   bool
+	Av     Avatar // v6
 }
 
 // Lobby es la sala de espera.
@@ -204,6 +250,7 @@ type Lobby struct {
 
 // Home es la pantalla inicial (crear o unirse a sala).
 type Home struct {
+	Help  Help // v6: panel de ayuda
 	Error string
 	Name  string // nombre recordado
 	Code  string // codigo prellenado (p.ej. /?code=ABCDE)
@@ -230,8 +277,10 @@ type RoomPage struct {
 	RoomCode string
 	MyName   string
 	Board    Board
-	Emojis   []string // v5: selector de emojis del chat
-	Quick    []string // v5: reacciones rapidas (se envian con un toque)
+	Emojis   []string     // v5: selector de emojis del chat
+	Quick    []string     // v5: reacciones rapidas (se envian con un toque)
+	Help     Help         // v6: panel de ayuda (que hace cada carta)
+	Avatar   AvatarPicker // v6: selector del avatar propio
 }
 
 // ChatMessage es un mensaje del chat tal como lo ve un jugador (v5). Text
@@ -245,6 +294,7 @@ type ChatMessage struct {
 	AtMs   int64  // unix ms (app.js lo muestra en hora local)
 	AtText string // "HH:MM" UTC, para render sin JS
 	Emoji  bool   // el mensaje es solo emojis: se muestra grande
+	Av     Avatar // v6: avatar actual del autor
 }
 
 // ChatBatch es el dato de la plantilla "chatmsgs" (lista de <li>).

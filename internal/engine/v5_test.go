@@ -215,3 +215,22 @@ func TestTurnoBotsYSimulacion(t *testing.T) {
 		}
 	}
 }
+
+func TestNextAliveAndPlayerName(t *testing.T) {
+	g := &Game{Players: []Player{{Name: "A"}, {Name: "B", Eliminated: true}, {Name: "C"}}}
+	if got := g.NextAlive(0, 1); got != 2 {
+		t.Fatalf("NextAlive(0,+1) = %d", got)
+	}
+	if got := g.NextAlive(0, -1); got != 2 {
+		t.Fatalf("NextAlive(0,-1) = %d", got)
+	}
+	if got := g.NextAlive(2, 5); got != 0 {
+		t.Fatalf("NextAlive(2,+5) = %d", got)
+	}
+	if got := g.NextAlive(7, 1); got != 7 {
+		t.Fatalf("asiento invalido = %d", got)
+	}
+	if g.PlayerName(2) != "C" || g.PlayerName(-1) != "?" {
+		t.Fatalf("PlayerName")
+	}
+}

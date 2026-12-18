@@ -18,7 +18,7 @@
 <ul class="opps" aria-label="Rivales">
 {{range $i, $o := .Opponents}}<li class="opp slot-{{$i}}{{if .IsActor}} is-actor{{end}}{{if .Danger}} is-danger{{end}}{{if .Eliminated}} is-out{{end}}{{if .IsWinner}} is-winner{{end}}" data-seat="{{.Seat}}">
 <div class="opp-seat">
-<span class="seat-av av-{{.Seat}}" aria-hidden="true">{{if and .IsBot (gt (len .Name) 4)}}{{slice .Name 4 5}}{{else if .Name}}{{slice .Name 0 1}}{{end}}{{if .IsBot}}{{template "boticon"}}{{end}}</span>
+<span class="seat-av av-{{.Seat}}{{with .Av.Color}} avc-{{.}}{{end}}" aria-hidden="true">{{if and .IsBot (gt (len .Name) 4)}}{{slice .Name 4 5}}{{else}}{{template "avtxt" .}}{{end}}{{if .IsBot}}{{template "boticon"}}{{end}}</span>
 {{if not .Eliminated}}<span class="backs" aria-hidden="true">{{range $k := seq .CardCount}}{{if lt $k 5}}<span class="back-mini"></span>{{end}}{{end}}</span><span class="opp-count" aria-label="{{.CardCount}} carta{{if ne .CardCount 1}}s{{end}}">{{.CardCount}}</span>{{end}}
 </div>
 <div class="opp-head"><span class="opp-name">{{.Name}}</span>{{if .IsBot}}<span class="sr-only"> (bot)</span>{{end}}</div>
@@ -41,7 +41,7 @@
 </div>
 
 <div class="me-seat{{if .Me.Danger}} is-danger{{end}}{{if .Me.IsActor}} is-actor{{end}}">
-<span class="seat-av av-{{.Me.Seat}}" aria-hidden="true">{{if .Me.Name}}{{slice .Me.Name 0 1}}{{end}}</span>
+<span class="seat-av av-{{.Me.Seat}}{{with .Me.Av.Color}} avc-{{.}}{{end}}" aria-hidden="true">{{template "avtxt" .Me}}</span>
 <div class="me-info">
 <span class="me-name">{{.Me.Name}}</span>
 {{if gt .MercyLimit 0}}<span class="me-count" title="Limite: {{.MercyLimit}} cartas"><strong>{{.Me.CardCount}}</strong> / {{.MercyLimit}}</span>
@@ -68,7 +68,7 @@
 <div class="me{{if .Me.Danger}} is-danger{{end}}{{if .Me.IsActor}} is-actor{{end}}">
 {{if .Me.Vulnerable}}<p class="warn-last">No cantaste ULTIMA: te pueden acusar. Pulsa ULTIMA!</p>{{end}}
 <div class="hand{{if .MyTurn}} is-turn{{end}}{{if $oot}} is-oot{{end}}" data-keep="hand" data-seat="{{.Me.Seat}}" style="--n: {{len .Hand}}" role="group" aria-label="Tu mano: {{len .Hand}} cartas">
-{{range $i, $c := .Hand}}<button type="button" class="card c-{{$c.Color}} k-{{$c.Kind}}{{if $c.Playable}} playable{{end}}" style="--i: {{$i}}" data-card="{{$c.ID}}" aria-label="{{$c.Name}}{{if and $.MyTurn $c.Playable}}, jugable{{else if $oot}}, fuera de turno: castigo +2{{end}}"{{if or (and $.MyTurn $c.Playable) $oot}} hx-post="/r/{{$.RoomCode}}/play" hx-vals='{"card": {{$c.ID}}}' hx-target="#board" hx-swap="innerHTML" hx-disabled-elt="this"{{else}} disabled{{end}}>{{template "cardface" $c}}</button>
+{{range $i, $c := .Hand}}<button type="button" class="card c-{{$c.Color}} k-{{$c.Kind}}{{if $c.Playable}} playable{{end}}" style="--i: {{$i}}" data-card="{{$c.ID}}" aria-label="{{$c.Name}}{{if and $.MyTurn $c.Playable}}, jugable{{else if $oot}}, fuera de turno: castigo +2{{end}}"{{with $c.Tip}} data-tip="{{.}}" aria-description="{{.}}"{{end}}{{if or (and $.MyTurn $c.Playable) $oot}} hx-post="/r/{{$.RoomCode}}/play" hx-vals='{"card": {{$c.ID}}}' hx-target="#board" hx-swap="innerHTML" hx-disabled-elt="this"{{else}} disabled{{end}}>{{template "cardface" $c}}</button>
 {{end}}</div>
 <div class="actions">
 {{if .CanDraw}}<button type="button" class="btn btn-draw{{if gt .PendingDraw 0}} btn-danger{{end}}" data-key="d" aria-keyshortcuts="d" hx-post="/r/{{.RoomCode}}/draw" hx-target="#board" hx-swap="innerHTML" hx-disabled-elt="this">{{.DrawLabel}} <kbd>D</kbd></button>{{end}}
@@ -125,6 +125,10 @@
 {{end}}
 </section>
 {{end}}
+
+{{/* avtxt: contenido de un avatar (v6): el icono elegido o la inicial.
+     Dato: view.Seat, view.LobbyPlayer o view.ChatMessage (.Av y .Name). */}}
+{{define "avtxt"}}{{if .Av.Icon}}<span class="av-emo">{{.Av.Icon}}</span>{{else if .Name}}{{slice .Name 0 1}}{{end}}{{end}}
 
 {{/* boticon: robot chico sobre el avatar de un bot. */}}
 {{define "boticon"}}<svg class="bot-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="3" r="1.8" fill="currentColor"/><path d="M12 4.5V7M2.5 11.5v4M21.5 11.5v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><rect x="4.5" y="7" width="15" height="13" rx="4" fill="currentColor"/><circle cx="9.3" cy="12.6" r="1.9" fill="#fff"/><circle cx="14.7" cy="12.6" r="1.9" fill="#fff"/><path d="M9.5 16.8h5" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></svg>{{end}}

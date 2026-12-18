@@ -125,6 +125,11 @@ func (s *Server) buildBoard(ctx context.Context, room store.Room, me store.Playe
 	if err != nil {
 		return b, err
 	}
+	players, err := s.st.ListPlayers(ctx, room.ID)
+	if err != nil {
+		return b, err
+	}
+	applyAvatars(t, players)
 	t.GameID = game.ID
 	b.Table = t
 	return b, nil
@@ -151,6 +156,7 @@ func buildLobby(room store.Room, players []store.Player, me store.Player) *view.
 			IsBot:  p.IsBot,
 			IsHost: p.ID == room.HostPlayerID,
 			IsMe:   p.ID == me.ID,
+			Av:     avatarFor(p),
 		})
 	}
 	return l
@@ -442,9 +448,14 @@ func buildTable(code string, version int64, g *engine.Game, mySeat int, isHost b
 		hand := slices.Clone(me.Hand)
 		slices.SortFunc(hand, compareCards)
 		playable := g.PlayableIDs(mySeat)
+		tips := isActor && g.Phase == engine.PhasePlay
 		t.Hand = make([]view.Card, 0, len(hand))
 		for _, c := range hand {
-			t.Hand = append(t.Hand, viewCard(c, playable[c.ID]))
+			vc := viewCard(c, playable[c.ID])
+			if tips {
+				vc.Tip = cardTip(g, mySeat, c, vc.Playable)
+			}
+			t.Hand = append(t.Hand, vc)
 		}
 	}
 

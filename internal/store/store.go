@@ -112,6 +112,9 @@ type Player struct {
 	IsBot     bool
 	Seat      int
 	CreatedAt time.Time
+	// v6: avatar (claves de la lista de la web; vacio = por defecto).
+	AvatarIcon  string
+	AvatarColor string
 }
 
 // Game es una partida de una sala. State es el JSON opaco del engine.
@@ -193,6 +196,10 @@ type Store interface {
 	AddPlayer(ctx context.Context, roomID int64, sessionID int64, name string, isBot bool, maxPlayers int) (Player, error)
 	ListPlayers(ctx context.Context, roomID int64) ([]Player, error) // ordenado por Seat
 	GetPlayerBySession(ctx context.Context, roomID int64, sessionID int64) (Player, error)
+	// SetPlayerAvatar cambia el avatar de un jugador de la sala (claves de
+	// a lo sumo 16 caracteres ASCII; la web valida contra su lista).
+	// Jugador inexistente o de otra sala -> ErrNotFound.
+	SetPlayerAvatar(ctx context.Context, roomID, playerID int64, icon, color string) error
 
 	// Partidas.
 	// StartGame inserta una partida nueva con su estado inicial y eventos, y

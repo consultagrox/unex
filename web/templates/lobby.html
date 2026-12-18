@@ -23,7 +23,7 @@
 
 <h2 class="players-title">Jugadores <span class="count">{{len .Players}} / {{.MaxPlayers}}</span></h2>
 <ul class="players">
-{{range .Players}}<li class="player{{if .IsMe}} is-me{{end}}"><span class="avatar av-{{.Seat}}{{if .IsBot}} avatar-bot{{end}}" aria-hidden="true">{{if .Name}}{{slice .Name 0 1}}{{end}}</span><span class="player-name">{{.Name}}</span>{{if .IsHost}}<span class="tag tag-host">anfitrion</span>{{end}}{{if .IsBot}}<span class="tag tag-bot">bot</span>{{end}}{{if .IsMe}}<span class="tag tag-me">tu</span>{{end}}</li>
+{{range .Players}}<li class="player{{if .IsMe}} is-me{{end}}"><span class="avatar av-{{.Seat}}{{if .IsBot}} avatar-bot{{end}}{{with .Av.Color}} avc-{{.}}{{end}}" aria-hidden="true">{{template "avtxt" .}}</span><span class="player-name">{{.Name}}</span>{{if .IsHost}}<span class="tag tag-host">anfitrion</span>{{end}}{{if .IsBot}}<span class="tag tag-bot">bot</span>{{end}}{{if .IsMe}}<span class="tag tag-me">tu</span>{{end}}</li>
 {{end}}{{range seq (sub .MaxPlayers (len .Players))}}<li class="player is-empty" aria-hidden="true"><span class="avatar"></span><span class="player-name">Libre</span></li>
 {{end}}</ul>
 

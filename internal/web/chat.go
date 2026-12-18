@@ -151,7 +151,8 @@ func emojiOnly(text string) bool {
 }
 
 // viewChat convierte mensajes del store para el jugador meID.
-func viewChat(msgs []store.ChatMessage, meID int64) []view.ChatMessage {
+// avs (puede ser nil) da el avatar actual de cada autor por ID de jugador.
+func viewChat(msgs []store.ChatMessage, meID int64, avs map[int64]view.Avatar) []view.ChatMessage {
 	out := make([]view.ChatMessage, 0, len(msgs))
 	for _, m := range msgs {
 		out = append(out, view.ChatMessage{
@@ -163,6 +164,7 @@ func viewChat(msgs []store.ChatMessage, meID int64) []view.ChatMessage {
 			AtMs:   m.CreatedAt.UnixMilli(),
 			AtText: m.CreatedAt.UTC().Format("15:04"),
 			Emoji:  emojiOnly(m.Text),
+			Av:     avs[m.PlayerID],
 		})
 	}
 	return out

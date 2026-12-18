@@ -23,8 +23,8 @@
       return;
     }
     var board = document.getElementById('board');
-    if (!board) {
-      return;
+    if (!board || document.querySelector('dialog[open]')) {
+      return; // v6: con la ayuda o el avatar abiertos no hay atajos
     }
     var scope = board.querySelector('.modal') || board;
     var btn = scope.querySelector('[data-key="' + key + '"]');

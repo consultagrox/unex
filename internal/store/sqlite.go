@@ -339,13 +339,15 @@ func scanRoom(r rowScanner) (Room, error) {
 	return room, nil
 }
 
-const playerCols = `id, room_id, COALESCE(session_id, 0), name, is_bot, seat, created_at`
+const playerCols = `id, room_id, COALESCE(session_id, 0), name, is_bot, seat, created_at,
+	avatar_icon, avatar_color`
 
 func scanPlayer(r rowScanner) (Player, error) {
 	var p Player
 	var isBot int
 	var created int64
-	if err := r.Scan(&p.ID, &p.RoomID, &p.SessionID, &p.Name, &isBot, &p.Seat, &created); err != nil {
+	if err := r.Scan(&p.ID, &p.RoomID, &p.SessionID, &p.Name, &isBot, &p.Seat, &created,
+		&p.AvatarIcon, &p.AvatarColor); err != nil {
 		return Player{}, err
 	}
 	p.IsBot = isBot != 0
@@ -596,6 +598,25 @@ func (s *SQLiteStore) GetPlayerBySession(ctx context.Context, roomID int64, sess
 		return Player{}, notFound(err)
 	}
 	return p, nil
+}
+
+// SetPlayerAvatar cambia el avatar de un jugador de la sala.
+func (s *SQLiteStore) SetPlayerAvatar(ctx context.Context, roomID, playerID int64, icon, color string) error {
+	if len(icon) > 16 || len(color) > 16 {
+		return errors.New("store: avatar invalido")
+	}
+	res, err := s.db.ExecContext(ctx,
+		`UPDATE players SET avatar_icon = ?, avatar_color = ? WHERE id = ? AND room_id = ?`,
+		icon, color, playerID, roomID)
+	if err != nil {
+		return fmt.Errorf("store: cambiar avatar: %w", err)
+	}
+	if n, err := res.RowsAffected(); err != nil {
+		return fmt.Errorf("store: cambiar avatar: %w", err)
+	} else if n == 0 {
+		return ErrNotFound
+	}
+	return nil
 }
 
 // ---------------------------------------------------------------------------

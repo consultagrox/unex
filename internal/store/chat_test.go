@@ -110,3 +110,39 @@ func TestListPlayingGames(t *testing.T) {
 		t.Fatalf("tras terminar una: %+v", list)
 	}
 }
+
+func TestSetPlayerAvatar(t *testing.T) {
+	s, _ := openTemp(t)
+	ctx := context.Background()
+	room, host := newRoom(t, s, "AVAT")
+	other, _ := newRoom(t, s, "OTRA")
+
+	if host.AvatarIcon != "" || host.AvatarColor != "" {
+		t.Fatalf("avatar inicial %+v", host)
+	}
+	if err := s.SetPlayerAvatar(ctx, room.ID, host.ID, "fox", "teal"); err != nil {
+		t.Fatal(err)
+	}
+	ps, err := s.ListPlayers(ctx, room.ID)
+	if err != nil || len(ps) != 1 || ps[0].AvatarIcon != "fox" || ps[0].AvatarColor != "teal" {
+		t.Fatalf("ListPlayers = %v %+v", err, ps)
+	}
+	p, err := s.GetPlayerBySession(ctx, room.ID, host.SessionID)
+	if err != nil || p.AvatarIcon != "fox" {
+		t.Fatalf("GetPlayerBySession = %v %+v", err, p)
+	}
+	// Volver al avatar por defecto.
+	if err := s.SetPlayerAvatar(ctx, room.ID, host.ID, "", ""); err != nil {
+		t.Fatal(err)
+	}
+	// Jugador de otra sala o inexistente.
+	if err := s.SetPlayerAvatar(ctx, other.ID, host.ID, "fox", ""); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("otra sala: %v", err)
+	}
+	if err := s.SetPlayerAvatar(ctx, room.ID, 9999, "fox", ""); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("inexistente: %v", err)
+	}
+	if err := s.SetPlayerAvatar(ctx, room.ID, host.ID, strings.Repeat("x", 17), ""); err == nil {
+		t.Fatalf("clave larga aceptada")
+	}
+}

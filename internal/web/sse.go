@@ -81,7 +81,16 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 		if len(msgs) > 0 {
 			lastChat = msgs[len(msgs)-1].ID
 		}
-		body, err := s.render("chatmsgs", view.ChatBatch{Messages: viewChat(msgs, me.ID)})
+		var avs map[int64]view.Avatar
+		if len(msgs) > 0 {
+			if players, err := s.st.ListPlayers(ctx, room.ID); err == nil {
+				avs = make(map[int64]view.Avatar, len(players))
+				for _, p := range players {
+					avs[p.ID] = avatarFor(p)
+				}
+			}
+		}
+		body, err := s.render("chatmsgs", view.ChatBatch{Messages: viewChat(msgs, me.ID, avs)})
 		if err != nil {
 			s.log.Printf("web: sse chat sala %s: %v", room.Code, err)
 			return true
