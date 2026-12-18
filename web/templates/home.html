@@ -4,57 +4,57 @@
 <meta charset="utf-8">
 <link rel="icon" href="data:,">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="color-scheme" content="light dark">
-<meta name="theme-color" content="#dfeaf6">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#1a0f45">
 <meta name="htmx-config" content='{"allowEval":false,"responseHandling":[{"code":"204","swap":false},{"code":"[23]..","swap":true},{"code":"[45]..","swap":true,"error":true,"target":"#flash"}]}'>
 <title>Avalancha</title>
-<link rel="stylesheet" href="/static/app.css?v=7">
+<link rel="stylesheet" href="/static/app.css?v=8">
 <script src="/static/htmx.min.js"></script>
-<script src="/static/app.js?v=7" defer></script>
-<script src="/static/sound.js?v=7" defer></script>
-<script src="/static/help.js?v=7" defer></script>
+<script src="/static/app.js?v=8" defer></script>
+<script src="/static/sound.js?v=8" defer></script>
+<script src="/static/help.js?v=8" defer></script>
 </head>
 <body class="page-home">
-<div class="home-tools">{{template "soundtools"}}{{template "helpbtn"}}</div>
+<div class="sky" aria-hidden="true"><span class="planet"></span><span class="shoot s1"></span><span class="shoot s2"></span><span class="shoot s3"></span><span class="twinkle t1"></span><span class="twinkle t2"></span><span class="twinkle t3"></span><span class="twinkle t4"></span></div>
+<header class="home-top">
+<a class="home-logo" href="/" aria-label="Avalancha, inicio">{{template "logo"}}</a>
+<div class="home-tools">{{template "soundtools"}}<button type="button" class="pill-btn" data-dlg-open="help-dlg" aria-haspopup="dialog" aria-keyshortcuts="?"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M9.2 9.3a2.9 2.9 0 0 1 5.6 1c0 1.9-2.8 2.4-2.8 4.2"/><circle cx="12" cy="17.6" r=".6" fill="currentColor"/></svg><span>Como jugar</span></button>{{if .Name}}<span class="pill-me" title="Tu nombre"><span class="pill-av" aria-hidden="true">{{slice .Name 0 1}}</span><span class="pill-name">{{.Name}}</span></span>{{end}}</div>
+</header>
 <div id="flash" role="alert" aria-live="assertive">{{if .Error}}{{template "flash" .Error}}{{end}}</div>
 <main class="home">
-<header class="hero">
-<h1 class="logo"><span class="logo-peaks" aria-hidden="true"></span><span class="logo-text">AVALANCHA</span></h1>
-<p class="tagline">Juego de cartas por turnos. Vacia tu mano antes de que la nieve te entierre.</p>
-</header>
-
-<div class="home-grid">
-<section class="panel{{if .Code}} panel-focus{{end}}" aria-labelledby="h-join">
-<h2 id="h-join">Unirse a una sala</h2>
-<form method="post" action="/join" hx-post="/join" hx-disabled-elt="find button">
-<label class="field"><span>Tu nombre</span>
-<input name="name" value="{{.Name}}" maxlength="16" required autocomplete="nickname" spellcheck="false"{{if .Code}} autofocus{{end}}></label>
-<label class="field"><span>Codigo de sala</span>
-<input class="code-input" name="code" value="{{.Code}}" minlength="4" maxlength="6" required inputmode="text" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="ABCD"></label>
-<button type="submit" class="btn btn-primary btn-block">Unirse</button>
-</form>
-</section>
-
-<section class="panel" aria-labelledby="h-create">
-<h2 id="h-create">Crear sala</h2>
-<form method="post" action="/rooms" hx-post="/rooms" hx-disabled-elt="find button">
-<label class="field"><span>Tu nombre</span>
-<input name="name" value="{{.Name}}" maxlength="16" required autocomplete="nickname" spellcheck="false"></label>
-{{template "configfields" .}}
-<p class="hint">Recibiras un codigo para compartir. Puedes completar la mesa con bots.</p>
-<button type="submit" class="btn btn-accent btn-block">Crear sala</button>
-</form>
-</section>
+<form id="create-form" class="create" method="post" action="/rooms" hx-post="/rooms" hx-disabled-elt="find button[type=submit]">
+<h1 class="pick-title"><svg class="spark spark-l" viewBox="0 0 32 32" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"><path d="M4 6l7 5M3 16h9M4 26l7-5"/></svg>Elige tu modo<svg class="spark spark-r" viewBox="0 0 32 32" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"><path d="M4 6l7 5M3 16h9M4 26l7-5"/></svg></h1>
+<fieldset class="mode-hero">
+<legend class="sr-only">Modo de juego</legend>
+{{range .ModeCards}}<label class="mh mh-{{.Value}}"><input class="mode-input" id="cfg-mode-{{.Value}}" type="radio" name="mode" value="{{.Value}}"{{if .Selected}} checked{{end}}>
+<span class="mh-card"><span class="mh-check" aria-hidden="true"></span><span class="mh-art" aria-hidden="true">{{range .Art}}<span class="card c-{{.Color}} k-{{.Kind}}">{{template "cardface" .}}</span>{{end}}</span>
+<span class="mh-title">{{.Title}}</span><span class="mh-sub">{{.Sub}}</span>
+<span class="mh-deck">{{if eq .Value "classic"}}Mazo de 108 - apila cualquier robo{{else}}Mazo de 176 - eliminacion a 30 cartas{{end}}</span></span></label>
+{{end}}</fieldset>
+<label class="field name-field"><span>Tu nombre</span>
+<input name="name" value="{{.Name}}" maxlength="16" required autocomplete="nickname" spellcheck="false" placeholder="Como te llamas?"></label>
+<div class="home-actions">
+<button type="submit" class="btn btn-big btn-yellow"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Crear sala</button>
+<button type="button" class="btn btn-big btn-violet" data-dlg-open="join-dlg" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M9 3 7 21M17 3l-2 18M4 8.5h17M3 15.5h17"/></svg>Unirme con codigo</button>
 </div>
+<button type="submit" class="link-btn" name="quick" value="bots"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="4" y="7" width="16" height="12" rx="3"/><path d="M12 7V4M9.5 4h5" stroke-linecap="round"/><circle cx="9" cy="13" r="1.4" fill="currentColor"/><circle cx="15" cy="13" r="1.4" fill="currentColor"/><path d="M1.5 12v3M22.5 12v3" stroke-linecap="round"/></svg>Jugar contra bots</button>
+<details class="more-opts">
+<summary>Mas opciones de la sala</summary>
+<div class="more-body">
+{{template "configrest" .}}
+<p class="hint">Recibiras un codigo para compartir. En la sala de espera puedes cambiar todo y completar la mesa con bots.</p>
+</div>
+</details>
+</form>
 
-<details class="panel rules">
+<details class="rules">
 <summary>Reglas en breve</summary>
 <ul>
-<li>De 2 a 6 jugadores, 7 cartas cada uno. Juega una carta del mismo color, del mismo numero o del mismo tipo; los comodines van sobre cualquier carta.</li>
+<li>De 2 a 12 jugadores, 7 cartas cada uno. Juega una carta del mismo color, del mismo numero o del mismo tipo; los comodines van sobre cualquier carta.</li>
 <li><strong>Modo Clasico</strong> (108 cartas): numeros, Salto, Reversa, +2, Comodin y Comodin +4. Sobre una carta de robo puedes apilar <em>cualquier</em> otra de robo. Si no puedes jugar, robas una. Sin eliminacion.</li>
 <li><strong>Modo Extremo</strong> (176 cartas): numeros del 0 al 10, suma +4 de color, R+4, R+8, +6, +10, Todos, Descarte y Ruleta. Solo apilas un robo de valor igual o mayor (+2, +4, R+4, +6, R+8, +10). Si no puedes jugar, robas hasta sacar una carta jugable.</li>
 <li><strong>Regla de Piedad (Extremo):</strong> quien llega a <strong>30 cartas</strong> queda eliminado al instante, por cualquier robo.</li>
-<li><strong>Reglas opcionales 7 y 0</strong> (si la sala las activa, en cualquier modo): con un 7 intercambias tu mano con quien elijas; con un 0 todas las manos rotan en el sentido de giro.</li>
+<li><strong>Reglas opcionales</strong> (si la sala las activa): con un 7 intercambias tu mano con quien elijas; con un 0 todas las manos rotan; y se puede permitir ganar con una carta especial.</li>
 <li><strong>Todos</strong> (vuelves a jugar), <strong>Descarte</strong> (descartas tambien todas las cartas de ese color) y <strong>Ruleta</strong> (el siguiente elige un color y revela cartas hasta encontrarlo).</li>
 <li><strong>Tirar fuera de turno</strong> (si la sala lo activa): la carta vuelve a tu mano y robas 2.</li>
 <li><strong>Reloj:</strong> al acabarse el tiempo gana quien tiene menos cartas (desempate: menos puntos). El reloj se congela mientras se reparten robos multiples.</li>
@@ -63,7 +63,25 @@
 </ul>
 </details>
 </main>
+
+<dialog id="join-dlg" class="dlg dlg-join" aria-labelledby="h-join"{{if .Code}} data-autoopen{{end}}>
+<div class="dlg-head"><h2 id="h-join" class="dlg-title">Unirme con codigo</h2><button type="button" class="btn btn-ghost btn-small" data-dlg-close>Cerrar</button></div>
+<div class="dlg-body">
+<form method="post" action="/join" hx-post="/join" hx-disabled-elt="find button">
+<label class="field"><span>Tu nombre</span>
+<input name="name" value="{{.Name}}" maxlength="16" required autocomplete="nickname" spellcheck="false"{{if .Code}} autofocus{{end}}></label>
+<label class="field"><span>Codigo de sala</span>
+<input class="code-input" name="code" value="{{.Code}}" minlength="4" maxlength="6" required inputmode="text" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="ABCDE"></label>
+<p class="hint">Si la sala esta llena o ya empezo, entras a mirar la partida en vivo.</p>
+<button type="submit" class="btn btn-big btn-yellow btn-block">Entrar</button>
+</form>
+</div>
+</dialog>
 {{template "help" .Help}}
 </body>
 </html>
 {{end}}
+
+{{/* logo: marca Avalancha (v8): letras gruesas en cursiva con sombra
+     violeta y la ultima silaba en amarillo, con un pico nevado. */}}
+{{define "logo"}}<span class="logo-mark" aria-hidden="true"></span><span class="logo-word">AVALAN<em>CHA</em></span>{{end}}

@@ -292,4 +292,11 @@
       }
     }
   });
+
+  // v8: dialogo que se abre solo al cargar (p.ej. /?code=ABCDE abre
+  // "Unirme con codigo" con el codigo ya escrito).
+  var auto = document.querySelector('dialog[data-autoopen]');
+  if (auto && auto.id) {
+    openDialog(auto.id);
+  }
 })();

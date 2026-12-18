@@ -5,7 +5,12 @@
      Nombres de campo: mode, timer, turn, players, penalty, penalty_present
      (indica que el checkbox venia en el formulario), rule7, rule0, special
      y rules_present (idem para las reglas). */}}
-{{define "configfields"}}<fieldset class="cfg-group">
+{{define "configfields"}}{{template "modefields" .}}
+{{template "configrest" .}}{{end}}
+
+{{/* modefields: selector compacto de modo (sala de espera). En el inicio
+     el modo lo eligen las tarjetas grandes de home.html (v8). */}}
+{{define "modefields"}}<fieldset class="cfg-group">
 <legend class="cfg-legend">Modo de juego</legend>
 <div class="mode-pick">
 {{range .ModeOptions}}<label class="mode-opt mode-opt-{{.Value}}"><input class="mode-input" id="cfg-mode-{{.Value}}" type="radio" name="mode" value="{{.Value}}"{{if .Selected}} checked{{end}}>
@@ -13,8 +18,11 @@
 {{if eq .Value "classic"}}<span class="mode-desc">Mazo de 108. Apila cualquier robo. Sin eliminacion.</span>
 {{else}}<span class="mode-desc">Mazo de 176. Apila igual o mayor. Eliminacion a 30 cartas.</span>{{end}}</span></label>
 {{end}}</div>
-</fieldset>
-<fieldset class="cfg-group">
+</fieldset>{{end}}
+
+{{/* configrest: el resto de la configuracion (tiempos, capacidad, castigo
+     y reglas opcionales). */}}
+{{define "configrest"}}<fieldset class="cfg-group">
 <legend class="cfg-legend">Tiempo de partida</legend>
 <div class="chips">
 {{range .TimerOptions}}<label class="chip"><input class="chip-input" id="cfg-timer-{{.Value}}" type="radio" name="timer" value="{{.Value}}"{{if .Selected}} checked{{end}}><span class="chip-face">{{.Label}}</span></label>

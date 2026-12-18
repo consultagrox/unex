@@ -509,3 +509,21 @@ una mesa con otro `data-game` (inicio o revancha) y `turn` cuando
   ULTIMA/acusar y la revancha; la sala muestra la etiqueta "Espectador" y
   el chat sin formulario. El lobby marca `Spectator` y `CanJoin`.
 
+## v8: cartas planas, inicio espacial y jugar contra bots
+
+- Cartas (app.css seccion 5, misma estructura de cardface): campo plano del
+  color, medallon hexagonal con aro blanco (`--edge`) y fondo `--kd` (color
+  oscurecido), textos blancos con contorno por text-shadow (`--o`, `--ol`).
+- Inicio (home.html): `view.Home.ModeCards` (`modeCards` en build.go, orden
+  Clasico y Extremo, cartas de muestra en `modeArt`) son radios
+  `name="mode"` dentro del formulario de crear sala. `configfields` se
+  dividio en `modefields` (selector compacto, sala de espera) y `configrest`
+  (el inicio lo usa en "Mas opciones"). Unirse es un `<dialog id="join-dlg">`;
+  con `/?code=` lleva `data-autoopen` y help.js lo abre al cargar.
+- `POST /rooms` con `quick=bots`: `quickPlay` agrega `quickBots` (3) bots sin
+  pasar la capacidad y llama a `beginGame`. `handleAddBot` y `startGame`
+  usan los mismos helpers (`addBot`, `beginGame`), que devuelven un mensaje
+  para el usuario o un error interno. Si algo falla la sala queda en espera.
+- Tema: variables de :root violeta, siempre oscuro (`color-scheme: dark`);
+  el pano de la mesa sigue verde.
+
