@@ -29,7 +29,7 @@
 </li>
 {{end}}</ul>
 
-{{with .Notice}}<div class="notice n-{{.Kind}} tone-{{.Tone}}" data-notice="{{.ID}}" data-notice-kind="{{.Kind}}" data-notice-left-ms="{{.LeftMs}}" style="--left: {{.LeftMs}}ms"><span class="notice-ico" aria-hidden="true">{{template "noticeicon" .Kind}}</span><span class="notice-text">{{.Text}}</span></div>{{end}}
+{{with .Notice}}<div class="notice n-{{.Kind}} tone-{{.Tone}}" data-notice="{{.ID}}" data-notice-kind="{{.Kind}}" data-notice-left-ms="{{.LeftMs}}"{{if gt .LeftMs 0}} style="--left: {{.LeftMs}}ms"{{end}}><span class="notice-ico" aria-hidden="true">{{template "noticeicon" .Kind}}</span><span class="notice-text">{{.Text}}</span></div>{{end}}
 <div class="center cur-{{.CurrentColor}}">
 <div id="dir-arrows" class="dir-arrows {{if lt .Direction 0}}dir-ccw{{else}}dir-cw{{end}}" aria-hidden="true">{{template "dirarrow" "dir-l"}}{{template "dirarrow" "dir-r"}}</div>
 <div class="pile">

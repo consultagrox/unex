@@ -176,3 +176,29 @@ func TestNoticeRendered(t *testing.T) {
 		t.Errorf("el aviso contiene cartas: %s", notice)
 	}
 }
+
+// El aviso de fin por tiempo no vence (LeftMs 0): no debe llevar --left 0ms,
+// que haria que el fundido de salida ya hubiera terminado al pintarse.
+func TestNoticeTimeUpRenderedVisible(t *testing.T) {
+	g := noticeGame(engine.NoticeSkip, 1, 0, 0, "")
+	g.Players[0].Hand = []engine.Card{{ID: 5, Kind: engine.KindNumber, Color: engine.Green, Number: 3}}
+	g.Phase = engine.PhaseFinished
+	g.EndReason = engine.EndTimeUp
+	g.Winners = []int{1}
+	g.Winner = 1
+	tbl, err := buildTable("ABCDE", 1, g, 0, true, nil, nAt+60000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var buf bytes.Buffer
+	if err := newEnv(t).srv.tmpl.ExecuteTemplate(&buf, "table", tbl); err != nil {
+		t.Fatal(err)
+	}
+	html := buf.String()
+	if !strings.Contains(html, `data-notice-kind="time_up"`) {
+		t.Fatal("falta el aviso de fin por tiempo")
+	}
+	if strings.Contains(html, "--left: 0ms") {
+		t.Fatal("el aviso de fin por tiempo nace invisible (--left: 0ms)")
+	}
+}

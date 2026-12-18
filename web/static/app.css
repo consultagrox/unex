@@ -1613,8 +1613,9 @@ kbd {
 /* Aviso de evento especial (v5): que paso en la ultima jugada, escrito para
    quien mira. Absoluto en la mesa, encima del mazo y el descarte y por
    delante de los rivales: no mueve nada y no recibe eventos. Se desvanece
-   solo cuando le queda 0 (--left, ms que el servidor calcula en cada
-   redibujado); app.js pone .is-seen para no repetir la entrada. */
+   cuando vence (--left, ms que el servidor calcula en cada redibujado; sin
+   --left, como el fin por tiempo que no vence, a los 6 s de mostrarse);
+   app.js pone .is-seen para no repetir la entrada. */
 .notice {
   position: absolute;
   z-index: 6;
