@@ -42,20 +42,25 @@ func BotNext(g *Game, rng *rand.Rand) (seat int, a Action, ok bool) {
 	case PhaseChooseColor, PhaseRoulette:
 		return actor, Action{Type: ActChooseColor, Color: botColor(me.Hand, rng)}, true
 	case PhaseChooseSwap:
-		best, bestN := NoSeat, 0
-		for i := range g.Players {
-			if i == actor || g.Players[i].Eliminated {
-				continue
-			}
-			if n := len(g.Players[i].Hand); best == NoSeat || n < bestN {
-				best, bestN = i, n
-			}
-		}
-		return actor, Action{Type: ActChooseSwap, Target: best}, true
+		return botSwap(g, actor)
 	case PhasePlay:
 		return actor, botPlay(g, actor, rng), true
 	}
 	return NoSeat, Action{}, false
+}
+
+// botSwap elige intercambiar con el rival vivo con menos cartas.
+func botSwap(g *Game, actor int) (int, Action, bool) {
+	best, bestN := NoSeat, 0
+	for i := range g.Players {
+		if i == actor || g.Players[i].Eliminated {
+			continue
+		}
+		if n := len(g.Players[i].Hand); best == NoSeat || n < bestN {
+			best, bestN = i, n
+		}
+	}
+	return actor, Action{Type: ActChooseSwap, Target: best}, true
 }
 
 // botColor elige el color mas frecuente de la mano (azar si no hay colores).

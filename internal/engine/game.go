@@ -53,6 +53,10 @@ func NewGame(players []PlayerInit, opts Options, rng *rand.Rand) (*Game, []Event
 		g.Clock.Enabled = true
 		g.Clock.RemainingMs = int64(opts.TimerMinutes) * 60000
 	}
+	if opts.TurnSeconds > 0 {
+		g.TurnLimitMs = int64(opts.TurnSeconds) * 1000
+		g.resetTurnDeadline()
+	}
 	for i, p := range players {
 		g.Players[i] = Player{Seat: i, Name: p.Name, IsBot: p.IsBot, Hand: make([]Card, 0, HandSize)}
 	}

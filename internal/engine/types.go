@@ -50,6 +50,7 @@ type Options struct {
 	NowMs            int64 // reloj del servidor (unix ms) al crear la partida
 	Rule7Swap        bool  // v4: regla opcional "7 intercambia mano" (cualquier modo)
 	Rule0Rotate      bool  // v4: regla opcional "0 rota manos" (cualquier modo)
+	TurnSeconds      int   // v6: limite por turno en segundos (0 = sin limite)
 }
 
 // HouseRules son las reglas opcionales de la sala (v4). En Game es un
@@ -116,6 +117,7 @@ const (
 	NoticeReverse        NoticeKind = "reverse"
 	NoticeCallLast       NoticeKind = "call_last"
 	NoticeColor          NoticeKind = "color"
+	NoticeTimeout        NoticeKind = "timeout" // v6: N = cartas robadas por tiempo
 )
 
 // NoticeInfo describe el ultimo evento especial (el mas importante de su accion)
@@ -239,6 +241,8 @@ type Game struct {
 	EndReason        string       `json:"end,omitempty"`       // EndEmptyHand | EndLastAlive | EndTimeUp
 	House            *HouseRules  `json:"house,omitempty"`     // v4: reglas opcionales 7/0 (nil = legado)
 	LastNotice       *NoticeInfo  `json:"notice,omitempty"`    // v5: ultimo evento especial (lo vence el tiempo en la web)
+	TurnLimitMs      int64        `json:"tlim,omitempty"`      // v6: limite por turno (0 = sin limite)
+	TurnDeadlineMs   int64        `json:"tdl,omitempty"`       // v6: unix ms en que vence el turno del Actor
 }
 
 // ActionType identifica la accion que envia un jugador.
@@ -266,25 +270,26 @@ type Action struct {
 type EventType string
 
 const (
-	EvStart      EventType = "start"
-	EvPlay       EventType = "play"
-	EvDraw       EventType = "draw"
-	EvStackTaken EventType = "stack_taken"
-	EvColor      EventType = "color"
-	EvSkip       EventType = "skip"
-	EvReverse    EventType = "reverse"
-	EvSwap       EventType = "swap"
-	EvRotate     EventType = "rotate"
-	EvRoulette   EventType = "roulette"
-	EvDiscardAll EventType = "discard_all"
-	EvPass       EventType = "pass"
-	EvCallLast   EventType = "call_last"
-	EvAccuse     EventType = "accuse"
-	EvEliminated EventType = "eliminated"
-	EvReshuffle  EventType = "reshuffle"
-	EvWin        EventType = "win"
-	EvOutOfTurn  EventType = "out_of_turn_penalty" // tiro fuera de turno: carta devuelta y +2
-	EvTimeUp     EventType = "time_up"             // se acabo el reloj de partida
+	EvStart       EventType = "start"
+	EvPlay        EventType = "play"
+	EvDraw        EventType = "draw"
+	EvStackTaken  EventType = "stack_taken"
+	EvColor       EventType = "color"
+	EvSkip        EventType = "skip"
+	EvReverse     EventType = "reverse"
+	EvSwap        EventType = "swap"
+	EvRotate      EventType = "rotate"
+	EvRoulette    EventType = "roulette"
+	EvDiscardAll  EventType = "discard_all"
+	EvPass        EventType = "pass"
+	EvCallLast    EventType = "call_last"
+	EvAccuse      EventType = "accuse"
+	EvEliminated  EventType = "eliminated"
+	EvReshuffle   EventType = "reshuffle"
+	EvWin         EventType = "win"
+	EvOutOfTurn   EventType = "out_of_turn_penalty" // tiro fuera de turno: carta devuelta y +2
+	EvTimeUp      EventType = "time_up"             // se acabo el reloj de partida
+	EvTurnTimeout EventType = "turn_timeout"        // v6: el del turno se quedo sin tiempo
 )
 
 // Event es una entrada publica del historial. Text es ASCII puro y seguro de
@@ -303,20 +308,21 @@ type PlayerInit struct {
 
 // Errores de validacion. La capa web los traduce a mensajes para el usuario.
 var (
-	ErrPlayerCount  = errors.New("cantidad de jugadores invalida")
-	ErrGameOver     = errors.New("la partida ya termino")
-	ErrNotYourTurn  = errors.New("no es tu turno")
-	ErrWrongPhase   = errors.New("accion no valida en esta fase")
-	ErrCardNotOwned = errors.New("la carta no esta en tu mano")
-	ErrIllegalMove  = errors.New("esa carta no se puede jugar ahora")
-	ErrInvalidColor = errors.New("color invalido")
-	ErrInvalidTgt   = errors.New("jugador objetivo invalido")
-	ErrCannotPass   = errors.New("solo puedes pasar despues de robar")
-	ErrCannotCall   = errors.New("solo puedes cantar ULTIMA con 1 carta, o con 2 en tu turno")
-	ErrNotVuln      = errors.New("ese jugador no puede ser acusado")
-	ErrEliminated   = errors.New("estas eliminado")
-	ErrUnknownSeat  = errors.New("asiento desconocido")
-	ErrUnknownAct   = errors.New("accion desconocida")
+	ErrPlayerCount    = errors.New("cantidad de jugadores invalida")
+	ErrGameOver       = errors.New("la partida ya termino")
+	ErrTurnNotExpired = errors.New("el turno aun no vencio")
+	ErrNotYourTurn    = errors.New("no es tu turno")
+	ErrWrongPhase     = errors.New("accion no valida en esta fase")
+	ErrCardNotOwned   = errors.New("la carta no esta en tu mano")
+	ErrIllegalMove    = errors.New("esa carta no se puede jugar ahora")
+	ErrInvalidColor   = errors.New("color invalido")
+	ErrInvalidTgt     = errors.New("jugador objetivo invalido")
+	ErrCannotPass     = errors.New("solo puedes pasar despues de robar")
+	ErrCannotCall     = errors.New("solo puedes cantar ULTIMA con 1 carta, o con 2 en tu turno")
+	ErrNotVuln        = errors.New("ese jugador no puede ser acusado")
+	ErrEliminated     = errors.New("estas eliminado")
+	ErrUnknownSeat    = errors.New("asiento desconocido")
+	ErrUnknownAct     = errors.New("accion desconocida")
 )
 
 // API PUBLICA OBLIGATORIA v2 (la implementa el subagente game-engine en otros

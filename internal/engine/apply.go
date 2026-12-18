@@ -23,6 +23,7 @@ func (g *Game) Apply(seat int, a Action, rng *rand.Rand) ([]Event, error) {
 	if err := g.validate(seat, a); err != nil {
 		return nil, err
 	}
+	actor, phase := g.Actor(), g.Phase
 	t := &tx{g: g.Clone(), rng: rng, drawn: map[int]int{}}
 	t.g.LastPlay = nil
 	t.g.LastPenalty = nil
@@ -49,6 +50,10 @@ func (g *Game) Apply(seat int, a Action, rng *rand.Rand) ([]Event, error) {
 		t.accuse(seat, a.Target)
 	}
 	t.pauseForDraws()
+	// Plazo del turno: nuevo si actuo el del turno o cambio quien debe actuar.
+	if seat == actor || t.g.Actor() != actor || t.g.Phase != phase {
+		t.g.resetTurnDeadline()
+	}
 	*g = *t.g
 	return t.evs, nil
 }
@@ -174,6 +179,7 @@ var noticeRank = map[NoticeKind]int{
 	NoticeAccuse: 11, NoticeStackTaken: 10, NoticeRouletteReveal: 9, NoticeRoulette: 8,
 	NoticeDiscardAll: 7, NoticeSkipAll: 6, NoticeSkip: 5, NoticeStack: 4,
 	NoticeReverse: 3, NoticeCallLast: 2, NoticeColor: 1,
+	NoticeTimeout: 16, // solo lo pone TimeoutTurn, despues de las acciones
 }
 
 // notice propone el aviso de la accion: el primero reemplaza al de acciones
