@@ -430,14 +430,27 @@
     }
   });
 
+  // ---------- Flujo del anillo (sentido de giro) ----------
+  // Cada actualizacion recrea el anillo; un retardo negativo segun el reloj
+  // (--sync en .felt, sin id) retoma el giro donde iba en vez de reiniciarlo.
+  var FLOW_MS = 9000;
+  function syncFlow() {
+    var felt = document.querySelector('#board .felt');
+    if (felt) {
+      felt.style.setProperty('--sync', '-' + (Date.now() % FLOW_MS) + 'ms');
+    }
+  }
+
   // ---------- Enganche con htmx ----------
   document.addEventListener('htmx:afterSwap', function (ev) {
     var t = (ev.detail && ev.detail.target) || ev.target;
     if (t && t.id === 'board') {
+      syncFlow();
       readTable(true);
     }
   });
 
+  syncFlow();
   readTable(false);
   setUnread(0);
 })();

@@ -110,7 +110,7 @@ func TestAnimMetaPlayAndDraw(t *testing.T) {
 			t.Fatalf("board de Alice sin %q", want)
 		}
 	}
-	if !regexp.MustCompile(`<li class="opp[^"]*" data-seat="1">`).MatchString(r.body) {
+	if !regexp.MustCompile(`<li id="seat-1" class="opp[^"]*" data-seat="1">`).MatchString(r.body) {
 		t.Fatalf("el chip de Bob no lleva data-seat=1")
 	}
 
