@@ -151,14 +151,26 @@ func TestNoticeOutOfTurn(t *testing.T) {
 	wantNotice(t, g, NoticeInfo{Kind: NoticeOutOfTurn, Actor: 1, Target: NoSeat, N: OutOfTurnPenal})
 }
 
-func TestNoticeClearedByNextApply(t *testing.T) {
+// Una accion sin evento especial (robo normal) conserva el aviso anterior:
+// lo vence el tiempo en la web, no la siguiente jugada de un bot.
+func TestNoticeKeptByPlainAction(t *testing.T) {
 	b := newCB()
 	g := mkGame([][]Card{{b.act(KindSkip, Red), b.num(Red, 1)}, {b.num(Blue, 2)}, {b.num(Blue, 3)}}, b.num(Red, 5), b.many(5, Red, 7))
 	mustApply(t, g, 0, play(g.Players[0].Hand[0].ID))
+	g.Clock.RefMs += 400
 	mustApply(t, g, 2, Action{Type: ActDraw})
-	if g.LastNotice != nil {
-		t.Fatalf("un robo normal deberia limpiar el aviso: %+v", *g.LastNotice)
-	}
+	g.Clock.RefMs -= 400
+	wantNotice(t, g, NoticeInfo{Kind: NoticeSkip, Actor: 0, Target: 1})
+}
+
+// El siguiente evento especial reemplaza al anterior aunque tenga menos
+// prioridad: la prioridad solo ordena los eventos de una misma accion.
+func TestNoticeReplacedByNextSpecial(t *testing.T) {
+	b := newCB()
+	g := mkGame([][]Card{{b.act(KindSkip, Red), b.num(Red, 1)}, {b.num(Blue, 2)}, {b.num(Red, 3), b.num(Red, 4)}}, b.num(Red, 5), nil)
+	mustApply(t, g, 0, play(g.Players[0].Hand[0].ID))
+	mustApply(t, g, 2, Action{Type: ActCallLast})
+	wantNotice(t, g, NoticeInfo{Kind: NoticeCallLast, Actor: 2, Target: NoSeat})
 }
 
 func TestNoticeSurvivesTick(t *testing.T) {

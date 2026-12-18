@@ -118,7 +118,7 @@ const (
 	NoticeColor          NoticeKind = "color"
 )
 
-// NoticeInfo describe el evento especial mas importante de la ultima accion
+// NoticeInfo describe el ultimo evento especial (el mas importante de su accion)
 // (v5, para el aviso de la mesa). Seats en NoSeat si no aplican.
 type NoticeInfo struct {
 	Kind   NoticeKind `json:"k"`
@@ -238,7 +238,7 @@ type Game struct {
 	Winners          []int        `json:"winners,omitempty"`   // empate por tiempo: todos los ganadores (Winner = Winners[0])
 	EndReason        string       `json:"end,omitempty"`       // EndEmptyHand | EndLastAlive | EndTimeUp
 	House            *HouseRules  `json:"house,omitempty"`     // v4: reglas opcionales 7/0 (nil = legado)
-	LastNotice       *NoticeInfo  `json:"notice,omitempty"`    // v5: evento especial de la ultima accion
+	LastNotice       *NoticeInfo  `json:"notice,omitempty"`    // v5: ultimo evento especial (lo vence el tiempo en la web)
 }
 
 // ActionType identifica la accion que envia un jugador.

@@ -26,7 +26,8 @@ func (g *Game) Apply(seat int, a Action, rng *rand.Rand) ([]Event, error) {
 	t := &tx{g: g.Clone(), rng: rng, drawn: map[int]int{}}
 	t.g.LastPlay = nil
 	t.g.LastPenalty = nil
-	t.g.LastNotice = nil
+	// LastNotice no se limpia: una accion sin evento especial conserva el
+	// aviso anterior (lo vence el tiempo en la web); uno nuevo lo reemplaza.
 	switch a.Type {
 	case ActPlay:
 		if seat != g.Actor() {
@@ -159,6 +160,7 @@ type tx struct {
 	rng       *rand.Rand
 	evs       []Event
 	drawn     map[int]int // cartas robadas por asiento en esta accion
+	noticed   bool        // ya hubo un aviso en esta accion
 	drawOrder []int       // asientos en el orden en que robaron por primera vez
 }
 
@@ -174,11 +176,13 @@ var noticeRank = map[NoticeKind]int{
 	NoticeReverse: 3, NoticeCallLast: 2, NoticeColor: 1,
 }
 
-// notice propone el aviso de la accion; gana el de mayor prioridad.
+// notice propone el aviso de la accion: el primero reemplaza al de acciones
+// anteriores; dentro de la misma accion gana el de mayor prioridad.
 func (t *tx) notice(k NoticeKind, actor, target, n int, c Color) {
-	if cur := t.g.LastNotice; cur != nil && noticeRank[cur.Kind] >= noticeRank[k] {
+	if cur := t.g.LastNotice; t.noticed && cur != nil && noticeRank[cur.Kind] >= noticeRank[k] {
 		return
 	}
+	t.noticed = true
 	t.g.LastNotice = &NoticeInfo{Kind: k, Actor: actor, Target: target, N: n, Color: c, AtMs: t.g.Clock.RefMs}
 }
 
