@@ -15,6 +15,7 @@ import (
 	"log"
 	"net/http"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -187,6 +188,10 @@ func (s *Server) staticHandler() http.Handler {
 		if p == "/static/" || p[len(p)-1] == '/' {
 			http.NotFound(w, r)
 			return
+		}
+		// Go no trae .mp3 en su tabla de tipos: no depender del sistema.
+		if strings.HasSuffix(p, ".mp3") {
+			w.Header().Set("Content-Type", "audio/mpeg")
 		}
 		w.Header().Set("Cache-Control", "public, max-age=3600")
 		s.static.ServeHTTP(w, r)

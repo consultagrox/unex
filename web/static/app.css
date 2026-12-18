@@ -390,6 +390,29 @@ kbd {
     conic-gradient(from 135deg at 50% 0, var(--brand) 0 90deg, transparent 0) 50% 0 / 28px 14px no-repeat;
 }
 .topbar-room strong { letter-spacing: 0.12em; font-family: ui-monospace, Menlo, Consolas, monospace; }
+/* Musica y efectos (sound.js): aria-pressed=false los tacha. */
+.topbar-sound { display: flex; gap: 0.15rem; margin-left: auto; }
+.topbar-sound + .topbar-me { margin-left: 0.25rem; }
+.snd-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.snd-btn:hover { background: rgb(127 127 127 / 0.14); }
+.snd-btn:focus-visible { outline: 3px solid var(--focus, #4dabf7); outline-offset: 1px; }
+.snd-btn svg { width: 22px; height: 22px; }
+.snd-btn .snd-off { display: none; }
+.snd-btn[aria-pressed="false"] { opacity: 0.55; }
+.snd-btn[aria-pressed="false"] .snd-off { display: inline; }
+.snd-btn[aria-pressed="false"] .snd-on { display: none; }
+
 .topbar-me {
   margin-left: auto;
   max-width: 40vw;

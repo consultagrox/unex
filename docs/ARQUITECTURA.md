@@ -440,3 +440,27 @@ Diseno: `docs/superpowers/specs/2026-12-18-limite-turno-design.md`.
   `data-turn-limit` y `data-server-now`; `app.js` (`tickTurn`) descuenta con
   el mismo intervalo del reloj, en rojo los ultimos 10 s. Es `aria-hidden`
   (no anuncia cada segundo); la cabecera muestra "N s por turno".
+
+## v7: sonido y musica
+
+- Cliente: `web/static/sound.js`, independiente de `app.js`. Crea el
+  `AudioContext` en el primer `pointerdown`/`keydown`, decodifica los MP3 de
+  `/static/audio` bajo demanda y los reproduce por dos ganancias (musica 0,3,
+  efectos 0,7). Preferencias en `localStorage["avalancha-sonido"]`; botones
+  `[data-sound="music"|"sfx"]` con `aria-pressed` en la barra (fuera de
+  `#board`, sobreviven a los swaps).
+- Disparo: en cada `htmx:afterSwap` de `#board` compara una instantanea con
+  la anterior. Aviso nuevo (`data-notice` + kind/tono) -> efecto del aviso;
+  si no, `#anim-meta` (fuera de turno, robo de 2+, carta jugada) o la mano
+  propia que crece; `.turn.is-mine` que aparece -> turno; fase `finished`
+  -> victoria (`.backdrop-end.is-win`) o fin. La primera vista no suena.
+  Los ultimos 5 s del turno propio suenan con un tic por segundo
+  (`.turn-secs`).
+- Musica: `AudioBufferSourceNode` con `loop` (sin hueco del decodificador),
+  fundidos de 0,8 s al salir y 1,5 s al entrar; sala -> `sala`, mesa ->
+  `mesa_a|b|c` rotando por partida, final -> silencio.
+- Servidor: `.mp3` se sirve con `Content-Type: audio/mpeg` explicito (Go no
+  lo trae en su tabla). CSP sin cambios (`default-src 'self'` cubre fetch).
+- Generacion (fuera del build): `tools/sonidos/` (`sintetizar.py`,
+  `gen_musica.py`, `codificar.sh`).
+

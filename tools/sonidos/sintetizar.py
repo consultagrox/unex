@@ -1,0 +1,242 @@
+"""Sintetiza los efectos de sonido de Avalancha (WAV mono 44.1 kHz).
+
+Uso: python tools/sonidos/sintetizar.py <carpeta_salida>
+Requiere numpy y scipy. Todo es sintesis por codigo (sin modelos ni
+muestras de terceros): reproducible y sin licencias que cuidar. Luego
+codificar a MP3 con tools/sonidos/codificar.sh.
+"""
+import os
+import sys
+import wave
+
+import numpy as np
+from scipy.signal import butter, lfilter
+
+SR = 44100
+RNG = np.random.default_rng(7)
+
+
+def t_of(dur):
+    return np.arange(int(SR * dur)) / SR
+
+
+def env(n, a=0.005, d=0.1, s=0.0, r=0.05, sus=0.0):
+    """ADSR en muestras: ataque a, caida d hasta s, sostenido sus, relajo r (s)."""
+    parts = [
+        np.linspace(0, 1, max(1, int(SR * a)), endpoint=False),
+        np.linspace(1, s, max(1, int(SR * d)), endpoint=False),
+        np.full(int(SR * sus), s),
+        np.linspace(s, 0, max(1, int(SR * r))),
+    ]
+    e = np.concatenate(parts)
+    out = np.zeros(n)
+    m = min(n, len(e))
+    out[:m] = e[:m]
+    return out
+
+
+def expdecay(n, tau):
+    return np.exp(-np.arange(n) / (SR * tau))
+
+
+def tone(freq, dur, kind="sine", tau=None, a=0.004, harm=None):
+    """Tono con frecuencia fija o glissando (freq = (f0, f1))."""
+    t = t_of(dur)
+    if isinstance(freq, tuple):
+        f = np.geomspace(freq[0], freq[1], len(t))
+    else:
+        f = np.full(len(t), float(freq))
+    ph = 2 * np.pi * np.cumsum(f) / SR
+    if kind == "sine":
+        x = np.sin(ph)
+    elif kind == "tri":
+        x = 2 / np.pi * np.arcsin(np.sin(ph))
+    elif kind == "square":
+        x = np.tanh(3 * np.sin(ph)) * 0.6
+    if harm:
+        for k, g in harm:
+            x = x + g * np.sin(k * ph)
+    e = expdecay(len(t), tau) if tau else np.ones(len(t))
+    att = np.minimum(1, np.arange(len(t)) / max(1, SR * a))
+    return x * e * att
+
+
+def bell(freq, dur, tau=0.35, ratio=3.5, index=1.6):
+    """Campana FM suave."""
+    t = t_of(dur)
+    mod = index * expdecay(len(t), tau * 0.6) * np.sin(2 * np.pi * freq * ratio * t)
+    x = np.sin(2 * np.pi * freq * t + mod)
+    att = np.minimum(1, np.arange(len(t)) / (SR * 0.002))
+    return x * expdecay(len(t), tau) * att
+
+
+def noise(dur):
+    return RNG.uniform(-1, 1, int(SR * dur))
+
+
+def band(x, lo, hi, order=2):
+    b, a = butter(order, [lo / (SR / 2), hi / (SR / 2)], btype="band")
+    return lfilter(b, a, x)
+
+
+def lowp(x, fc, order=2):
+    b, a = butter(order, fc / (SR / 2), btype="low")
+    return lfilter(b, a, x)
+
+
+def sweep_band(x, f0, f1, q=1.5, steps=24):
+    """Ruido filtrado por una banda que se desplaza de f0 a f1."""
+    out = np.zeros_like(x)
+    edges = np.linspace(0, len(x), steps + 1).astype(int)
+    fs = np.geomspace(f0, f1, steps)
+    for i in range(steps):
+        lo, hi = fs[i] / q, min(fs[i] * q, SR / 2 - 100)
+        seg = band(x, lo, hi)[edges[i]:edges[i + 1]]
+        out[edges[i]:edges[i + 1]] = seg
+    return out
+
+
+def at(total, *parts):
+    """Mezcla partes (segundo_inicio, senal) en un buffer de total s."""
+    out = np.zeros(int(SR * total))
+    for start, x in parts:
+        i = int(SR * start)
+        m = min(len(x), len(out) - i)
+        out[i:i + m] += x[:m]
+    return out
+
+
+def fade_out(x, ms=12):
+    n = int(SR * ms / 1000)
+    x = x.copy()
+    x[-n:] *= np.linspace(1, 0, n)
+    return x
+
+
+def note(name):
+    names = {"C": -9, "D": -7, "E": -5, "F": -4, "G": -2, "A": 0, "B": 2}
+    base, octv = name[:-1], int(name[-1])
+    semis = names[base[0]] + (1 if "#" in base else -1 if "b" in base[1:] else 0)
+    return 440.0 * 2 ** ((semis + 12 * (octv - 4)) / 12)
+
+
+# --- Efectos ---------------------------------------------------------------
+
+def s_jugar():
+    """Carta sobre la mesa: chasquido de papel corto y grave suave."""
+    n = noise(0.12)
+    swish = band(n, 1500, 6000) * expdecay(len(n), 0.025)
+    thump = tone((180, 110), 0.12, tau=0.03) * 0.6
+    return at(0.14, (0, swish * 0.9), (0.004, thump))
+
+
+def s_robar():
+    """Robar: deslizamiento de carta (ruido que baja)."""
+    n = noise(0.2)
+    x = sweep_band(n, 5000, 1400) * env(len(n), a=0.02, d=0.17, s=0.0, r=0.01)
+    return at(0.22, (0, x * 1.3))
+
+
+def s_turno():
+    """Tu turno: campanita de dos notas hacia arriba."""
+    return at(0.7, (0, bell(note("E5"), 0.6, tau=0.25) * 0.7), (0.11, bell(note("B5"), 0.6, tau=0.3) * 0.7))
+
+
+def s_especial():
+    """Evento especial entre otros: arpegio corto y claro."""
+    parts = [(i * 0.055, tone(note(n), 0.25, "tri", tau=0.08) * 0.55) for i, n in enumerate(["C5", "E5", "G5"])]
+    return at(0.4, *parts)
+
+
+def s_golpe():
+    """Algo te afecta (salto, te tiran +N): golpe grave y tono que cae."""
+    n = noise(0.3)
+    thud = lowp(n, 300) * expdecay(len(n), 0.05) * 2.5
+    fall = tone((440, 220), 0.35, "tri", tau=0.15) * 0.5
+    return at(0.42, (0, thud), (0.01, fall))
+
+
+def s_acumulado():
+    """Robar el acumulado: glissando largo hacia abajo con cascada de papel."""
+    fall = tone((660, 150), 0.6, "tri", tau=0.35) * 0.45
+    n = noise(0.6)
+    paper = sweep_band(n, 4000, 900) * env(len(n), a=0.05, d=0.5, s=0, r=0.05) * 0.9
+    return at(0.65, (0, fall), (0, paper))
+
+
+def s_ultima():
+    """ULTIMA: dos campanadas brillantes."""
+    return at(0.55, (0, bell(note("A5"), 0.45, tau=0.18) * 0.6), (0.13, bell(note("A5"), 0.45, tau=0.22) * 0.6))
+
+
+def s_tic():
+    """Ultimos segundos del turno: tic de bloque de madera."""
+    x = tone(1600, 0.06, tau=0.012, harm=[(2.7, 0.3)]) + band(noise(0.06), 2000, 5000) * expdecay(int(SR * 0.06), 0.004) * 0.4
+    return at(0.07, (0, x * 0.8))
+
+
+def s_tiempo():
+    """Se acabo tu tiempo: dos tonos que bajan."""
+    return at(0.6, (0, tone(note("G4"), 0.22, "square", tau=0.12) * 0.35),
+              (0.2, tone(note("D4"), 0.35, "square", tau=0.18) * 0.35))
+
+
+def s_precoz():
+    """Castigo por tirar fuera de turno: zumbido corto."""
+    t = t_of(0.24)
+    x = tone(150, 0.24, "square") * (0.6 + 0.4 * np.sin(2 * np.pi * 30 * t)) * env(len(t), a=0.005, d=0.05, s=0.7, r=0.08, sus=0.1)
+    return at(0.26, (0, lowp(x, 1800) * 0.6))
+
+
+def s_eliminado():
+    """Eliminado: arpegio menor descendente."""
+    notes = ["A4", "E4", "C4", "A3"]
+    parts = [(i * 0.14, tone(note(n), 0.5, "tri", tau=0.25) * 0.5) for i, n in enumerate(notes)]
+    return at(1.0, *parts)
+
+
+def s_victoria():
+    """Ganaste: fanfarria corta en mayor."""
+    notes = ["C5", "E5", "G5", "C6"]
+    parts = [(i * 0.11, at(0.9, (0, bell(note(n), 0.9, tau=0.35) * 0.45), (0, tone(note(n), 0.5, "tri", tau=0.2) * 0.2)))
+             for i, n in enumerate(notes)]
+    chord = sum(tone(note(n), 0.9, "tri", tau=0.45) * 0.18 for n in ["C5", "E5", "G5"])
+    parts.append((0.48, chord))
+    return at(1.45, *parts)
+
+
+def s_fin():
+    """La partida termino y no ganaste: dos notas suaves."""
+    return at(0.95, (0, bell(note("E5"), 0.6, tau=0.3) * 0.5), (0.22, bell(note("C5"), 0.7, tau=0.35) * 0.5))
+
+
+EFECTOS = {
+    "jugar": s_jugar, "robar": s_robar, "turno": s_turno, "especial": s_especial,
+    "golpe": s_golpe, "acumulado": s_acumulado, "ultima": s_ultima, "tic": s_tic,
+    "tiempo": s_tiempo, "precoz": s_precoz, "eliminado": s_eliminado,
+    "victoria": s_victoria, "fin": s_fin,
+}
+
+
+def write(path, x, peak_db=-3.0):
+    x = x / max(1e-9, np.max(np.abs(x))) * 10 ** (peak_db / 20)
+    x = fade_out(x)
+    pcm = (np.clip(x, -1, 1) * 32767).astype("<i2")
+    with wave.open(path, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(SR)
+        w.writeframes(pcm.tobytes())
+
+
+def main():
+    out = sys.argv[1] if len(sys.argv) > 1 else "."
+    os.makedirs(out, exist_ok=True)
+    for name, fn in EFECTOS.items():
+        x = fn()
+        write(os.path.join(out, name + ".wav"), x)
+        print(f"{name}: {len(x) / SR:.2f}s")
+
+
+if __name__ == "__main__":
+    main()

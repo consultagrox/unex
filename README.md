@@ -120,6 +120,24 @@ los intercambios de htmx por POST y por SSE:
 - La mano se reacomoda con transiciones suaves (FLIP).
 - Respeta `prefers-reduced-motion` y nunca bloquea el scroll tactil.
 
+### Sonido y musica
+
+`web/static/sound.js` (Web Audio) con dos botones en la barra superior,
+musica y efectos, que se recuerdan en el navegador. Nada suena hasta el
+primer click o tecla (regla de los navegadores) y todo se pausa con la
+pestana oculta.
+
+- Musica de fondo en bucle sin corte: una pista en la sala de espera y tres
+  que rotan en la mesa (una por partida); se apaga en la pantalla final.
+  Generada con ACE-Step 1.5 XL (licencia MIT) en una RTX 3080 Ti
+  (`tools/sonidos/gen_musica.py`), recortada en bucle y normalizada a
+  -20 LUFS (`tools/sonidos/codificar.sh`).
+- Efectos sintetizados por codigo, sin muestras de terceros
+  (`tools/sonidos/sintetizar.py`): jugar, robar, empieza tu turno, evento
+  especial, te afecta, robas el acumulado, ULTIMA, tic en los ultimos 5 s
+  del turno, tiempo agotado, castigo por precoz, eliminado, victoria y fin.
+- `web/static/audio/` pesa unos 4,7 MB (MP3); los efectos, pocos KB cada uno.
+
 ## Arquitectura
 
 ```
