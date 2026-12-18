@@ -11,7 +11,7 @@
 
 <section class="cfg-box" aria-labelledby="h-cfg">
 <h2 class="cfg-title" id="h-cfg">Configuracion</h2>
-<p class="room-config sr-only" data-mode="{{.Config.Mode}}">Modo <strong>{{.Config.ModeLabel}}</strong> - Tiempo <strong>{{.Config.TimerLabel}}</strong> - Turno <strong>{{.Config.TurnLabel}}</strong> - Castigo fuera de turno <strong>{{if .Config.OutOfTurnPenalty}}si{{else}}no{{end}}</strong>{{if gt .Config.MercyLimit 0}} - Eliminacion con {{.Config.MercyLimit}} cartas{{else}} - Sin eliminacion{{end}}{{if .Config.Rule7Swap}} - Regla 7 intercambia mano{{end}}{{if .Config.Rule0Rotate}} - Regla 0 rota manos{{end}}</p>
+<p class="room-config sr-only" data-mode="{{.Config.Mode}}">Modo <strong>{{.Config.ModeLabel}}</strong> - Tiempo <strong>{{.Config.TimerLabel}}</strong> - Turno <strong>{{.Config.TurnLabel}}</strong> - Castigo fuera de turno <strong>{{if .Config.OutOfTurnPenalty}}si{{else}}no{{end}}</strong>{{if gt .Config.MercyLimit 0}} - Eliminacion con {{.Config.MercyLimit}} cartas{{else}} - Sin eliminacion{{end}}{{if .Config.Rule7Swap}} - Regla 7 intercambia mano{{end}}{{if .Config.Rule0Rotate}} - Regla 0 rota manos{{end}}{{if .Config.SpecialWin}} - Se puede ganar con carta especial{{end}} - Hasta {{.Config.MaxPlayers}} jugadores</p>
 {{if .CanConfig}}
 <form class="config-form" hx-post="/r/{{.RoomCode}}/config" hx-trigger="change" hx-sync="this:replace" hx-target="#board" hx-swap="innerHTML">
 {{template "configfields" .Config}}
@@ -35,6 +35,7 @@
 {{if not .CanStart}}<p class="hint">Se necesitan al menos {{.MinPlayers}} jugadores. Agrega bots para probar en solitario.</p>{{end}}
 {{else}}
 <p class="waiting"><span class="dots" aria-hidden="true"><span></span><span></span><span></span></span> Esperando a que el anfitrion inicie la partida.</p>
+{{if .Spectator}}<p class="spect-note">{{if .CanJoin}}Se libero un lugar: <a class="btn btn-accent btn-small" href="/?code={{.RoomCode}}">Unirme</a>{{else}}La sala esta llena: estas mirando. Cuando empiece la partida la veras en vivo.{{end}}</p>{{end}}
 {{end}}
 </div>
 </section>

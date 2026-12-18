@@ -117,9 +117,9 @@ func TestCreateRoomRules(t *testing.T) {
 		if r.header.Get("HX-Redirect") != "" {
 			t.Fatalf("reglas invalidas aceptadas: %v", form)
 		}
-		expectFlash(t, r, "las reglas 7 y 0")
+		expectFlash(t, r, "las reglas opcionales")
 		r = a.do("POST", "/rooms", form, nil)
-		if r.status != http.StatusBadRequest || !strings.Contains(r.body, "las reglas 7 y 0") {
+		if r.status != http.StatusBadRequest || !strings.Contains(r.body, "las reglas opcionales") {
 			t.Fatalf("reglas invalidas sin htmx %v: status %d", form, r.status)
 		}
 	}

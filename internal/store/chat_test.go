@@ -146,3 +146,32 @@ func TestSetPlayerAvatar(t *testing.T) {
 		t.Fatalf("clave larga aceptada")
 	}
 }
+
+func TestSpecialWinAndCapacityConfig(t *testing.T) {
+	s, _ := openTemp(t)
+	ctx := context.Background()
+	room, _ := newRoom(t, s, "CAPA")
+	if room.Config.SpecialWin || room.Config.MaxPlayers != DefaultRoomPlayers {
+		t.Fatalf("defaults %+v", room.Config)
+	}
+	cfg := DefaultRoomConfig()
+	cfg.SpecialWin = true
+	cfg.MaxPlayers = MaxRoomPlayers
+	got, err := s.UpdateRoomConfig(ctx, room.ID, cfg)
+	if err != nil || got.Config != cfg {
+		t.Fatalf("UpdateRoomConfig = %v %+v", err, got.Config)
+	}
+	// Con capacidad 12 entran 12 jugadores y el 13 no.
+	for i := 1; i < MaxRoomPlayers; i++ {
+		if _, err := s.AddPlayer(ctx, room.ID, 0, "Bot"+string(rune('A'+i)), true, cfg.MaxPlayers); err != nil {
+			t.Fatalf("jugador %d: %v", i, err)
+		}
+	}
+	if _, err := s.AddPlayer(ctx, room.ID, 0, "Extra", true, cfg.MaxPlayers); !errors.Is(err, ErrRoomFull) {
+		t.Fatalf("13: %v", err)
+	}
+	cfg.MaxPlayers = 13
+	if _, err := s.UpdateRoomConfig(ctx, room.ID, cfg); !errors.Is(err, ErrInvalidConfig) {
+		t.Fatalf("capacidad 13: %v", err)
+	}
+}

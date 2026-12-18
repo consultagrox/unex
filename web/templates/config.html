@@ -1,9 +1,10 @@
 {{/* Campos de configuracion de sala, compartidos por el formulario de crear
      sala (home, dato view.Home) y el de la sala de espera (dato
      view.RoomConfig). Ambos tienen ModeOptions, TimerOptions, TurnOptions,
-     OutOfTurnPenalty, Rule7Swap y Rule0Rotate. Nombres de campo: mode,
-     timer, turn, penalty, penalty_present (indica que el checkbox venia en el
-     formulario), rule7, rule0 y rules_present (idem para las reglas). */}}
+     OutOfTurnPenalty, Rule7Swap, Rule0Rotate, SpecialWin y PlayersOptions.
+     Nombres de campo: mode, timer, turn, players, penalty, penalty_present
+     (indica que el checkbox venia en el formulario), rule7, rule0, special
+     y rules_present (idem para las reglas). */}}
 {{define "configfields"}}<fieldset class="cfg-group">
 <legend class="cfg-legend">Modo de juego</legend>
 <div class="mode-pick">
@@ -26,6 +27,13 @@
 {{end}}</div>
 <p class="cfg-note">Si se agota, el turno pasa al siguiente y robas 1 carta de castigo.</p>
 </fieldset>
+<fieldset class="cfg-group">
+<legend class="cfg-legend">Jugadores maximos</legend>
+<div class="chips chips-num">
+{{range .PlayersOptions}}<label class="chip"><input class="chip-input" id="cfg-players-{{.Value}}" type="radio" name="players" value="{{.Value}}"{{if .Selected}} checked{{end}}><span class="chip-face">{{.Label}}</span></label>
+{{end}}</div>
+<p class="cfg-note">Cuando la sala se llena, los demas pueden mirar la partida en vivo.</p>
+</fieldset>
 <input type="hidden" name="penalty_present" value="1">
 <label class="switch"><input class="switch-input" id="cfg-penalty" type="checkbox" name="penalty" value="1"{{if .OutOfTurnPenalty}} checked{{end}}><span class="switch-track" aria-hidden="true"></span><span class="switch-text"><strong>Castigo por precoz</strong><span>Tirar fuera de turno: carta devuelta y +2</span></span></label>
 <fieldset class="cfg-group cfg-rules">
@@ -33,6 +41,7 @@
 <input type="hidden" name="rules_present" value="1">
 <label class="rule-opt" for="cfg-rule7"><input class="rule-input" id="cfg-rule7" type="checkbox" name="rule7" value="1"{{if .Rule7Swap}} checked{{end}}> <span class="rule-text"><strong>7 intercambia mano</strong> <span>Quien tira un 7 cambia su mano con otro jugador</span></span></label>
 <label class="rule-opt" for="cfg-rule0"><input class="rule-input" id="cfg-rule0" type="checkbox" name="rule0" value="1"{{if .Rule0Rotate}} checked{{end}}> <span class="rule-text"><strong>0 rota manos</strong> <span>Al tirar un 0 todas las manos pasan en el sentido de juego</span></span></label>
+<label class="rule-opt" for="cfg-special"><input class="rule-input" id="cfg-special" type="checkbox" name="special" value="1"{{if .SpecialWin}} checked{{end}}> <span class="rule-text"><strong>Ganar con carta especial</strong> <span>Permite terminar con una carta de accion o comodin. Apagada: la ultima carta debe ser un numero</span></span></label>
 </fieldset>
 {{end}}
 
@@ -42,6 +51,7 @@
 
 {{/* configsummary: resumen de la configuracion con iconos (view.RoomConfig). */}}
 {{define "configsummary"}}<ul class="cfg-chips" aria-hidden="true">
+<li class="cfg-chip"><svg viewBox="0 0 24 24" focusable="false" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.8 3.2-6 6.5-6s5.9 2.2 6.5 6"/><circle cx="17" cy="9" r="2.8"/><path d="M17 14.5c2.4 0 4.1 1.6 4.6 4.5"/></svg>Hasta {{.MaxPlayers}}</li>
 <li class="cfg-chip cfg-chip-{{.Mode}}">{{template "modeicon" .Mode}}{{.ModeLabel}}</li>
 <li class="cfg-chip"><svg viewBox="0 0 24 24" focusable="false" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="13" r="8.5"/><path d="M12 8.5V13l3 2M9.5 2h5"/></svg>{{.TimerLabel}}</li>
 <li class="cfg-chip{{if eq .TurnSeconds 0}} is-off{{end}}">{{template "hourglass"}}{{if gt .TurnSeconds 0}}Turno {{.TurnLabel}}{{else}}Turno sin limite{{end}}</li>
@@ -49,6 +59,7 @@
 <li class="cfg-chip{{if gt .MercyLimit 0}} is-danger{{end}}"><svg viewBox="0 0 24 24" focusable="false" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><rect x="4" y="3" width="11" height="15" rx="2"/><rect x="9" y="6" width="11" height="15" rx="2" fill="currentColor" fill-opacity=".25"/></svg>{{if gt .MercyLimit 0}}Limite {{.MercyLimit}} cartas{{else}}Sin eliminacion{{end}}</li>
 {{if .Rule7Swap}}<li class="cfg-chip cfg-chip-rule"><span class="badge badge-rule">7 intercambia</span></li>{{end}}
 {{if .Rule0Rotate}}<li class="cfg-chip cfg-chip-rule"><span class="badge badge-rule">0 rota</span></li>{{end}}
+{{if .SpecialWin}}<li class="cfg-chip cfg-chip-rule"><span class="badge badge-rule">Gana con especial</span></li>{{end}}
 </ul>{{end}}
 
 {{/* hourglass: icono del tiempo por turno (v5). */}}

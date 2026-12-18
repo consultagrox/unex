@@ -98,8 +98,26 @@ func viewConfig(cfg store.RoomConfig) view.RoomConfig {
 		ModeOptions:      modeOptions(cfg.GameMode),
 		TimerOptions:     timerOptions(cfg.MatchTimerMinutes),
 		TurnOptions:      turnOptions(cfg.TurnTimerSeconds),
+		SpecialWin:       cfg.SpecialWin,
+		MaxPlayers:       cfg.MaxPlayers,
+		PlayersOptions:   playersOptions(cfg.MaxPlayers),
 	}
 }
+
+// playersOptions son las capacidades de sala elegibles (v7).
+func playersOptions(selected int) []view.Option {
+	out := make([]view.Option, 0, store.MaxRoomPlayers-store.MinRoomPlayers+1)
+	for n := store.MinRoomPlayers; n <= store.MaxRoomPlayers; n++ {
+		out = append(out, view.Option{Value: strconv.Itoa(n), Label: strconv.Itoa(n), Selected: n == selected})
+	}
+	return out
+}
+
+// spectatorSeat es el asiento ficticio de quien mira la sala sin jugar (v7).
+const spectatorSeat = -1
+
+// spectator es el "jugador" de quien mira sin ser miembro (v7).
+var spectator = store.Player{Seat: spectatorSeat}
 
 // buildBoard arma el tablero personalizado para el jugador me: sala de espera
 // o mesa de juego. Solo lee del store; nunca expone manos ajenas.
@@ -111,6 +129,10 @@ func (s *Server) buildBoard(ctx context.Context, room store.Room, me store.Playe
 			return b, err
 		}
 		b.Lobby = buildLobby(room, players, me)
+		if me.Seat == spectatorSeat {
+			b.Lobby.Spectator = true
+			b.Lobby.CanJoin = len(players) < room.Config.MaxPlayers
+		}
 		return b, nil
 	}
 	game, g, err := s.loadGame(ctx, room.ID)
@@ -143,9 +165,9 @@ func buildLobby(room store.Room, players []store.Player, me store.Player) *view.
 		Players:    make([]view.LobbyPlayer, 0, len(players)),
 		IsHost:     isHost,
 		CanStart:   isHost && len(players) >= engine.MinPlayers,
-		CanAddBot:  isHost && len(players) < engine.MaxPlayers,
+		CanAddBot:  isHost && len(players) < room.Config.MaxPlayers,
 		MinPlayers: engine.MinPlayers,
-		MaxPlayers: engine.MaxPlayers,
+		MaxPlayers: room.Config.MaxPlayers,
 		Config:     viewConfig(room.Config),
 		CanConfig:  isHost,
 	}
@@ -356,12 +378,16 @@ func buildAnim(g *engine.Game, version int64, mySeat int) view.Anim {
 // convierte a view.Card es la de mySeat (y vacia si esta eliminado).
 func buildTable(code string, version int64, g *engine.Game, mySeat int, isHost bool, events []store.GameEvent, nowMs int64) (*view.Table, error) {
 	n := len(g.Players)
-	if mySeat < 0 || mySeat >= n {
+	spect := mySeat == spectatorSeat // v7: mira sin jugar (no ve ninguna mano)
+	if !spect && (mySeat < 0 || mySeat >= n) {
 		return nil, fmt.Errorf("web: asiento %d fuera de la partida (%d jugadores)", mySeat, n)
 	}
-	me := &g.Players[mySeat]
+	me := &engine.Player{Seat: spectatorSeat}
+	if !spect {
+		me = &g.Players[mySeat]
+	}
 	finished := g.Phase == engine.PhaseFinished
-	alive := !me.Eliminated
+	alive := !spect && !me.Eliminated
 	actor := g.Actor()
 	isActor := alive && !finished && actor == mySeat
 
@@ -369,7 +395,7 @@ func buildTable(code string, version int64, g *engine.Game, mySeat int, isHost b
 		RoomCode:       code,
 		Version:        version,
 		Phase:          string(g.Phase),
-		Me:             viewSeat(g, mySeat, mySeat),
+		Spectator:      spect,
 		Top:            viewCard(g.Top(), false),
 		CurrentColor:   string(g.CurrentColor),
 		CurrentColorES: engine.ColorName(g.CurrentColor),
@@ -379,7 +405,7 @@ func buildTable(code string, version int64, g *engine.Game, mySeat int, isHost b
 		DrawPileCount:  len(g.DrawPile),
 		MercyLimit:     g.MercyLimit(),
 		Finished:       finished,
-		IAmEliminated:  me.Eliminated,
+		IAmEliminated:  !spect && me.Eliminated,
 		IsHost:         isHost,
 
 		Mode:             string(g.GameMode()),
@@ -387,6 +413,7 @@ func buildTable(code string, version int64, g *engine.Game, mySeat int, isHost b
 		OutOfTurnPenalty: g.OutOfTurnPenalty,
 		Rule7Swap:        g.Rule7Active(),
 		Rule0Rotate:      g.Rule0Active(),
+		SpecialWin:       g.SpecialWinAllowed(),
 		ServerNowMs:      nowMs,
 	}
 	if actor >= 0 && actor < n {
@@ -438,10 +465,19 @@ func buildTable(code string, version int64, g *engine.Game, mySeat int, isHost b
 		t.Direction = 1
 	}
 
-	// Rivales en orden de asiento circular empezando despues de mi.
-	for i := 1; i < n; i++ {
-		t.Opponents = append(t.Opponents, viewSeat(g, (mySeat+i)%n, mySeat))
+	// Rivales en orden de asiento circular empezando despues de mi; el
+	// espectador ve a todos desde el asiento 0.
+	if spect {
+		for i := 0; i < n; i++ {
+			t.Opponents = append(t.Opponents, viewSeat(g, i, mySeat))
+		}
+	} else {
+		t.Me = viewSeat(g, mySeat, mySeat)
+		for i := 1; i < n; i++ {
+			t.Opponents = append(t.Opponents, viewSeat(g, (mySeat+i)%n, mySeat))
+		}
 	}
+	placeCrowd(t.Opponents)
 
 	// Mano propia (vacia si estoy eliminado).
 	if alive {

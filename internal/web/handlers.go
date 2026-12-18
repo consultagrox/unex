@@ -41,7 +41,9 @@ const (
 	msgNoBotNames    = "No quedan nombres de bot disponibles."
 	msgBadForm       = "Formulario invalido."
 	msgBadConfig     = "Configuracion de sala invalida: elige un modo y un tiempo de la lista."
-	msgBadRules      = "Configuracion de sala invalida: las reglas 7 y 0 solo se activan con el valor 1."
+	msgBadRules      = "Configuracion de sala invalida: las reglas opcionales solo se activan con el valor 1."
+	msgBadCapacity   = "Capacidad invalida: elige entre 2 y 12 jugadores."
+	msgCapacityLow   = "Ya hay mas jugadores que esa capacidad."
 	msgTimeUp        = "Se acabo el tiempo."
 	msgTurnTimeout   = "Se acabo el tiempo del turno: la jugada no se aplico."
 	msgChatEmpty     = "Escribe un mensaje."
@@ -56,6 +58,7 @@ const (
 var botNames = []string{
 	"Bot Ana", "Bot Beto", "Bot Carla", "Bot Dani", "Bot Eva",
 	"Bot Fede", "Bot Gina", "Bot Hugo", "Bot Ines", "Bot Juan",
+	"Bot Kiko", "Bot Luz", "Bot Mia", "Bot Nico",
 }
 
 // flashClear se agrega a las respuestas exitosas de los POST para limpiar el
@@ -164,6 +167,8 @@ func homeData(r *http.Request, errMsg, code string) view.Home {
 		OutOfTurnPenalty: cfg.OutOfTurnPenalty,
 		Rule7Swap:        cfg.Rule7Swap,
 		Rule0Rotate:      cfg.Rule0Rotate,
+		SpecialWin:       cfg.SpecialWin,
+		PlayersOptions:   playersOptions(cfg.MaxPlayers),
 	}
 }
 
@@ -179,6 +184,9 @@ func homeData(r *http.Request, errMsg, code string) view.Home {
 //	rule0   "1" activa la regla opcional "0 rota manos" (v4). Igual que
 //	        penalty: con rules_present=1 el campo ausente apaga la regla;
 //	        sin rules_present se conserva base.
+//	special "1" activa la regla opcional "ganar con carta especial" (v7),
+//	        con el mismo tratamiento que rule7/rule0.
+//	players capacidad de la sala, store.MinRoomPlayers..MaxRoomPlayers (v7).
 //
 // Cualquier valor fuera de esas opciones es un error (validacion estricta).
 func parseRoomConfig(r *http.Request, base store.RoomConfig) (store.RoomConfig, error) {
@@ -233,6 +241,16 @@ func parseRoomConfig(r *http.Request, base store.RoomConfig) (store.RoomConfig, 
 	}
 	if cfg.Rule0Rotate, ok = parseRuleFlag(r, "rule0", hasRules, cfg.Rule0Rotate); !ok {
 		return base, errors.New(msgBadRules)
+	}
+	if cfg.SpecialWin, ok = parseRuleFlag(r, "special", hasRules, cfg.SpecialWin); !ok {
+		return base, errors.New(msgBadRules)
+	}
+	if _, has := r.PostForm["players"]; has {
+		n, ok := formInt(r, "players")
+		if !ok || n < store.MinRoomPlayers || n > store.MaxRoomPlayers {
+			return base, errors.New(msgBadCapacity)
+		}
+		cfg.MaxPlayers = n
 	}
 	return cfg, nil
 }
@@ -341,7 +359,7 @@ func (s *Server) handleJoin(w http.ResponseWriter, r *http.Request) {
 		redirect(w, r, "/r/"+room.Code) // ya es miembro
 		return
 	}
-	joined, err := s.st.AddPlayer(ctx, room.ID, sess.ID, name, false, engine.MaxPlayers)
+	joined, err := s.st.AddPlayer(ctx, room.ID, sess.ID, name, false, room.Config.MaxPlayers)
 	switch {
 	case err == nil:
 		s.applyRememberedAvatar(r, room.ID, joined.ID)
@@ -349,13 +367,13 @@ func (s *Server) handleJoin(w http.ResponseWriter, r *http.Request) {
 		redirect(w, r, "/r/"+room.Code)
 		return
 	case errors.Is(err, store.ErrRoomFull):
-		s.homeError(w, r, msgRoomFull, code)
+		redirect(w, r, "/r/"+room.Code) // v7: llena: se mira como espectador
 		return
 	case errors.Is(err, store.ErrNameTaken):
 		s.homeError(w, r, msgNameTaken, code)
 		return
 	case errors.Is(err, store.ErrRoomStarted):
-		s.homeError(w, r, msgStarted, code)
+		redirect(w, r, "/r/"+room.Code) // v7: en juego: se mira como espectador
 		return
 	default:
 		s.log.Printf("web: unirse: %v", err)
@@ -386,11 +404,20 @@ func (s *Server) handleRoom(w http.ResponseWriter, r *http.Request) {
 	}
 	me, err := s.st.GetPlayerBySession(ctx, room.ID, sessionFrom(r).ID)
 	if errors.Is(err, store.ErrNotFound) {
+		// v7: si la sala espera y tiene lugar, al formulario para unirse;
+		// llena o en juego, se mira en vivo como espectador.
 		if room.Status == store.RoomLobby {
-			http.Redirect(w, r, "/?code="+url.QueryEscape(room.Code), http.StatusSeeOther)
-			return
+			players, err := s.st.ListPlayers(ctx, room.ID)
+			if err != nil {
+				s.pageError(w, r, err)
+				return
+			}
+			if len(players) < room.Config.MaxPlayers {
+				http.Redirect(w, r, "/?code="+url.QueryEscape(room.Code), http.StatusSeeOther)
+				return
+			}
 		}
-		s.renderPage(w, r, http.StatusOK, "home", homeData(r, msgStarted, ""))
+		s.spectatorPage(w, r, room)
 		return
 	}
 	if err != nil {
@@ -412,6 +439,19 @@ func (s *Server) handleRoom(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// spectatorPage muestra la sala a quien no es miembro (v7): mismo tablero
+// en vivo por SSE, sin manos, sin acciones y con el chat solo de lectura.
+func (s *Server) spectatorPage(w http.ResponseWriter, r *http.Request, room store.Room) {
+	board, err := s.buildBoard(r.Context(), room, spectator)
+	if err != nil {
+		s.pageError(w, r, err)
+		return
+	}
+	s.renderPage(w, r, http.StatusOK, "room", view.RoomPage{
+		RoomCode: room.Code, Board: board, Spectator: true, Help: helpData,
+	})
+}
+
 // pageError registra un error interno en una pagina completa.
 func (s *Server) pageError(w http.ResponseWriter, r *http.Request, err error) {
 	s.log.Printf("web: %s %s: %v", r.Method, r.URL.Path, err)
@@ -419,6 +459,35 @@ func (s *Server) pageError(w http.ResponseWriter, r *http.Request, err error) {
 }
 
 // ---------- miembros y tablero ----------
+
+// viewer carga la sala del path y el jugador de la sesion; quien no es
+// miembro recibe el espectador (Seat -1) (v7). Si falla, ya escribio la
+// respuesta (flash) y devuelve ok=false.
+func (s *Server) viewer(w http.ResponseWriter, r *http.Request) (store.Room, store.Player, bool) {
+	code, ok := parseCode(r.PathValue("code"))
+	if !ok {
+		s.flash(w, r, http.StatusNotFound, msgBadCode)
+		return store.Room{}, store.Player{}, false
+	}
+	room, err := s.st.GetRoomByCode(r.Context(), code)
+	if errors.Is(err, store.ErrNotFound) {
+		s.flash(w, r, http.StatusNotFound, msgNoRoom)
+		return store.Room{}, store.Player{}, false
+	}
+	if err != nil {
+		s.internalError(w, r, err)
+		return store.Room{}, store.Player{}, false
+	}
+	me, err := s.st.GetPlayerBySession(r.Context(), room.ID, sessionFrom(r).ID)
+	if errors.Is(err, store.ErrNotFound) {
+		return room, spectator, true
+	}
+	if err != nil {
+		s.internalError(w, r, err)
+		return store.Room{}, store.Player{}, false
+	}
+	return room, me, true
+}
 
 // member carga la sala del path y el jugador de la sesion. Si falla, ya
 // escribio la respuesta (flash) y devuelve ok=false.
@@ -511,7 +580,7 @@ func (s *Server) handleAddBot(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, r, err)
 		return
 	}
-	if len(players) >= engine.MaxPlayers {
+	if len(players) >= room.Config.MaxPlayers {
 		s.flash(w, r, http.StatusOK, msgRoomFull)
 		return
 	}
@@ -524,7 +593,7 @@ func (s *Server) handleAddBot(w http.ResponseWriter, r *http.Request) {
 		if used[strings.ToLower(name)] {
 			continue
 		}
-		_, err := s.st.AddPlayer(ctx, room.ID, 0, name, true, engine.MaxPlayers)
+		_, err := s.st.AddPlayer(ctx, room.ID, 0, name, true, room.Config.MaxPlayers)
 		if errors.Is(err, store.ErrNameTaken) {
 			continue
 		}
@@ -572,6 +641,17 @@ func (s *Server) handleConfig(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		s.flash(w, r, http.StatusBadRequest, err.Error())
 		return
+	}
+	if cfg.MaxPlayers < room.Config.MaxPlayers {
+		players, err := s.st.ListPlayers(r.Context(), room.ID)
+		if err != nil {
+			s.internalError(w, r, err)
+			return
+		}
+		if len(players) > cfg.MaxPlayers {
+			s.flash(w, r, http.StatusOK, msgCapacityLow)
+			return
+		}
 	}
 	_, err = s.st.UpdateRoomConfig(r.Context(), room.ID, cfg)
 	switch {
@@ -652,6 +732,7 @@ func (s *Server) startGame(w http.ResponseWriter, r *http.Request, room store.Ro
 		Rule7Swap:        cfg.Rule7Swap,
 		Rule0Rotate:      cfg.Rule0Rotate,
 		TurnSeconds:      cfg.TurnTimerSeconds,
+		SpecialWin:       cfg.SpecialWin,
 		NowMs:            s.nowMs(),
 	}
 	g, evs, err := engine.NewGame(inits, opts, newRNG())

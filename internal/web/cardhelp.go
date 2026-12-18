@@ -63,7 +63,7 @@ var helpData = view.Help{Cards: []view.HelpCard{
 // turno de seat (lo garantiza buildTable).
 func cardTip(g *engine.Game, seat int, c engine.Card, playable bool) string {
 	if !playable {
-		return blockedTip(g, c)
+		return blockedTip(g, seat, c)
 	}
 	dir := g.Direction
 	if dir == 0 {
@@ -148,11 +148,21 @@ func cardTip(g *engine.Game, seat int, c engine.Card, playable bool) string {
 	if left == 1 && !g.Players[seat].CalledLast {
 		tip += " Te quedara 1 carta: canta ULTIMA (U)."
 	}
+	if left == 1 && !g.SpecialWinAllowed() {
+		for _, h := range hand {
+			if h.ID != c.ID && !(c.Kind == engine.KindDiscardAll && h.Color == c.Color) && h.Kind != engine.KindNumber {
+				tip += " Ojo: esa ultima carta es especial y no sirve para ganar."
+			}
+		}
+	}
 	return tip
 }
 
 // blockedTip explica por que una carta de la mano no se puede jugar ahora.
-func blockedTip(g *engine.Game, c engine.Card) string {
+func blockedTip(g *engine.Game, seat int, c engine.Card) string {
+	if g.SpecialLastBlocked(seat, c) {
+		return "No se puede ganar con una carta especial: tu ultima carta debe ser un numero. Roba o juega otra antes."
+	}
 	if g.PendingDraw > 0 {
 		p := "+" + strconv.Itoa(g.PendingDraw)
 		if g.GameMode() == engine.ModeClassic {

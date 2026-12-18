@@ -31,7 +31,7 @@ func (b *cb) many(n int, c Color, num int) []Card {
 	return out
 }
 
-var testNames = []string{"Ana", "Beto", "Caro", "Dani", "Eva", "Fede"}
+var testNames = []string{"Ana", "Beto", "Caro", "Dani", "Eva", "Fede", "Gina", "Hugo", "Ines", "Juan", "Kiko", "Luz"}
 
 // mkGame arma un Game controlado: manos dadas, tope dado (el descarte es
 // solo el tope) y mazo dado (el tope del mazo es el ultimo elemento).

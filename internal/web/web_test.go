@@ -272,12 +272,14 @@ func TestRoomFlow(t *testing.T) {
 	expectFlash(t, a.post("/r/"+code+"/start", nil), "ya empezo")
 	expectFlash(t, a.post("/r/"+code+"/rematch", nil), "aun no termino")
 
-	// No miembro con partida empezada -> home con error.
+	// No miembro con partida empezada -> la mira como espectador (v7).
 	r = c.get("/r/" + code)
-	if r.status != 200 || !strings.Contains(r.body, "La partida ya empezo") {
+	if r.status != 200 || !strings.Contains(r.body, "Modo espectador") || strings.Contains(r.body, "data-card=") {
 		t.Fatalf("no miembro en partida: %d %q", r.status, r.body)
 	}
-	expectFlash(t, c.post("/join", url.Values{"name": {"Carl"}, "code": {code}}), "ya empezo")
+	if r := c.post("/join", url.Values{"name": {"Carl"}, "code": {code}}); r.header.Get("HX-Redirect") != "/r/"+code {
+		t.Fatalf("unirse a partida empezada: %d %v", r.status, r.header)
+	}
 	// Codigo invalido en la ruta.
 	if r := a.get("/r/ab"); r.status != http.StatusNotFound {
 		t.Fatalf("codigo invalido: %d", r.status)
@@ -414,9 +416,6 @@ func TestInvalidActions(t *testing.T) {
 	r := d.post(p+"/draw", nil)
 	if r.status != http.StatusForbidden || !strings.Contains(r.body, "No formas parte") {
 		t.Fatalf("no miembro: %d %q", r.status, r.body)
-	}
-	if r := d.get(p + "/events"); r.status != http.StatusForbidden {
-		t.Fatalf("sse no miembro: %d", r.status)
 	}
 
 	// CSRF: Origin ajeno -> 403; mismo origen -> permitido.

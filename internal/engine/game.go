@@ -17,7 +17,7 @@ func modeLabel(m Mode) string {
 	return "Extremo"
 }
 
-// NewGame valida 2..6 jugadores y el modo (vacio -> DefaultMode), baraja,
+// NewGame valida 2..MaxPlayers jugadores y el modo (vacio -> DefaultMode), baraja,
 // reparte HandSize cartas a cada uno y voltea la carta inicial (solo numero:
 // las demas van al fondo del mazo). Si opts.TimerMinutes > 0 arranca el reloj.
 func NewGame(players []PlayerInit, opts Options, rng *rand.Rand) (*Game, []Event, error) {
@@ -47,7 +47,7 @@ func NewGame(players []PlayerInit, opts Options, rng *rand.Rand) (*Game, []Event
 		Mode:             mode,
 		OutOfTurnPenalty: opts.OutOfTurnPenalty,
 		Clock:            Clock{RefMs: opts.NowMs},
-		House:            &HouseRules{Rule7Swap: opts.Rule7Swap, Rule0Rotate: opts.Rule0Rotate},
+		House:            &HouseRules{Rule7Swap: opts.Rule7Swap, Rule0Rotate: opts.Rule0Rotate, NoSpecialWin: !opts.SpecialWin},
 	}
 	if opts.TurnSeconds > 0 {
 		g.TurnMs = int64(opts.TurnSeconds) * 1000
@@ -101,6 +101,33 @@ func (g *Game) Rule7Active() bool {
 		return g.House.Rule7Swap
 	}
 	return g.GameMode() == ModeNoMercy
+}
+
+// SpecialWinAllowed indica si se puede ganar jugando una carta especial
+// (accion o comodin) como ultima carta (v7, regla opcional). Sin House
+// (estado anterior a v4) se permite, como antes.
+func (g *Game) SpecialWinAllowed() bool {
+	return g.House == nil || !g.House.NoSpecialWin
+}
+
+// emptiesHand indica si jugar c (de la mano de seat) la deja vacia: es la
+// unica carta, o es un Descartar todo y las demas son de su color.
+func (g *Game) emptiesHand(seat int, c Card) bool {
+	for _, h := range g.Players[seat].Hand {
+		if h.ID == c.ID {
+			continue
+		}
+		if c.Kind != KindDiscardAll || h.Color != c.Color {
+			return false
+		}
+	}
+	return true
+}
+
+// SpecialLastBlocked indica si c no se puede jugar porque es especial y
+// seria la ultima carta de seat con la regla "ganar con especial" apagada.
+func (g *Game) SpecialLastBlocked(seat int, c Card) bool {
+	return !g.SpecialWinAllowed() && c.Kind != KindNumber && g.validSeat(seat) && g.emptiesHand(seat, c)
 }
 
 // Rule0Active indica si la regla opcional "0 rota manos" esta activa.
@@ -166,6 +193,9 @@ func (g *Game) validSeat(seat int) bool {
 func (g *Game) CanPlay(seat int, c Card) bool {
 	if g.Phase != PhasePlay || !g.validSeat(seat) || seat != g.Turn || g.Players[seat].Eliminated {
 		return false
+	}
+	if g.SpecialLastBlocked(seat, c) {
+		return false // v7: la ultima carta debe ser un numero
 	}
 	if g.PendingDraw > 0 {
 		v := c.DrawValue()

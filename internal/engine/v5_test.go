@@ -234,3 +234,91 @@ func TestNextAliveAndPlayerName(t *testing.T) {
 		t.Fatalf("PlayerName")
 	}
 }
+
+// ---------- v7: ganar con carta especial (regla opcional) ----------
+
+func TestSpecialWinRule(t *testing.T) {
+	skip := Card{ID: 1, Kind: KindSkip, Color: Red}
+	num := Card{ID: 2, Kind: KindNumber, Color: Red, Number: 4}
+	wild := Card{ID: 3, Kind: KindWild}
+	disc := Card{ID: 4, Kind: KindDiscardAll, Color: Red}
+	red9 := Card{ID: 5, Kind: KindNumber, Color: Red, Number: 9}
+	mk := func(noSpecial bool, hand ...Card) *Game {
+		g := &Game{
+			Players: []Player{
+				{Seat: 0, Name: "A", Hand: hand},
+				{Seat: 1, Name: "B", Hand: []Card{{ID: 50, Kind: KindNumber, Color: Blue, Number: 1}}},
+			},
+			Discard:      []Card{{ID: 99, Kind: KindNumber, Color: Red, Number: 3}},
+			DrawPile:     []Card{{ID: 60, Kind: KindNumber, Color: Green, Number: 2}},
+			CurrentColor: Red,
+			Direction:    1,
+			Phase:        PhasePlay,
+			Mode:         ModeNoMercy,
+			House:        &HouseRules{NoSpecialWin: noSpecial},
+			RouletteSeat: NoSeat,
+			Winner:       NoSeat,
+		}
+		return g
+	}
+	// Regla apagada (por defecto en salas nuevas): la ultima carta especial no se juega.
+	g := mk(true, skip)
+	if g.SpecialWinAllowed() || g.CanPlay(0, skip) || !g.SpecialLastBlocked(0, skip) {
+		t.Fatal("con la regla apagada el salto final no debe ser jugable")
+	}
+	if _, err := g.Apply(0, Action{Type: ActPlay, CardID: skip.ID}, newRNG()); err == nil {
+		t.Fatal("Apply acepto ganar con carta especial")
+	}
+	if g := mk(true, wild); g.CanPlay(0, wild) {
+		t.Fatal("comodin final jugable")
+	}
+	// Con mas cartas la especial se juega normalmente.
+	if g := mk(true, skip, num); !g.CanPlay(0, skip) {
+		t.Fatal("salto no final bloqueado")
+	}
+	// Descartar todo que vaciaria la mano tambien cuenta como ultima carta.
+	if g := mk(true, disc, red9); g.CanPlay(0, disc) {
+		t.Fatal("descartar todo que vacia la mano es jugable")
+	}
+	if g := mk(true, disc, red9, Card{ID: 6, Kind: KindNumber, Color: Blue, Number: 9}); !g.CanPlay(0, disc) {
+		t.Fatal("descartar todo que no vacia la mano bloqueado")
+	}
+	// Con un numero si se gana.
+	g = mk(true, num)
+	if _, err := g.Apply(0, Action{Type: ActPlay, CardID: num.ID}, newRNG()); err != nil || g.Winner != 0 {
+		t.Fatalf("ganar con numero: %v winner %d", err, g.Winner)
+	}
+	// Regla encendida: se gana con la especial.
+	g = mk(false, skip)
+	if _, err := g.Apply(0, Action{Type: ActPlay, CardID: skip.ID}, newRNG()); err != nil || g.Winner != 0 {
+		t.Fatalf("ganar con especial permitido: %v winner %d", err, g.Winner)
+	}
+	// Estado viejo sin House: se permite (comportamiento previo).
+	g = mk(false, skip)
+	g.House = nil
+	if !g.SpecialWinAllowed() || !g.CanPlay(0, skip) {
+		t.Fatal("estado legado debe permitir ganar con especial")
+	}
+	// NewGame: por defecto prohibido; con la opcion, permitido.
+	ng, _, _ := NewGame(botInits(2), Options{}, newRNG())
+	if ng.SpecialWinAllowed() {
+		t.Fatal("NewGame por defecto permite ganar con especial")
+	}
+	ng, _, _ = NewGame(botInits(2), Options{SpecialWin: true}, newRNG())
+	if !ng.SpecialWinAllowed() {
+		t.Fatal("NewGame con SpecialWin no lo permite")
+	}
+}
+
+func TestSimulacionSinGanarConEspecial(t *testing.T) {
+	for mi, mode := range []Mode{ModeNoMercy, ModeClassic} {
+		maxActions := 5000
+		if mode == ModeClassic {
+			maxActions = 20000
+		}
+		st := runSim(t, mode, HouseRules{NoSpecialWin: true}, 120, maxActions, 0, uint64(70000+1000*mi))
+		if st.ends[EndEmptyHand] == 0 {
+			t.Errorf("%s: ninguna partida termino por mano vacia", mode)
+		}
+	}
+}

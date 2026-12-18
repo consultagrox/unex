@@ -17,8 +17,11 @@ const ssePingEvery = 20 * time.Second
 // (v5) envia el chat: al conectar los ultimos chatHistory mensajes y luego
 // los nuevos en cada senal del hub de chat (evento "chat"; el cliente
 // descarta los repetidos por data-id).
+//
+// v7: quien no es miembro tambien se conecta, como espectador (Seat -1): ve
+// el tablero sin ninguna mano y el chat.
 func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
-	room, me, ok := s.member(w, r)
+	room, me, ok := s.viewer(w, r)
 	if !ok {
 		return
 	}
