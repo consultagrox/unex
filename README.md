@@ -57,7 +57,7 @@ Atajos en PC: `D` robar, `P` pasar, `U` ultima, `1`-`4` en los selectores,
 ### Reglas comunes
 
 - Se juega color, numero o tipo igual al tope; los comodines siempre.
-- Salto, Reversa (con 2 jugadores actua como salto) y cartas de robo.
+- Salta, Reversa (con 2 jugadores actua como salto) y cartas de robo (Toma N).
 - **Acumulacion**: sobre una carta de robo se puede apilar otra; quien no
   puede o no quiere, roba todo el acumulado y pierde el turno.
 - **ULTIMA**: obligatorio al quedar con 1 carta (o pre-declararlo con 2 en tu turno).
@@ -71,21 +71,25 @@ Atajos en PC: `D` robar, `P` pasar, `U` ultima, `1`-`4` en los selectores,
 
 ### Modo Clasico (mazo de 108)
 
-Numeros 0-9, Salto, Reversa, +2, Comodin y Comodin +4.
+Numeros 0-9, Salta, Reversa, Toma 2, Comodin (la carta negra sin color:
+se juega sobre cualquier carta y eliges el color) y Comodin toma 4.
 Acumulacion **libre** (cualquier robo sobre cualquier robo), robo de una carta
 por turno y **sin eliminacion**.
 
 ### Modo Extremo (mazo de 176)
 
-Numeros 0-10 (el 6 y el 9 siempre subrayados) y agrega +4 de color, Salta a
-todos, Descartar todo y los comodines Reversa +4, +6, Reversa +8, +10 y
-Ruleta de color.
+Numeros 0-10 (el 6 y el 9 siempre subrayados) y las cartas especiales del
+reglamento Extremo: **de accion** (con color) Toma 2, Toma 4, Salta, Reversa,
+Tira un color y Salta a todos; **comodines** Reversa toma 4, Toma 6, Toma 10
+y Ruleta de color, mas la Reversa toma 8 propia de Avalancha.
 
 - Acumulacion **estricta**: solo una carta de robo de igual o mayor valor
   (+2, +4, +6, +8, +10).
 - **Robo obligatorio**: robas de a una hasta obtener una carta jugable.
-- **Ruleta de color**: el siguiente elige un color y revela cartas hasta encontrarlo.
-- **Descartar todo**: descartas ademas todas las cartas de ese color de tu mano.
+- **Ruleta de color**: el siguiente elige un color y da vuelta cartas hasta
+  encontrarlo (los comodines no cuentan); se queda con todas y pierde el turno.
+- **Tira un color**: tiras ademas todas las cartas de ese color de tu mano;
+  quedan debajo de esta carta.
 - **Salta a todos**: vuelves a jugar.
 - **Regla de Piedad**: con 30 o mas cartas en mano quedas eliminado al instante.
 

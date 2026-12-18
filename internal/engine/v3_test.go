@@ -135,7 +135,7 @@ func TestReversaMasOcho(t *testing.T) {
 	if g.Direction != -1 || g.Phase != PhaseChooseColor || g.Actor() != 1 || g.PendingDraw != 14 || g.StackMin != 8 {
 		t.Fatalf("reversa +8: dir=%d phase=%s actor=%d pending=%d min=%d", g.Direction, g.Phase, g.Actor(), g.PendingDraw, g.StackMin)
 	}
-	if !hasEvent(evs, EvPlay, "Beto jugo Comodin Reversa +8") || !hasEvent(evs, EvReverse, "Cambia el sentido") || !hasEvent(evs, EvPlay, "Beto acumulo +8 (total +14)") {
+	if !hasEvent(evs, EvPlay, "Beto jugo Comodin reversa toma 8") || !hasEvent(evs, EvReverse, "Cambia el sentido") || !hasEvent(evs, EvPlay, "Beto acumulo +8 (total +14)") {
 		t.Fatalf("eventos: %+v", evs)
 	}
 	mustFail(t, g, 1, Action{Type: ActChooseColor, Color: ColorNone}, ErrInvalidColor)
