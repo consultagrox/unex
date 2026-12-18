@@ -544,3 +544,27 @@ una mesa con otro `data-game` (inicio o revancha) y `turn` cuando
   (`view.HelpCard.Group`: numero, accion, comodin, reglas opcionales);
   help.js oculta un titulo cuando el filtro de modo deja su grupo vacio.
 - Las reglas de juego no cambian: ya coincidian con el reglamento.
+
+
+## v10: mesa animada
+
+- Sentido de giro: `#felt-ring` lleva `dir-cw` o `dir-ccw` segun
+  `Direction`. Su `::before` es una banda (borde de 6px recortado con
+  `mask-composite: exclude`) con un `conic-gradient` que gira con la
+  propiedad registrada `--flow` (`@property`, 0 a 360deg en 9 s): un cometa
+  blanco con estela del color activo (`--cur`) y trazos que avanzan en el
+  sentido de la ronda. En antihorario el anillo se espeja (`scaleX(-1)`) y,
+  como lleva id, htmx asienta la clase anterior primero: el cambio de
+  sentido se ve como un giro del anillo. Las flechas del centro tienen el
+  trazo animado (`stroke-dashoffset`) hacia la punta.
+- Continuidad: cada evento recrea el tablero; live.js (`syncFlow`) fija
+  `--sync` en `.felt` (sin id) con un retardo negativo segun el reloj, asi
+  el cometa sigue donde iba y todos los jugadores lo ven parejo.
+- Quien juega: los asientos tienen id (`seat-N`, `me-seat`) para que el
+  cambio de turno sea una transicion. El asiento activo pasa al frente
+  (`z-index`, `scale` 1.06) y su avatar crece (`scale` 1.28, 1.2 con 6 o mas
+  rivales) con un pulso de luz (`av-glow`); el asiento deja margen para no
+  tapar el nombre. Se usa la propiedad `scale` y no `transform`, que ya
+  ubica el asiento en el arco.
+- Con `prefers-reduced-motion` no hay movimiento: queda el cometa quieto y
+  el avatar agrandado.

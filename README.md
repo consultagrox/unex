@@ -338,7 +338,7 @@ go test ./... -count=1 -cover
 |---|---|---|---|
 | `internal/engine` | 99 | 97.7% | mazos de 108 y 176, acumulacion en ambos modos (incluida Reversa +8), Piedad a 30, reglas opcionales 7/0 y ganar con especial en ambos modos, partidas de 12, ruleta, descartar todo, salta a todos, robo obligatorio, ULTIMA y acusacion, castigo por precoz, reloj y pausa, fin por tiempo y empates, tiempo por turno en cada fase |
 | `internal/store` | 36 | 79.2% | migraciones (incluida la de v1 a v2), WAL, restricciones, transacciones, concurrencia (20 escrituras simultaneas), chat, tiempo por turno, avatares, ganar con especial y capacidad de 2 a 12 |
-| `internal/web` | 56 | 82.1% | flujo de salas, permisos, CSRF, SSE, partidas completas por HTTP en ambos modos, reloj con tiempo falso, fuera de turno, metadatos de animacion, que no se filtren cartas ajenas, turno vencido por el vigilante, chat por HTTP y SSE, limite anti-spam, ayuda, texto de cada carta segun la jugada, avatares (endpoint, recordado al crear o unirse), capacidad y regla especial por formulario, salas de 12 con arco de asientos y espectadores (redireccion, SSE sin mano, chat de solo lectura, sin permisos de accion), inicio con tarjetas de modo y jugar contra bots |
+| `internal/web` | 63 | 82.5% | flujo de salas, permisos, CSRF, SSE, partidas completas por HTTP en ambos modos, reloj con tiempo falso, fuera de turno, metadatos de animacion, que no se filtren cartas ajenas, turno vencido por el vigilante, chat por HTTP y SSE, limite anti-spam, ayuda, texto de cada carta segun la jugada, avatares (endpoint, recordado al crear o unirse), capacidad y regla especial por formulario, salas de 12 con arco de asientos y espectadores (redireccion, SSE sin mano, chat de solo lectura, sin permisos de accion), inicio con tarjetas de modo y jugar contra bots, mesa animada (sentido del anillo y asiento de quien juega) |
 
 Ademas, el motor simula cientos de partidas completas solo con bots en cada
 modo (con y sin reloj) y verifica invariantes tras cada accion: total de cartas
@@ -400,3 +400,8 @@ Diseno propio (v8), sin copiar el aspecto de ningun juego comercial:
   configuracion esta en "Mas opciones de la sala".
 - **Sala**: barra superior y sala de espera con el mismo cielo violeta; la
   mesa conserva el pano verde.
+- **Mesa animada** (v10): un cometa con estela recorre el anillo del pano en
+  el sentido de la ronda (horario o antihorario); con una Reversa el anillo
+  se da vuelta y las flechas del centro fluyen hacia el nuevo sentido. El
+  asiento de quien juega pasa al frente y su avatar se agranda con un pulso
+  de luz.

@@ -13,10 +13,10 @@
 </div>
 
 <div class="felt n-{{len .Opponents}}{{if gt (len .Opponents) 5}} is-crowd{{end}} cur-{{.CurrentColor}}">
-<div class="felt-ring" aria-hidden="true"></div>
+<div id="felt-ring" class="felt-ring {{if lt .Direction 0}}dir-ccw{{else}}dir-cw{{end}}" aria-hidden="true"></div>
 
 <ul class="opps" aria-label="Rivales">
-{{range $i, $o := .Opponents}}<li class="opp slot-{{$i}}{{if .IsActor}} is-actor{{end}}{{if .Danger}} is-danger{{end}}{{if .Eliminated}} is-out{{end}}{{if .IsWinner}} is-winner{{end}}" data-seat="{{.Seat}}"{{with .Pos}} style="--dcos: {{.DCos}}; --dsin: {{.DSin}}; --mcos: {{.MCos}}; --msin: {{.MSin}}"{{end}}>
+{{range $i, $o := .Opponents}}<li id="seat-{{.Seat}}" class="opp slot-{{$i}}{{if .IsActor}} is-actor{{end}}{{if .Danger}} is-danger{{end}}{{if .Eliminated}} is-out{{end}}{{if .IsWinner}} is-winner{{end}}" data-seat="{{.Seat}}"{{with .Pos}} style="--dcos: {{.DCos}}; --dsin: {{.DSin}}; --mcos: {{.MCos}}; --msin: {{.MSin}}"{{end}}>
 <div class="opp-seat">
 <span class="seat-av av-{{.Seat}}{{with .Av.Color}} avc-{{.}}{{end}}" aria-hidden="true">{{if and .IsBot (gt (len .Name) 4)}}{{slice .Name 4 5}}{{else}}{{template "avtxt" .}}{{end}}{{if .IsBot}}{{template "boticon"}}{{end}}</span>
 {{if not .Eliminated}}<span class="backs" aria-hidden="true">{{range $k := seq .CardCount}}{{if lt $k 5}}<span class="back-mini"></span>{{end}}{{end}}</span><span class="opp-count" aria-label="{{.CardCount}} carta{{if ne .CardCount 1}}s{{end}}">{{.CardCount}}</span>{{end}}
@@ -40,7 +40,7 @@
 <p class="turn{{if .Me.IsActor}} is-mine{{end}}" role="status">{{if .Finished}}Partida terminada{{else if .Me.IsActor}}<strong>Tu turno</strong>{{if .ChooseColor}}: elige color{{else if .RouletteChoose}}: ruleta{{else if .ChooseSwap}}: elige jugador{{end}}{{else}}Turno de <strong>{{.ActorName}}</strong>{{end}}{{if and .TurnTimerOn (not .Finished)}} <span class="turn-timer{{if le .TurnLeftMs 10000}} is-low{{end}}" role="timer" aria-label="Segundos para decidir" data-turn-left="{{.TurnLeftMs}}" data-turn-ms="{{.TurnMs}}" data-turn-deadline="{{.TurnDeadlineMs}}" data-server-now="{{.ServerNowMs}}">{{template "hourglass"}}<span class="tt-num">{{.TurnSecText}}</span><span class="tt-bar" aria-hidden="true"><span class="tt-fill"></span></span></span>{{end}}</p>
 </div>
 
-{{if not .Spectator}}<div class="me-seat{{if .Me.Danger}} is-danger{{end}}{{if .Me.IsActor}} is-actor{{end}}">
+{{if not .Spectator}}<div id="me-seat" class="me-seat{{if .Me.Danger}} is-danger{{end}}{{if .Me.IsActor}} is-actor{{end}}">
 <span class="seat-av av-{{.Me.Seat}}{{with .Me.Av.Color}} avc-{{.}}{{end}}" aria-hidden="true">{{template "avtxt" .Me}}</span>
 <div class="me-info">
 <span class="me-name">{{.Me.Name}}</span>

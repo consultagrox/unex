@@ -3037,6 +3037,77 @@ html { background-color: #120a35; }
   .planet { width: 120px; height: 120px; left: -60px; top: 70px; }
 }
 
+/* ===== v10: mesa animada ===== */
+/* Sentido de giro: un cometa y una hilera de trazos recorren el anillo del
+   pano en el sentido de la ronda. conic-gradient avanza en sentido horario
+   al crecer --flow; en antihorario el anillo se espeja (scaleX(-1)) y el
+   flujo se invierte. #felt-ring lleva id para que htmx conserve la clase
+   anterior al asentar: al cambiar de sentido el anillo se da vuelta con
+   una transicion. live.js fija --sync (retardo negativo segun el reloj) en
+   .felt para que el giro no salte en cada actualizacion del tablero. */
+@property --flow {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+.felt-ring {
+  transform: scaleX(1);
+  transition: transform 0.75s cubic-bezier(0.5, 0, 0.3, 1.25);
+}
+.felt-ring.dir-ccw { transform: scaleX(-1); }
+.felt-ring::before {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border: 6px solid transparent;
+  border-radius: 50%;
+  background:
+    conic-gradient(from var(--flow), transparent 0deg 200deg, rgb(255 255 255 / 0.05) 250deg, color-mix(in srgb, var(--cur, var(--turn)) 70%, transparent) 330deg, #ffffff 357deg, transparent 360deg) border-box,
+    repeating-conic-gradient(from var(--flow), rgb(255 255 255 / 0.5) 0deg 1.4deg, transparent 1.4deg 7.5deg) border-box;
+  -webkit-mask: linear-gradient(#000 0 0) padding-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) padding-box exclude, linear-gradient(#000 0 0);
+  filter: drop-shadow(0 0 4px rgb(255 255 255 / 0.35));
+  animation: ring-flow 9s linear infinite;
+  animation-delay: var(--sync, 0s);
+}
+@keyframes ring-flow { to { --flow: 360deg; } }
+
+/* Flechas del centro: el trazo fluye hacia la punta. */
+.dir-arrow path:first-child {
+  stroke-dasharray: 11 8;
+  animation: arrow-flow 0.9s linear infinite;
+}
+@keyframes arrow-flow { from { stroke-dashoffset: 19; } to { stroke-dashoffset: 0; } }
+
+/* Quien juega: su asiento pasa al frente y el avatar se agranda (propiedad scale, aparte del
+   transform de posicion) con un
+   pulso de luz. Los asientos llevan id (seat-N, me-seat) para que htmx
+   asiente la clase anterior primero y el zoom se vea como transicion al
+   cambiar de turno. */
+.opp { transition: scale 0.35s ease; }
+.opp-seat { transition: margin 0.35s ease; }
+/* El asiento deja lugar al avatar agrandado para no tapar el nombre. */
+.opp.is-actor .opp-seat { margin-block: calc(var(--av, 46px) * 0.14); }
+.opp.is-actor { z-index: 4; scale: 1.06; }
+.seat-av { transition: scale 0.4s cubic-bezier(0.3, 1.6, 0.5, 1); }
+.opp.is-actor .seat-av,
+.me-seat.is-actor .seat-av {
+  scale: 1.28;
+  animation: av-glow 1.4s ease-in-out infinite;
+}
+.me-seat { transition: scale 0.35s ease, gap 0.35s ease; }
+/* El hueco crece con el avatar para no tapar el nombre ni el conteo. */
+.me-seat.is-actor { z-index: 4; scale: 1.05; gap: calc(0.5rem + var(--av, 46px) * 0.16); }
+@keyframes av-glow {
+  0%, 100% { box-shadow: 0 3px 8px rgb(0 0 0 / 0.35), 0 0 0 0 rgb(255 212 59 / 0.75), 0 0 14px 2px rgb(255 212 59 / 0.45); }
+  60% { box-shadow: 0 3px 8px rgb(0 0 0 / 0.35), 0 0 0 9px rgb(255 212 59 / 0), 0 0 22px 6px rgb(255 212 59 / 0.25); }
+}
+/* Con muchos rivales el zoom es menor para no tapar a los vecinos. */
+.is-crowd .opp.is-actor { scale: 1.04; }
+.is-crowd .opp.is-actor .seat-av { scale: 1.2; }
+.is-crowd .opp.is-actor .opp-seat { margin-block: calc(var(--av, 46px) * 0.1); }
+
 @media (prefers-reduced-motion: reduce) {
   .fly-layer { display: none; }
   *, *::before, *::after {
