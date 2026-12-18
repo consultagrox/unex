@@ -16,7 +16,7 @@
 <div class="felt-ring" aria-hidden="true"></div>
 
 <ul class="opps" aria-label="Rivales">
-{{range $i, $o := .Opponents}}<li class="opp slot-{{$i}}{{if .IsActor}} is-actor{{end}}{{if .Danger}} is-danger{{end}}{{if .Eliminated}} is-out{{end}}{{if .IsWinner}} is-winner{{end}}" data-seat="{{.Seat}}">
+{{range $i, $o := .Opponents}}<li class="opp slot-{{$i}}{{if .IsActor}} is-actor{{end}}{{if .Danger}} is-danger{{end}}{{if .Eliminated}} is-out{{end}}{{if .IsWinner}} is-winner{{end}}{{if .Hit}} is-hit{{end}}" data-seat="{{.Seat}}">
 <div class="opp-seat">
 <span class="seat-av av-{{.Seat}}" aria-hidden="true">{{if and .IsBot (gt (len .Name) 4)}}{{slice .Name 4 5}}{{else if .Name}}{{slice .Name 0 1}}{{end}}{{if .IsBot}}{{template "boticon"}}{{end}}</span>
 {{if not .Eliminated}}<span class="backs" aria-hidden="true">{{range $k := seq .CardCount}}{{if lt $k 5}}<span class="back-mini"></span>{{end}}{{end}}</span><span class="opp-count" aria-label="{{.CardCount}} carta{{if ne .CardCount 1}}s{{end}}">{{.CardCount}}</span>{{end}}
@@ -29,7 +29,7 @@
 </li>
 {{end}}</ul>
 
-{{if .Alert}}<div class="alert alert-{{.AlertKind}}" role="status" aria-live="polite"><span class="alert-ico" aria-hidden="true">{{if eq .AlertKind "out_of_turn"}}<svg viewBox="0 0 24 24" focusable="false"><path d="M13.5 1.5 4 13.5h6.5L9 22.5l10-12.5h-6.5z" fill="currentColor"/></svg>{{else if eq .AlertKind "time_up"}}<svg viewBox="0 0 24 24" focusable="false" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="13" r="8.5"/><path d="M12 8.5V13l3 2M9.5 2h5"/></svg>{{else}}<svg viewBox="0 0 24 24" focusable="false" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M2 21 9 8l3.5 5L15 9l7 12z" fill="currentColor" fill-opacity=".25"/><path d="M8 3l8 8M16 3l-8 8"/></svg>{{end}}</span><span class="alert-text">{{.Alert}}</span></div>{{end}}
+{{with .Notice}}<div class="notice n-{{.Kind}} tone-{{.Tone}}" data-notice="{{.ID}}" data-notice-kind="{{.Kind}}" data-notice-left-ms="{{.LeftMs}}" style="--left: {{.LeftMs}}ms"><span class="notice-ico" aria-hidden="true">{{template "noticeicon" .Kind}}</span><span class="notice-text">{{.Text}}</span></div>{{end}}
 <div class="center cur-{{.CurrentColor}}">
 <div id="dir-arrows" class="dir-arrows {{if lt .Direction 0}}dir-ccw{{else}}dir-cw{{end}}" aria-hidden="true">{{template "dirarrow" "dir-l"}}{{template "dirarrow" "dir-r"}}</div>
 <div class="pile">
@@ -40,7 +40,7 @@
 <p class="turn{{if .Me.IsActor}} is-mine{{end}}" role="status">{{if .Finished}}Partida terminada{{else if .Me.IsActor}}<strong>Tu turno</strong>{{if .ChooseColor}}: elige color{{else if .RouletteChoose}}: ruleta{{else if .ChooseSwap}}: elige jugador{{end}}{{else}}Turno de <strong>{{.ActorName}}</strong>{{end}}</p>
 </div>
 
-<div class="me-seat{{if .Me.Danger}} is-danger{{end}}{{if .Me.IsActor}} is-actor{{end}}">
+<div class="me-seat{{if .Me.Danger}} is-danger{{end}}{{if .Me.IsActor}} is-actor{{end}}{{if .Me.Hit}} is-hit{{end}}">
 <span class="seat-av av-{{.Me.Seat}}" aria-hidden="true">{{if .Me.Name}}{{slice .Me.Name 0 1}}{{end}}</span>
 <div class="me-info">
 <span class="me-name">{{.Me.Name}}</span>
@@ -135,3 +135,23 @@
      horario la izquierda sube y la derecha baja; #dir-arrows se espeja en
      antihorario. */}}
 {{define "dirarrow"}}<svg class="dir-arrow {{.}}" viewBox="0 0 40 120" focusable="false"><path d="M33 112C4 97 4 23 31 9" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round"/><path d="M40 4.5 34.6 16.2 27.6 2.6z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>{{end}}
+
+{{/* noticeicon: icono del aviso de evento. Reusa los emblemas de las cartas
+     cuando el evento es una carta; propios para el resto (trazo 2.2). */}}
+{{define "noticeicon"}}
+{{- if or (eq . "skip") (eq . "skip_all") (eq . "reverse") (eq . "discard_all")}}{{template "icon" .}}
+{{- else if eq . "stack"}}{{template "icon" "draw4"}}
+{{- else if eq . "stack_taken"}}{{template "icon" "draw2"}}
+{{- else if or (eq . "roulette") (eq . "roulette_reveal")}}{{template "icon" "color_roulette"}}
+{{- else if eq . "color"}}{{template "icon" "wild"}}
+{{- else}}<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+{{- if eq . "swap"}}<rect x="2.5" y="4" width="7" height="10" rx="1.4"/><rect x="14.5" y="10" width="7" height="10" rx="1.4" fill="currentColor" fill-opacity=".35"/><path d="M12 5.5h5.5l-2-2M12 18.5H6.5l2 2"/>
+{{- else if eq . "rotate"}}<path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20.5 3.5v4h-4"/><circle cx="12" cy="12" r="2" fill="currentColor"/>
+{{- else if eq . "accuse"}}<path d="M4 4.5h16v10.5H11l-4.5 4v-4H4z"/><path d="M12 7.5v3.5"/><circle cx="12" cy="13" r=".4" fill="currentColor"/>
+{{- else if eq . "call_last"}}<path d="M3.5 10v4h3l6 4.5v-13l-6 4.5z" fill="currentColor" fill-opacity=".3"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/>
+{{- else if eq . "out_of_turn"}}<path d="M13.5 1.5 4 13.5h6.5L9 22.5l10-12.5h-6.5z" fill="currentColor" stroke="none"/>
+{{- else if eq . "time_up"}}<circle cx="12" cy="13" r="8.5"/><path d="M12 8.5V13l3 2M9.5 2h5"/>
+{{- else}}<path d="M2 21 9 8l3.5 5L15 9l7 12z" fill="currentColor" fill-opacity=".25"/><path d="M8 3l8 8M16 3l-8 8"/>
+{{- end}}</svg>
+{{- end}}
+{{- end}}

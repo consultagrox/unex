@@ -32,6 +32,7 @@ type Seat struct {
 	Vulnerable bool // quedo con 1 carta sin cantar ULTIMA: se puede acusar
 	CalledLast bool
 	Danger     bool // MercyLimit > 0 y CardCount >= MercyLimit-5: cerca de la regla de Piedad
+	Hit        bool // es el asiento afectado por el aviso vigente (pulso en su chip)
 	IsWinner   bool
 }
 
@@ -87,8 +88,7 @@ type Table struct {
 
 	// Aviso destacado para toda la sala (castigo fuera de turno, eliminacion,
 	// fin por tiempo): texto del ultimo evento si es de ese tipo y reciente.
-	Alert     string
-	AlertKind string // "out_of_turn" | "eliminated" | "time_up"
+	Notice *Notice // nil si no hay aviso vigente
 
 	// Acciones disponibles para el espectador (calculadas en el servidor).
 	MyTurn      bool // soy el actor en PhasePlay
@@ -220,4 +220,14 @@ type RoomPage struct {
 	RoomCode string
 	MyName   string
 	Board    Board
+}
+
+// Notice es el aviso de un evento especial, escrito para un espectador.
+type Notice struct {
+	ID     int64  // estable entre redibujados: el cliente anima solo ids nuevos
+	Kind   string // engine.NoticeKind o "time_up" (clase CSS, icono, sonidos)
+	Text   string // "Bot Beto te salto: pierdes el turno"
+	Tone   string // "me" (te afecta), "mine" (lo hiciste tu), "other"
+	Seat   int    // asiento a resaltar (-1 ninguno)
+	LeftMs int64  // ms que le quedan visible (0 = sin vencimiento)
 }

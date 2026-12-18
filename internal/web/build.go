@@ -238,52 +238,6 @@ func clockText(ms int64) string {
 	return fmt.Sprintf("%02d:%02d", sec/60, sec%60)
 }
 
-// alertKinds son los eventos que se destacan como aviso para toda la sala.
-var alertKinds = map[string]string{
-	string(engine.EvOutOfTurn):  "out_of_turn",
-	string(engine.EvEliminated): "eliminated",
-	string(engine.EvTimeUp):     "time_up",
-}
-
-// alertWindowMs es cuanto tiempo se sigue mostrando un aviso despues de su
-// evento (la UI lo desvanece a los 6 s).
-const alertWindowMs = 5000
-
-// alertFrom devuelve el aviso a destacar: el evento mas reciente (mayor Seq)
-// de tipo castigo fuera de turno, eliminacion o fin por tiempo entre los
-// eventos recientes, si su CreatedAt esta dentro de los ultimos alertWindowMs
-// respecto a nowMs. Con la partida terminada por tiempo, el aviso time_up se
-// muestra siempre (la partida ya no cambia).
-func alertFrom(events []store.GameEvent, endReason string, nowMs int64) (text, kind string) {
-	if endReason == engine.EndTimeUp {
-		var best *store.GameEvent
-		for i := range events {
-			e := &events[i]
-			if e.Type == string(engine.EvTimeUp) && (best == nil || e.Seq > best.Seq) {
-				best = e
-			}
-		}
-		if best != nil {
-			return best.Text, "time_up"
-		}
-		return "Se acabo el tiempo", "time_up"
-	}
-	var best *store.GameEvent
-	for i := range events {
-		e := &events[i]
-		if _, ok := alertKinds[e.Type]; !ok || nowMs-e.CreatedAt.UnixMilli() > alertWindowMs {
-			continue
-		}
-		if best == nil || e.Seq > best.Seq {
-			best = e
-		}
-	}
-	if best == nil {
-		return "", ""
-	}
-	return best.Text, alertKinds[best.Type]
-}
-
 // buildAnim arma los metadatos de animacion v3 para el espectador mySeat.
 //
 // PlayFresh es true si la ultima accion aplicada (Apply) jugo una carta. Una
@@ -400,7 +354,7 @@ func buildTable(code string, version int64, g *engine.Game, mySeat int, isHost b
 		}
 	}
 	t.Anim = buildAnim(g, version, mySeat)
-	t.Alert, t.AlertKind = alertFrom(events, g.EndReason, nowMs)
+	t.Notice = buildNotice(g, mySeat, nowMs)
 	if t.Direction != -1 {
 		t.Direction = 1
 	}
@@ -408,6 +362,16 @@ func buildTable(code string, version int64, g *engine.Game, mySeat int, isHost b
 	// Rivales en orden de asiento circular empezando despues de mi.
 	for i := 1; i < n; i++ {
 		t.Opponents = append(t.Opponents, viewSeat(g, (mySeat+i)%n, mySeat))
+	}
+	if t.Notice != nil && t.Notice.Seat >= 0 {
+		if t.Me.Seat == t.Notice.Seat {
+			t.Me.Hit = true
+		}
+		for i := range t.Opponents {
+			if t.Opponents[i].Seat == t.Notice.Seat {
+				t.Opponents[i].Hit = true
+			}
+		}
 	}
 
 	// Mano propia (vacia si estoy eliminado).

@@ -246,7 +246,7 @@ func TestOutOfTurnPenalty(t *testing.T) {
 
 	r := b.post("/r/"+code+"/play", url.Values{"card": {strconv.Itoa(card)}})
 	expectBoard(t, r)
-	if !strings.Contains(r.body, "fuera de turno") || !strings.Contains(r.body, `alert-out_of_turn`) {
+	if !strings.Contains(r.body, "Tiraste fuera de turno: &#43;2") || !strings.Contains(r.body, `data-notice-kind="out_of_turn"`) {
 		t.Fatalf("la respuesta no muestra el castigo: %q", r.body)
 	}
 	_, game2, g2 := e.state(code)
@@ -280,7 +280,7 @@ func TestOutOfTurnPenalty(t *testing.T) {
 		}
 		_, data := readEvent(t, br)
 		html := strings.Join(data, "\n")
-		if strings.Contains(html, `class="alert alert-out_of_turn"`) && strings.Contains(html, "Bob tiro fuera de turno! Carta devuelta y &#43;2 cartas de castigo") {
+		if strings.Contains(html, `data-notice-kind="out_of_turn"`) && strings.Contains(html, "Bob tiro fuera de turno: &#43;2") {
 			// Alice no ve la carta de Bob.
 			for _, id := range append(idsIn(reDataCard, html), idsIn(reValsCard, html)...) {
 				if id == card {
@@ -347,7 +347,7 @@ func TestClockTimeUpByWatcher(t *testing.T) {
 	}
 	tb := board.Table
 	if tb == nil || !tb.Finished || tb.EndReason != engine.EndTimeUp || len(tb.WinnerNames) == 0 || tb.WinnerName == "" ||
-		tb.AlertKind != "time_up" || tb.Alert != "Se acabo el tiempo" || tb.RemainingMs != 0 || tb.ClockText != "00:00" {
+		tb.Notice == nil || tb.Notice.Kind != "time_up" || tb.Notice.Text != "Se acabo el tiempo" || tb.RemainingMs != 0 || tb.ClockText != "00:00" {
 		t.Fatalf("vista final: %+v", tb)
 	}
 	html := a.get("/r/" + code).body
@@ -498,40 +498,15 @@ func TestBotsWaitForDrawPause(t *testing.T) {
 
 // ---------- unidades ----------
 
-func TestAlertFrom(t *testing.T) {
-	const now = int64(1_800_000_010_000)
-	ev := func(seq int64, typ engine.EventType, text string, ageMs int64) store.GameEvent {
-		return store.GameEvent{Seq: seq, Type: string(typ), Text: text, CreatedAt: time.UnixMilli(now - ageMs)}
-	}
-	// Un castigo reciente sigue visible aunque despues haya otras jugadas.
-	if txt, k := alertFrom([]store.GameEvent{ev(1, engine.EvOutOfTurn, "x", 1000), ev(2, engine.EvPlay, "y", 500)}, "", now); txt != "x" || k != "out_of_turn" {
-		t.Fatalf("castigo reciente: %q %q", txt, k)
-	}
-	// Viejo (mas de 5 s): no se muestra.
-	if txt, k := alertFrom([]store.GameEvent{ev(1, engine.EvOutOfTurn, "x", 5001), ev(2, engine.EvPlay, "y", 100)}, "", now); txt != "" || k != "" {
-		t.Fatalf("aviso viejo mostrado: %q %q", txt, k)
-	}
-	// Varios: el mas reciente.
-	if txt, k := alertFrom([]store.GameEvent{ev(1, engine.EvOutOfTurn, "x", 2000), ev(2, engine.EvEliminated, "Ana quedo ELIMINADO", 1000), ev(3, engine.EvPlay, "p", 0)}, "", now); k != "eliminated" || txt != "Ana quedo ELIMINADO" {
-		t.Fatalf("eliminado: %q %q", txt, k)
-	}
-	// Fin por tiempo: siempre, aunque sea viejo.
-	if txt, k := alertFrom([]store.GameEvent{ev(4, engine.EvTimeUp, "Se acabo el tiempo", 60000), ev(5, engine.EvWin, "Ana gana por tiempo", 60000)}, engine.EndTimeUp, now); k != "time_up" || txt != "Se acabo el tiempo" {
-		t.Fatalf("fin por tiempo: %q %q", txt, k)
-	}
-	if _, k := alertFrom([]store.GameEvent{ev(4, engine.EvPlay, "p", 0), ev(5, engine.EvWin, "Ana gana", 0)}, engine.EndEmptyHand, now); k != "" {
-		t.Fatalf("victoria normal con aviso %q", k)
-	}
+func TestClockText(t *testing.T) {
 	if clockText(0) != "00:00" || clockText(1) != "00:01" || clockText(61000) != "01:01" || clockText(900000) != "15:00" {
 		t.Fatalf("clockText")
 	}
 }
 
-// TestAlertSurvivesNextPlay: el aviso de castigo sigue en el board aunque
-// otro jugador actue despues, y desaparece pasados 6 s (reloj falso). El
-// reloj falso arranca en la hora real porque el store sella CreatedAt con
-// el reloj real.
-func TestAlertSurvivesNextPlay(t *testing.T) {
+// TestNoticeSurvivesNextPlay: el aviso de castigo sigue en el board aunque
+// otro jugador actue despues, y desaparece pasados 6 s (reloj falso).
+func TestNoticeSurvivesNextPlay(t *testing.T) {
 	fc := &fakeClock{now: time.Now()}
 	e := newEnvOpts(t, Options{Now: fc.Now, ClockInterval: -1})
 	a, b := e.newClient(), e.newClient()
@@ -548,12 +523,12 @@ func TestAlertSurvivesNextPlay(t *testing.T) {
 		t.Fatalf("version %d", game.Version)
 	}
 	for _, cl := range []*client{a, b} {
-		if html := cl.get("/r/" + code).body; !strings.Contains(html, `class="alert alert-out_of_turn"`) {
+		if html := cl.get("/r/" + code).body; !strings.Contains(html, `data-notice-kind="out_of_turn"`) {
 			t.Fatalf("el aviso de castigo desaparecio tras la jugada siguiente")
 		}
 	}
 	fc.Advance(6 * time.Second)
-	if html := b.get("/r/" + code).body; strings.Contains(html, `class="alert`) {
+	if html := b.get("/r/" + code).body; strings.Contains(html, `data-notice=`) {
 		t.Fatalf("el aviso sigue pasados 6 s")
 	}
 }
