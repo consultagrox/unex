@@ -1377,6 +1377,7 @@ kbd {
   background: var(--panel);
   border: 1px solid var(--line);
   box-shadow: 0 20px 60px rgb(0 0 0 / 0.35);
+  color: var(--ink); /* el fieltro usa texto claro: el modal no lo hereda */
   text-align: center;
   animation: pop 0.22s ease-out;
 }
