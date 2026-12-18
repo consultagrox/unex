@@ -1,0 +1,8 @@
+# Blueprint de Render: servicio web gratis construido desde el Dockerfile.
+services:
+  - type: web
+    name: avalancha
+    runtime: docker
+    plan: free
+    healthCheckPath: /
+    autoDeploy: true

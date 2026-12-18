@@ -203,6 +203,21 @@ CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -o dist/avalancha.exe ./cmd/ava
 | `-bot-delay` | `700ms` | pausa entre jugadas de los bots |
 | `-secure-cookie` | `false` | ponlo en `true` detras de HTTPS |
 
+## Desplegar en Render (gratis)
+
+El repositorio incluye `Dockerfile` y `render.yaml`.
+
+1. Crea una cuenta en https://render.com (no pide tarjeta).
+2. New > Web Service > Public Git Repository y pega
+   `https://github.com/AMDEVDESIGN/avalancha`.
+3. Render detecta el Dockerfile. Elige la instancia **Free** y pulsa Deploy.
+4. Comparte la URL `https://<nombre>.onrender.com` con tus amigos.
+
+Notas del plan gratis: el servicio se duerme tras 15 minutos sin visitas
+(tarda cerca de un minuto en despertar) y el disco es efimero, asi que salas
+y partidas se borran al dormir o redesplegar. La imagen corre como usuario
+sin privilegios, escucha en `$PORT` y marca la cookie como `Secure`.
+
 ## Pruebas
 
 ```bash
