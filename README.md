@@ -55,6 +55,12 @@ por que no. En tu turno, una linea sobre la mano resume que puedes hacer.
 - **ULTIMA**: obligatorio al quedar con 1 carta (o pre-declararlo con 2 en tu turno).
 - **Castigo por precoz** (opcional): si tiras una carta fuera de turno, la
   carta vuelve a tu mano y robas 2. Toda la sala ve el aviso.
+- **Avisos de eventos**: cada evento especial (salto, acumulado, ruleta,
+  intercambio, rotacion, acusacion, eliminacion...) aparece sobre la mesa
+  escrito para quien mira: "Bot Ana te salto: pierdes el turno", "Le tiras
+  +4 a Bot Beto", "Bot Carla roba 8 cartas del acumulado". Lo que te afecta
+  sale en naranja y dura 6 s; lo que hiciste tu, en amarillo; lo de los
+  demas, en la placa del fieltro durante 3,5 s. El asiento afectado late.
 - **Reloj**: al llegar a 0 gana quien tenga menos cartas; desempate por menor
   suma de puntos (numero = su valor, accion = 20, comodin = 50); si persiste,
   empate entre ellos.
@@ -104,6 +110,9 @@ los intercambios de htmx por POST y por SSE:
 - Los robos salen del mazo con giro 3D en cascada, repartidos dentro de la
   pausa del reloj (`paused_until`) para que no se descuente tiempo en vuelo.
 - Castigo por precoz: micro-sacudida y destello rojo en la carta devuelta.
+- Aviso de evento: entra una sola vez aunque el tablero se redibuje con cada
+  jugada de un bot, y se anuncia una sola vez al lector de pantalla
+  (`#notice-live`, fuera de `#board`).
 - La mano se reacomoda con transiciones suaves (FLIP).
 - Respeta `prefers-reduced-motion` y nunca bloquea el scroll tactil.
 
@@ -231,13 +240,14 @@ go test ./... -count=1 -cover
 
 | Paquete | Tests | Cobertura | Que cubre |
 |---|---|---|---|
-| `internal/engine` | 88 | 98.1% | mazos de 108 y 176, acumulacion en ambos modos (incluida Reversa +8), Piedad a 30, reglas opcionales 7/0 en ambos modos, ruleta, descartar todo, salta a todos, robo obligatorio, ULTIMA y acusacion, castigo por precoz, reloj y pausa, fin por tiempo y empates |
+| `internal/engine` | 108 | 98.1% | mazos de 108 y 176, acumulacion en ambos modos (incluida Reversa +8), Piedad a 30, reglas opcionales 7/0 en ambos modos, ruleta, descartar todo, salta a todos, robo obligatorio, ULTIMA y acusacion, castigo por precoz, reloj y pausa, fin por tiempo y empates, aviso de evento de cada accion (`LastNotice`) |
 | `internal/store` | 31 | 79.0% | migraciones (incluida la de v1 a v2), WAL, restricciones, transacciones, concurrencia (20 escrituras simultaneas) |
-| `internal/web` | 37 | 80.6% | flujo de salas, permisos, CSRF, SSE, partidas completas por HTTP en ambos modos, reloj con tiempo falso, fuera de turno, metadatos de animacion, que no se filtren cartas ajenas, textos de ayuda de cartas y pista de turno |
+| `internal/web` | 45 | 81.3% | flujo de salas, permisos, CSRF, SSE, partidas completas por HTTP en ambos modos, reloj con tiempo falso, fuera de turno, metadatos de animacion, que no se filtren cartas ajenas, textos de ayuda de cartas y pista de turno, textos y tonos de los avisos, vencimiento y que el aviso no lleve cartas |
 
 Ademas, el motor simula cientos de partidas completas solo con bots en cada
 modo (con y sin reloj) y verifica invariantes tras cada accion: total de cartas
-constante, IDs unicos, nadie vivo por encima del limite y toda partida termina.
+constante, IDs unicos, nadie vivo por encima del limite, avisos con tipo y
+asientos validos y toda partida termina.
 
 Tambien se jugaron partidas completas en Google Chrome real (headless,
 manejado por el protocolo de depuracion) contra el servidor real, en

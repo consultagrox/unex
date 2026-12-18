@@ -374,3 +374,44 @@ con avatar de iniciales, contador y barra hacia el limite); jugador propio
 abajo; historial en un drawer colapsable. Diseno de cartas sin cambios.
 Anclas de animacion obligatorias se mantienen: `li.opp[data-seat]`, `#deck`,
 `#discard-top[data-top-card]`, `.hand[data-seat]`, `#anim-meta`.
+
+## v5: avisos de eventos especiales (fuente de verdad)
+
+Diseno: `docs/superpowers/specs/2026-12-18-avisos-eventos-design.md`.
+
+### Engine: `Game.LastNotice` (`json:"notice,omitempty"`, sin migracion)
+
+`NoticeInfo{Kind, Actor, Target, N, Color, AtMs}` (tags `k`, `a`, `t`, `n`,
+`c`, `at`). `AtMs` es `Clock.RefMs` al aplicar. Estados viejos sin `notice`
+cargan como nil.
+
+- Lo fija `tx.notice` junto al `emit` de cada evento especial. Dentro de una
+  misma accion gana el de mayor prioridad: eliminated > out_of_turn > swap >
+  rotate > accuse > stack_taken > roulette_reveal > roulette > discard_all >
+  skip_all > skip > stack > reverse > call_last > color.
+- `Apply` NO lo limpia: una accion sin evento especial (robo normal, pasar)
+  conserva el aviso anterior, que vence por tiempo en la web; el primer
+  evento de una accion nueva lo reemplaza aunque tenga menos prioridad. Asi
+  un aviso de 6 s no se pierde con la jugada de un bot 400 ms despues.
+- `stack` lleva como Target al siguiente que debe apilar o robar. Los
+  comodines que piden color avisan `stack` (con Color) al elegir el color;
+  el comodin simple avisa `color`. El 7 avisa `swap` al elegir con quien;
+  la reversa con 2 jugadores avisa `skip`.
+
+### Web: `buildNotice` (`internal/web/notice.go`)
+
+`buildNotice(g, mySeat, nowMs) *view.Notice` escribe el aviso para quien
+mira, con tono `me` (te afecta), `mine` (lo hiciste tu) u `other`. Vence a
+los 6000 ms (`me`, `mine`) o 3500 ms (`other`) desde `AtMs`; `LeftMs` es lo
+que le queda. `ID` = `AtMs` (estable entre redibujados). El fin por tiempo
+(`time_up`) gana a todo y no vence. `view.Seat.Hit` marca el asiento
+afectado (clase `is-hit`). Solo usa nombres, cantidades y colores publicos.
+
+### Cliente
+
+`<div class="notice n-KIND tone-TONO" data-notice data-notice-kind
+data-notice-left-ms style="--left: ...">` en la mesa. El fundido lo hace CSS
+con `--left` (funciona sin JS). `app.js` (`markNotice`, en `htmx:afterSwap`)
+pone `is-seen` si el aviso ya se mostro (no repite la entrada ni el pulso) y
+copia el texto de los avisos nuevos a `#notice-live` (`aria-live="polite"`,
+fuera de `#board`).
