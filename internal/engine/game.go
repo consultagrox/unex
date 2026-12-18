@@ -233,6 +233,25 @@ func (g *Game) PlayableIDs(seat int) map[int]bool {
 	return out
 }
 
+// CanPreCall dice si seat puede pre-declarar ULTIMA con 2 cartas: es su
+// turno de jugar, aun no canto y tiene al menos una carta jugable (si no
+// puede jugar, no va a quedar con 1 carta y cantar no tiene sentido).
+func (g *Game) CanPreCall(seat int) bool {
+	if !g.validSeat(seat) || g.Phase != PhasePlay || seat != g.Actor() {
+		return false
+	}
+	p := &g.Players[seat]
+	if p.Eliminated || p.CalledLast || len(p.Hand) != 2 {
+		return false
+	}
+	for _, c := range p.Hand {
+		if g.CanPlay(seat, c) {
+			return true
+		}
+	}
+	return false
+}
+
 // AliveCount devuelve la cantidad de jugadores no eliminados.
 func (g *Game) AliveCount() int {
 	n := 0

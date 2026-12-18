@@ -1,6 +1,9 @@
 package engine
 
-import "testing"
+import (
+	"math/rand/v2"
+	"testing"
+)
 
 // ---------- Acumulacion (stacking) ----------
 
@@ -587,12 +590,38 @@ func TestUltimaCantarConTresFalla(t *testing.T) {
 
 func TestUltimaRoboLimpiaCanto(t *testing.T) {
 	b := newCB()
-	g := mkGame([][]Card{{b.num(Blue, 1), b.num(Blue, 2)}, {b.num(Green, 1)}}, b.num(Red, 5), []Card{b.num(Red, 3)})
+	g := mkGame([][]Card{{b.num(Blue, 1), b.num(Red, 2)}, {b.num(Green, 1)}}, b.num(Red, 5), []Card{b.num(Red, 3)})
 	mustApply(t, g, 0, Action{Type: ActCallLast})
 	mustApply(t, g, 0, Action{Type: ActDraw})
 	if g.Players[0].CalledLast {
 		t.Fatal("robar debe limpiar CalledLast")
 	}
+}
+
+// Con 2 cartas y ninguna jugable no se puede pre-declarar ULTIMA (no va a
+// quedar con 1 carta), y un bot en esa situacion roba en vez de cantar.
+func TestUltimaSinJugableNoSePreDeclara(t *testing.T) {
+	b := newCB()
+	g := mkGame([][]Card{{b.num(Blue, 1), b.num(Green, 2)}, {b.num(Green, 1)}}, b.num(Red, 5), []Card{b.num(Red, 3)})
+	if g.CanPreCall(0) {
+		t.Fatal("CanPreCall sin carta jugable")
+	}
+	mustFail(t, g, 0, Action{Type: ActCallLast}, ErrCannotCall)
+
+	g.Players[0].IsBot = true
+	if _, act, ok := BotNext(g, rand.New(rand.NewPCG(1, 2))); !ok || act.Type == ActCallLast {
+		t.Fatalf("el bot sin jugable no debe cantar: %+v ok=%v", act, ok)
+	}
+
+	// Con una carta del color de la mesa si puede.
+	g.Players[0].Hand[1] = b.num(Red, 2)
+	if !g.CanPreCall(0) {
+		t.Fatal("CanPreCall con carta jugable")
+	}
+	if _, act, ok := BotNext(g, rand.New(rand.NewPCG(1, 2))); !ok || act.Type != ActCallLast {
+		t.Fatalf("el bot con jugable debe cantar: %+v ok=%v", act, ok)
+	}
+	mustApply(t, g, 0, Action{Type: ActCallLast})
 }
 
 // ---------- Validaciones y atomicidad ----------
