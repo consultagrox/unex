@@ -7,10 +7,12 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"modernc.org/sqlite"
 	sqlite3 "modernc.org/sqlite/lib"
@@ -239,12 +241,13 @@ func validateConfig(cfg RoomConfig) error {
 	if !validMode(cfg.GameMode) {
 		return fmt.Errorf("%w: modo %q desconocido", ErrInvalidConfig, cfg.GameMode)
 	}
-	for _, v := range TimerOptions {
-		if cfg.MatchTimerMinutes == v {
-			return nil
-		}
+	if !slices.Contains(TimerOptions, cfg.MatchTimerMinutes) {
+		return fmt.Errorf("%w: temporizador %d fuera de las opciones", ErrInvalidConfig, cfg.MatchTimerMinutes)
 	}
-	return fmt.Errorf("%w: temporizador %d fuera de las opciones", ErrInvalidConfig, cfg.MatchTimerMinutes)
+	if !slices.Contains(TurnTimerOptions, cfg.TurnTimerSeconds) {
+		return fmt.Errorf("%w: tiempo por turno %d fuera de las opciones", ErrInvalidConfig, cfg.TurnTimerSeconds)
+	}
+	return nil
 }
 
 // clockArgs devuelve los valores de las columnas del reloj
@@ -313,7 +316,7 @@ func (s *SQLiteStore) GetSessionByTokenHash(ctx context.Context, tokenHash strin
 
 const roomCols = `id, code, status, COALESCE(host_player_id, 0),
 	game_mode, match_timer_minutes, out_of_turn_penalty, rule_7_swap, rule_0_rotate,
-	created_at, updated_at`
+	turn_timer_seconds, created_at, updated_at`
 
 type rowScanner interface {
 	Scan(dest ...any) error
@@ -325,7 +328,7 @@ func scanRoom(r rowScanner) (Room, error) {
 	var created, updated int64
 	if err := r.Scan(&room.ID, &room.Code, &room.Status, &room.HostPlayerID,
 		&room.Config.GameMode, &room.Config.MatchTimerMinutes, &penalty,
-		&rule7, &rule0, &created, &updated); err != nil {
+		&rule7, &rule0, &room.Config.TurnTimerSeconds, &created, &updated); err != nil {
 		return Room{}, err
 	}
 	room.Config.OutOfTurnPenalty = penalty != 0
@@ -336,13 +339,15 @@ func scanRoom(r rowScanner) (Room, error) {
 	return room, nil
 }
 
-const playerCols = `id, room_id, COALESCE(session_id, 0), name, is_bot, seat, created_at`
+const playerCols = `id, room_id, COALESCE(session_id, 0), name, is_bot, seat, created_at,
+	avatar_icon, avatar_color`
 
 func scanPlayer(r rowScanner) (Player, error) {
 	var p Player
 	var isBot int
 	var created int64
-	if err := r.Scan(&p.ID, &p.RoomID, &p.SessionID, &p.Name, &isBot, &p.Seat, &created); err != nil {
+	if err := r.Scan(&p.ID, &p.RoomID, &p.SessionID, &p.Name, &isBot, &p.Seat, &created,
+		&p.AvatarIcon, &p.AvatarColor); err != nil {
 		return Player{}, err
 	}
 	p.IsBot = isBot != 0
@@ -369,10 +374,10 @@ func (s *SQLiteStore) CreateRoom(ctx context.Context, code string, hostSessionID
 	now := nowMs()
 	res, err := tx.ExecContext(ctx,
 		`INSERT INTO rooms (code, status, game_mode, match_timer_minutes, out_of_turn_penalty,
-		                    rule_7_swap, rule_0_rotate, created_at, updated_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		                    rule_7_swap, rule_0_rotate, turn_timer_seconds, created_at, updated_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		code, RoomLobby, cfg.GameMode, cfg.MatchTimerMinutes, boolToInt(cfg.OutOfTurnPenalty),
-		boolToInt(cfg.Rule7Swap), boolToInt(cfg.Rule0Rotate), now, now)
+		boolToInt(cfg.Rule7Swap), boolToInt(cfg.Rule0Rotate), cfg.TurnTimerSeconds, now, now)
 	if err != nil {
 		if isUniqueViolation(err) {
 			return Room{}, Player{}, ErrConflict
@@ -438,10 +443,10 @@ func (s *SQLiteStore) UpdateRoomConfig(ctx context.Context, roomID int64, cfg Ro
 	}
 	if _, err := tx.ExecContext(ctx,
 		`UPDATE rooms SET game_mode = ?, match_timer_minutes = ?, out_of_turn_penalty = ?,
-		                  rule_7_swap = ?, rule_0_rotate = ?, updated_at = ?
+		                  rule_7_swap = ?, rule_0_rotate = ?, turn_timer_seconds = ?, updated_at = ?
 		 WHERE id = ?`,
 		cfg.GameMode, cfg.MatchTimerMinutes, boolToInt(cfg.OutOfTurnPenalty),
-		boolToInt(cfg.Rule7Swap), boolToInt(cfg.Rule0Rotate), nowMs(), roomID); err != nil {
+		boolToInt(cfg.Rule7Swap), boolToInt(cfg.Rule0Rotate), cfg.TurnTimerSeconds, nowMs(), roomID); err != nil {
 		return Room{}, fmt.Errorf("store: actualizar configuracion: %w", err)
 	}
 	room, err := scanRoom(tx.QueryRowContext(ctx,
@@ -593,6 +598,25 @@ func (s *SQLiteStore) GetPlayerBySession(ctx context.Context, roomID int64, sess
 		return Player{}, notFound(err)
 	}
 	return p, nil
+}
+
+// SetPlayerAvatar cambia el avatar de un jugador de la sala.
+func (s *SQLiteStore) SetPlayerAvatar(ctx context.Context, roomID, playerID int64, icon, color string) error {
+	if len(icon) > 16 || len(color) > 16 {
+		return errors.New("store: avatar invalido")
+	}
+	res, err := s.db.ExecContext(ctx,
+		`UPDATE players SET avatar_icon = ?, avatar_color = ? WHERE id = ? AND room_id = ?`,
+		icon, color, playerID, roomID)
+	if err != nil {
+		return fmt.Errorf("store: cambiar avatar: %w", err)
+	}
+	if n, err := res.RowsAffected(); err != nil {
+		return fmt.Errorf("store: cambiar avatar: %w", err)
+	} else if n == 0 {
+		return ErrNotFound
+	}
+	return nil
 }
 
 // ---------------------------------------------------------------------------
@@ -831,10 +855,22 @@ func normClock(c ClockState) ClockState {
 // por id. El WHERE repite literalmente el del indice parcial ix_games_timed
 // (con parametros SQLite no podria demostrar que el indice aplica).
 func (s *SQLiteStore) ListTimedGames(ctx context.Context) ([]Game, error) {
-	rows, err := s.db.QueryContext(ctx,
+	return s.listGames(ctx,
 		`SELECT `+gameCols+` FROM games
 		  WHERE status = 'playing' AND remaining_ms IS NOT NULL
 		  ORDER BY id ASC`)
+}
+
+// ListPlayingGames devuelve todas las partidas en curso ordenadas por id
+// (usa el indice parcial ux_games_room_playing).
+func (s *SQLiteStore) ListPlayingGames(ctx context.Context) ([]Game, error) {
+	return s.listGames(ctx,
+		`SELECT `+gameCols+` FROM games WHERE status = 'playing' ORDER BY id ASC`)
+}
+
+// listGames ejecuta una consulta de partidas sin parametros.
+func (s *SQLiteStore) listGames(ctx context.Context, query string) ([]Game, error) {
+	rows, err := s.db.QueryContext(ctx, query)
 	if err != nil {
 		return nil, fmt.Errorf("store: listar partidas con reloj: %w", err)
 	}
@@ -880,6 +916,76 @@ func (s *SQLiteStore) ListRecentEvents(ctx context.Context, gameID int64, limit 
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("store: listar eventos: %w", err)
+	}
+	return out, nil
+}
+
+// ---------------------------------------------------------------------------
+// Chat (v5)
+// ---------------------------------------------------------------------------
+
+// AddChatMessage guarda un mensaje con el asiento y el nombre actuales del
+// jugador. El jugador debe pertenecer a la sala (si no, ErrNotFound).
+func (s *SQLiteStore) AddChatMessage(ctx context.Context, roomID, playerID int64, text string) (ChatMessage, error) {
+	n := utf8.RuneCountInString(text)
+	if roomID <= 0 || playerID <= 0 || n == 0 || n > MaxChatText || !utf8.ValidString(text) {
+		return ChatMessage{}, errors.New("store: mensaje de chat invalido")
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return ChatMessage{}, fmt.Errorf("store: iniciar tx: %w", err)
+	}
+	defer tx.Rollback()
+	m := ChatMessage{RoomID: roomID, PlayerID: playerID, Text: text}
+	if err := tx.QueryRowContext(ctx,
+		`SELECT seat, name FROM players WHERE id = ? AND room_id = ?`, playerID, roomID).
+		Scan(&m.Seat, &m.Name); err != nil {
+		return ChatMessage{}, notFound(err)
+	}
+	now := nowMs()
+	res, err := tx.ExecContext(ctx,
+		`INSERT INTO chat_messages (room_id, player_id, seat, name, text, created_at)
+		 VALUES (?, ?, ?, ?, ?, ?)`, roomID, playerID, m.Seat, m.Name, text, now)
+	if err != nil {
+		return ChatMessage{}, fmt.Errorf("store: guardar mensaje: %w", err)
+	}
+	if m.ID, err = res.LastInsertId(); err != nil {
+		return ChatMessage{}, fmt.Errorf("store: id de mensaje: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return ChatMessage{}, fmt.Errorf("store: confirmar mensaje: %w", err)
+	}
+	m.CreatedAt = fromMs(now)
+	return m, nil
+}
+
+// ListChatMessages devuelve los mensajes con ID > afterID en orden
+// ascendente; con mas de limit, los ultimos limit (limit <= 0: todos).
+func (s *SQLiteStore) ListChatMessages(ctx context.Context, roomID, afterID int64, limit int) ([]ChatMessage, error) {
+	if limit <= 0 {
+		limit = -1
+	}
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT id, room_id, player_id, seat, name, text, created_at FROM (
+		     SELECT id, room_id, player_id, seat, name, text, created_at
+		       FROM chat_messages WHERE room_id = ? AND id > ? ORDER BY id DESC LIMIT ?
+		 ) ORDER BY id ASC`, roomID, afterID, limit)
+	if err != nil {
+		return nil, fmt.Errorf("store: listar chat: %w", err)
+	}
+	defer rows.Close()
+	var out []ChatMessage
+	for rows.Next() {
+		var m ChatMessage
+		var created int64
+		if err := rows.Scan(&m.ID, &m.RoomID, &m.PlayerID, &m.Seat, &m.Name, &m.Text, &created); err != nil {
+			return nil, fmt.Errorf("store: leer mensaje: %w", err)
+		}
+		m.CreatedAt = fromMs(created)
+		out = append(out, m)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("store: listar chat: %w", err)
 	}
 	return out, nil
 }

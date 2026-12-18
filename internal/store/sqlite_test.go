@@ -609,7 +609,7 @@ func TestCreateRoomConfig(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := RoomConfig{GameMode: ModeNoMercy, MatchTimerMinutes: 15, OutOfTurnPenalty: true}
+	want := RoomConfig{GameMode: ModeNoMercy, MatchTimerMinutes: 15, OutOfTurnPenalty: true, TurnTimerSeconds: 30}
 	if got.Config != want {
 		t.Fatalf("config por defecto leida = %+v, se esperaba %+v", got.Config, want)
 	}
@@ -1598,7 +1598,7 @@ func TestMigrateToHouseRules(t *testing.T) {
 		t.Fatal("la BD v3 no deberia tener columnas de reglas opcionales")
 	}
 	sess := mustSession(t, old, "v3host")
-	classic := RoomConfig{GameMode: ModeClassic, MatchTimerMinutes: 5, OutOfTurnPenalty: false}
+	classic := RoomConfig{GameMode: ModeClassic, MatchTimerMinutes: 5, OutOfTurnPenalty: false, TurnTimerSeconds: DefaultTurnTimer}
 	if _, err := old.db.ExecContext(ctx,
 		`INSERT INTO rooms (code, status, game_mode, match_timer_minutes, out_of_turn_penalty,
 		                    created_at, updated_at)

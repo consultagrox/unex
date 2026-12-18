@@ -8,6 +8,11 @@ Vacia tu mano antes de que la nieve te entierre.
 - Bots para jugar solo o completar la mesa (2 a 6 jugadores).
 - Dos modos de juego: **Clasico** y **Extremo**.
 - Reloj de partida con pausa automatica durante las animaciones de robo.
+- Tiempo por turno (30 s por defecto) con aviso sonoro y visual: si se
+  agota, el turno pasa al siguiente y el jugador roba 1 carta de castigo.
+- Musica ambiente y efectos de sonido (barajado al repartir, aviso de turno),
+  que se pueden apagar y volver a encender.
+- Chat en tiempo real por sala con emojis y reacciones rapidas.
 - Castigo por tirar fuera de turno.
 - Toda la autoridad en el servidor: el navegador nunca recibe las manos rivales.
 
@@ -40,7 +45,8 @@ que el juego funciona sin conexion a internet.
 3. En tu turno toca una carta jugable o **Robar**. Con 1 carta pulsa
    **ULTIMA!**; si no lo haces, cualquiera puede acusarte y robas 2.
 
-Atajos en PC: `D` robar, `P` pasar, `U` ultima, `1`-`4` en los selectores.
+Atajos en PC: `D` robar, `P` pasar, `U` ultima, `1`-`4` en los selectores,
+`M` musica on/off.
 
 ### Reglas comunes
 
@@ -76,6 +82,78 @@ Ruleta de color.
 - **Descartar todo**: descartas ademas todas las cartas de ese color de tu mano.
 - **Salta a todos**: vuelves a jugar.
 - **Regla de Piedad**: con 30 o mas cartas en mano quedas eliminado al instante.
+
+### Tiempo por turno
+
+Cada decision (jugar, robar, pasar, elegir color, elegir con quien
+intercambiar o elegir color en la ruleta) tiene un limite configurable: sin
+limite, 15, 30 (por defecto) o 60 segundos. El plazo se renueva cuando
+cambia quien debe jugar o cuando ese jugador hace una accion de turno y
+sigue jugando (por ejemplo, despues de robar), y se corre con las pausas de
+animacion. Si se agota:
+
+- El jugador pierde el turno y roba **1 carta de castigo** (con chequeo de
+  Piedad en Extremo).
+- Si tenia un acumulado pendiente, roba el acumulado **mas** la carta de castigo.
+- Si estaba eligiendo color tras un comodin, se le asigna su color mas
+  frecuente; si debia intercambiar (7), no intercambia; si era victima de la
+  ruleta, se elige un color al azar.
+
+El servidor decide el vencimiento (un vigilante revisa cada segundo). En la
+mesa se ve la cuenta regresiva junto al cartel de turno y un anillo alrededor
+del avatar de quien juega; en los ultimos 10 s se pone en rojo y, si es tu
+turno, suenan tics en los ultimos 5 s. Cuando empieza tu turno suena un
+timbre, aparece el cartel "Tu turno!", vibra el movil y, si la pestana esta
+en segundo plano, parpadea el titulo.
+
+### Sonido
+
+`web/static/sound.js` sintetiza todo con la Web Audio API (sin archivos de
+audio, funciona sin conexion):
+
+- **Musica ambiente** generativa: pads lentos en re menor, bajo suave,
+  campanas con eco y viento filtrado.
+- **Efectos**: barajado (riffle + puente) al repartir una partida nueva o
+  la revancha, timbre de turno, tics de cuenta regresiva, turno vencido y
+  mensaje de chat.
+
+Los botones de nota musical y altavoz de la barra superior (tambien en la
+pantalla de inicio) apagan o encienden la musica y los efectos por separado;
+la preferencia se guarda en el navegador. Por las reglas de los navegadores,
+la musica empieza con el primer toque o tecla en la pagina.
+
+### Chat
+
+Boton de chat en la barra superior, con contador de no leidos y vista previa
+del ultimo mensaje cuando el panel esta cerrado. Mensajes de hasta 200
+caracteres, selector de emojis y una fila de reacciones rapidas que se envian
+con un toque (los mensajes de solo emojis se muestran grandes). Llegan a
+todos por SSE (evento `chat`), se guardan en la base y al entrar o
+reconectar se recibe el historial (ultimos 50). Limite anti-spam: rafagas de
+5 mensajes, luego 1 por segundo.
+
+### Ayuda y texto de las cartas
+
+El boton **?** de la barra superior (tambien en la pantalla de inicio, o la
+tecla `?`) abre la ayuda: cada carta con su dibujo, que hace y en que modo
+existe (pestanas Todas / Clasico / Extremo; en una partida abre en el modo de
+la mesa), las reglas clave y los atajos de teclado.
+
+En tu turno, al pasar el puntero (o enfocar con el teclado) una carta de tu
+mano aparece un texto con lo que hara si la juegas, con los nombres reales:
+"Bob pierde el turno; despues juega Cami", "Apilas +4: el acumulado sube a
++10 y Bob debe robarlo o seguir apilando", "Descartas ademas 3 cartas Rojo",
+"Es tu ultima carta: al jugarla ganas la partida!". En las cartas que no se
+pueden jugar explica por que (color o numero distinto, acumulado pendiente).
+En el movil se ve manteniendo pulsada la carta; esa pulsacion no la juega.
+
+### Avatares
+
+Pulsando tu nombre en la barra superior eliges un icono (18 animales y
+personajes) y un color (10). El cambio se guarda al instante, todos lo ven
+por SSE en el lobby, la mesa y el chat, y se recuerda para tus proximas
+salas. Por defecto el avatar es la inicial del nombre con el color del
+asiento; los bots conservan el suyo.
 
 ### Reglas opcionales (cualquier modo, apagadas por defecto)
 
@@ -149,10 +227,13 @@ reglas puras      SQLite (WAL) + migraciones + repositorios
 ### Base de datos
 
 Tablas: `sessions`, `rooms` (con `game_mode`, `match_timer_minutes`,
-`out_of_turn_penalty`), `players`, `games` (estado JSON, `version`,
-`remaining_ms`, `clock_ref_ms`, `paused_until`) y `game_events` (historial).
-Migraciones en `internal/store/migrations/` (`001_init.sql`, `002_modes_clock.sql`);
-una base de la version 1 se actualiza sola sin perder datos.
+`out_of_turn_penalty`, `rule_7_swap`, `rule_0_rotate`, `turn_timer_seconds`),
+`players`, `games` (estado JSON, `version`, `remaining_ms`, `clock_ref_ms`,
+`paused_until`), `game_events` (historial) y `chat_messages`; `players`
+guarda ademas el avatar (`avatar_icon`, `avatar_color`).
+Migraciones en `internal/store/migrations/` (`001_init.sql` a
+`005_avatars.sql`); una base de una version anterior se actualiza sola sin
+perder datos.
 
 ## Estructura
 
@@ -163,7 +244,7 @@ internal/store/         SQLite, migraciones embebidas, repositorios + tests
 internal/view/          modelos de vista
 internal/web/           handlers htmx, sesiones, SSE, bots, reloj + tests
 web/templates/          html/template (home, sala, mesa, cartas, configuracion)
-web/static/             app.css, app.js, htmx.min.js, sse.js
+web/static/             app.css, app.js, anim.js, sound.js, live.js, help.js, htmx.min.js, sse.js
 docs/ARQUITECTURA.md    contratos entre capas y reglas detalladas
 ```
 
@@ -226,9 +307,9 @@ go test ./... -count=1 -cover
 
 | Paquete | Tests | Cobertura | Que cubre |
 |---|---|---|---|
-| `internal/engine` | 88 | 98.1% | mazos de 108 y 176, acumulacion en ambos modos (incluida Reversa +8), Piedad a 30, reglas opcionales 7/0 en ambos modos, ruleta, descartar todo, salta a todos, robo obligatorio, ULTIMA y acusacion, castigo por precoz, reloj y pausa, fin por tiempo y empates |
-| `internal/store` | 31 | 79.0% | migraciones (incluida la de v1 a v2), WAL, restricciones, transacciones, concurrencia (20 escrituras simultaneas) |
-| `internal/web` | 31 | 79.2% | flujo de salas, permisos, CSRF, SSE, partidas completas por HTTP en ambos modos, reloj con tiempo falso, fuera de turno, metadatos de animacion, que no se filtren cartas ajenas |
+| `internal/engine` | 97 | 97.5% | mazos de 108 y 176, acumulacion en ambos modos (incluida Reversa +8), Piedad a 30, reglas opcionales 7/0 en ambos modos, ruleta, descartar todo, salta a todos, robo obligatorio, ULTIMA y acusacion, castigo por precoz, reloj y pausa, fin por tiempo y empates, tiempo por turno en cada fase |
+| `internal/store` | 35 | 79.1% | migraciones (incluida la de v1 a v2), WAL, restricciones, transacciones, concurrencia (20 escrituras simultaneas), chat, tiempo por turno y avatares |
+| `internal/web` | 46 | 81.4% | flujo de salas, permisos, CSRF, SSE, partidas completas por HTTP en ambos modos, reloj con tiempo falso, fuera de turno, metadatos de animacion, que no se filtren cartas ajenas, turno vencido por el vigilante, chat por HTTP y SSE, limite anti-spam, ayuda, texto de cada carta segun la jugada y avatares (endpoint, recordado al crear o unirse) |
 
 Ademas, el motor simula cientos de partidas completas solo con bots en cada
 modo (con y sin reloj) y verifica invariantes tras cada accion: total de cartas
@@ -259,9 +340,14 @@ en arco con avatar e historial en panel desplegable.
 Version 3: mazo Extremo de 176 (numeros 0-10 y Reversa +8), nueva identidad
 de cartas (cantos oscuros, cristal hexagonal, esquinas dobles) y animaciones
 realistas de cartas.
+Version 5: tiempo por turno con castigo de 1 carta, aviso de turno, musica
+ambiente y efectos sintetizados (barajado al repartir) y chat en vivo con
+emojis.
 
 Estandar de codigo: todo el codigo, comentarios, mensajes y textos de la
-interfaz estan en ASCII puro de 7 bits (sin tildes ni enes).
+interfaz estan en ASCII puro de 7 bits (sin tildes ni enes). Los emojis del
+chat se escriben con escapes (`\U0001F602`, `&#x1F60A;`); los mensajes de
+los jugadores si admiten UTF-8.
 
 ## Identidad visual
 

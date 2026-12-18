@@ -43,6 +43,10 @@ const (
 	msgBadConfig     = "Configuracion de sala invalida: elige un modo y un tiempo de la lista."
 	msgBadRules      = "Configuracion de sala invalida: las reglas 7 y 0 solo se activan con el valor 1."
 	msgTimeUp        = "Se acabo el tiempo."
+	msgTurnTimeout   = "Se acabo el tiempo del turno: la jugada no se aplico."
+	msgChatEmpty     = "Escribe un mensaje."
+	msgChatLong      = "El mensaje es demasiado largo (maximo 200 caracteres)."
+	msgChatFast      = "Vas muy rapido: espera un momento antes de enviar otro mensaje."
 	maxNameLen       = 16
 	roomCodeLen      = 5
 	roomCodeAlphabet = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
@@ -150,11 +154,13 @@ func (s *Server) handleHome(w http.ResponseWriter, r *http.Request) {
 func homeData(r *http.Request, errMsg, code string) view.Home {
 	cfg := store.DefaultRoomConfig()
 	return view.Home{
+		Help:             helpData,
 		Error:            errMsg,
 		Name:             rememberedName(r),
 		Code:             code,
 		ModeOptions:      modeOptions(cfg.GameMode),
 		TimerOptions:     timerOptions(cfg.MatchTimerMinutes),
+		TurnOptions:      turnOptions(cfg.TurnTimerSeconds),
 		OutOfTurnPenalty: cfg.OutOfTurnPenalty,
 		Rule7Swap:        cfg.Rule7Swap,
 		Rule0Rotate:      cfg.Rule0Rotate,
@@ -165,6 +171,7 @@ func homeData(r *http.Request, errMsg, code string) view.Home {
 //
 //	mode    "classic" | "no_mercy" (ausente -> base)
 //	timer   uno de store.TimerOptions (ausente -> base)
+//	turn    uno de store.TurnTimerOptions, segundos por turno (ausente -> base)
 //	penalty "1" activa el castigo por precoz. Un checkbox desmarcado no se
 //	        envia: el castigo se apaga solo si viene penalty_present=1 sin
 //	        penalty; si no viene ninguno de los dos se conserva base.
@@ -194,6 +201,13 @@ func parseRoomConfig(r *http.Request, base store.RoomConfig) (store.RoomConfig, 
 			return base, bad
 		}
 		cfg.MatchTimerMinutes = n
+	}
+	if _, ok := r.PostForm["turn"]; ok {
+		n, ok := formInt(r, "turn")
+		if !ok || !slices.Contains(store.TurnTimerOptions, n) {
+			return base, bad
+		}
+		cfg.TurnTimerSeconds = n
 	}
 	_, hasPenalty := r.PostForm["penalty"]
 	_, hasPresent := r.PostForm["penalty_present"]
@@ -272,7 +286,7 @@ func (s *Server) handleCreateRoom(w http.ResponseWriter, r *http.Request) {
 	}
 	sess := sessionFrom(r)
 	for range 10 {
-		room, _, err := s.st.CreateRoom(r.Context(), newRoomCode(), sess.ID, name, cfg)
+		room, host, err := s.st.CreateRoom(r.Context(), newRoomCode(), sess.ID, name, cfg)
 		if errors.Is(err, store.ErrConflict) {
 			continue
 		}
@@ -285,6 +299,7 @@ func (s *Server) handleCreateRoom(w http.ResponseWriter, r *http.Request) {
 			s.homeError(w, r, msgInternal, "")
 			return
 		}
+		s.applyRememberedAvatar(r, room.ID, host.ID)
 		s.rememberName(w, name)
 		redirect(w, r, "/r/"+room.Code)
 		return
@@ -326,9 +341,10 @@ func (s *Server) handleJoin(w http.ResponseWriter, r *http.Request) {
 		redirect(w, r, "/r/"+room.Code) // ya es miembro
 		return
 	}
-	_, err = s.st.AddPlayer(ctx, room.ID, sess.ID, name, false, engine.MaxPlayers)
+	joined, err := s.st.AddPlayer(ctx, room.ID, sess.ID, name, false, engine.MaxPlayers)
 	switch {
 	case err == nil:
+		s.applyRememberedAvatar(r, room.ID, joined.ID)
 	case errors.Is(err, store.ErrConflict):
 		redirect(w, r, "/r/"+room.Code)
 		return
@@ -386,7 +402,11 @@ func (s *Server) handleRoom(w http.ResponseWriter, r *http.Request) {
 		s.pageError(w, r, err)
 		return
 	}
-	s.renderPage(w, r, http.StatusOK, "room", view.RoomPage{RoomCode: room.Code, MyName: me.Name, Board: board})
+	s.renderPage(w, r, http.StatusOK, "room", view.RoomPage{
+		RoomCode: room.Code, MyName: me.Name, Board: board,
+		Emojis: chatEmojis, Quick: chatQuick,
+		Help: helpData, Avatar: avatarPicker(room.Code, me),
+	})
 	if room.Status == store.RoomPlaying {
 		s.bots.Kick(room.ID) // por si el servidor se reinicio en el turno de un bot
 	}
@@ -631,6 +651,7 @@ func (s *Server) startGame(w http.ResponseWriter, r *http.Request, room store.Ro
 		TimerMinutes:     cfg.MatchTimerMinutes,
 		Rule7Swap:        cfg.Rule7Swap,
 		Rule0Rotate:      cfg.Rule0Rotate,
+		TurnSeconds:      cfg.TurnTimerSeconds,
 		NowMs:            s.nowMs(),
 	}
 	g, evs, err := engine.NewGame(inits, opts, newRNG())
@@ -752,6 +773,10 @@ func (s *Server) act(w http.ResponseWriter, r *http.Request, a engine.Action) {
 		return
 	}
 	s.bots.Kick(room.ID)
+	if m.turnExpired {
+		s.respondBoardFlash(w, r, room.Code, me, msgTurnTimeout)
+		return
+	}
 	s.respondBoard(w, r, room.Code, me)
 }
 

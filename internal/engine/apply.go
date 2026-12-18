@@ -23,6 +23,7 @@ func (g *Game) Apply(seat int, a Action, rng *rand.Rand) ([]Event, error) {
 	if err := g.validate(seat, a); err != nil {
 		return nil, err
 	}
+	prevActor, prevPause := g.Actor(), g.Clock.PausedUntilMs
 	t := &tx{g: g.Clone(), rng: rng, drawn: map[int]int{}}
 	t.g.LastPlay = nil
 	t.g.LastPenalty = nil
@@ -47,6 +48,7 @@ func (g *Game) Apply(seat int, a Action, rng *rand.Rand) ([]Event, error) {
 		t.accuse(seat, a.Target)
 	}
 	t.pauseForDraws()
+	t.g.updateTurnDeadline(prevActor, seat, a.Type, prevPause)
 	*g = *t.g
 	return t.evs, nil
 }

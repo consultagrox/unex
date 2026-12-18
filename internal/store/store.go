@@ -33,6 +33,16 @@ const (
 // TimerOptions son los unicos valores validos de MatchTimerMinutes (0 = sin limite).
 var TimerOptions = []int{0, 5, 10, 15, 20}
 
+// TurnTimerOptions son los unicos valores validos de TurnTimerSeconds (0 =
+// sin limite por turno).
+var TurnTimerOptions = []int{0, 15, 30, 60}
+
+// DefaultTurnTimer es el tiempo por turno de una sala nueva (segundos).
+const DefaultTurnTimer = 30
+
+// MaxChatText es el largo maximo de un mensaje de chat, en caracteres.
+const MaxChatText = 200
+
 // RoomConfig es la configuracion de sala elegida por el host.
 type RoomConfig struct {
 	GameMode          string // ModeClassic | ModeNoMercy
@@ -40,11 +50,12 @@ type RoomConfig struct {
 	OutOfTurnPenalty  bool   // castigo por tirar fuera de turno
 	Rule7Swap         bool   // v4: regla opcional 7 intercambia mano (default false)
 	Rule0Rotate       bool   // v4: regla opcional 0 rota manos (default false)
+	TurnTimerSeconds  int    // v5: uno de TurnTimerOptions (0 = sin limite por turno)
 }
 
 // DefaultRoomConfig devuelve la configuracion por defecto.
 func DefaultRoomConfig() RoomConfig {
-	return RoomConfig{GameMode: DefaultMode, MatchTimerMinutes: DefaultTimer, OutOfTurnPenalty: true}
+	return RoomConfig{GameMode: DefaultMode, MatchTimerMinutes: DefaultTimer, OutOfTurnPenalty: true, TurnTimerSeconds: DefaultTurnTimer}
 }
 
 // ClockState es el espejo en columnas del reloj de partida (la verdad vive en
@@ -101,6 +112,9 @@ type Player struct {
 	IsBot     bool
 	Seat      int
 	CreatedAt time.Time
+	// v6: avatar (claves de la lista de la web; vacio = por defecto).
+	AvatarIcon  string
+	AvatarColor string
 }
 
 // Game es una partida de una sala. State es el JSON opaco del engine.
@@ -131,6 +145,17 @@ type GameEvent struct {
 	Seq       int64 // 1..N por partida, sin huecos
 	Type      string
 	Seat      int
+	Text      string
+	CreatedAt time.Time
+}
+
+// ChatMessage es un mensaje del chat de una sala (v5).
+type ChatMessage struct {
+	ID        int64 // creciente por BD: el cliente deduplica por ID
+	RoomID    int64
+	PlayerID  int64
+	Seat      int
+	Name      string
 	Text      string
 	CreatedAt time.Time
 }
@@ -171,6 +196,10 @@ type Store interface {
 	AddPlayer(ctx context.Context, roomID int64, sessionID int64, name string, isBot bool, maxPlayers int) (Player, error)
 	ListPlayers(ctx context.Context, roomID int64) ([]Player, error) // ordenado por Seat
 	GetPlayerBySession(ctx context.Context, roomID int64, sessionID int64) (Player, error)
+	// SetPlayerAvatar cambia el avatar de un jugador de la sala (claves de
+	// a lo sumo 16 caracteres ASCII; la web valida contra su lista).
+	// Jugador inexistente o de otra sala -> ErrNotFound.
+	SetPlayerAvatar(ctx context.Context, roomID, playerID int64, icon, color string) error
 
 	// Partidas.
 	// StartGame inserta una partida nueva con su estado inicial y eventos, y
@@ -189,8 +218,20 @@ type Store interface {
 	// ListTimedGames devuelve las partidas en curso (status playing) con reloj
 	// activo (remaining_ms no NULL), para el vigilante de tiempo de la web.
 	ListTimedGames(ctx context.Context) ([]Game, error)
+	// ListPlayingGames devuelve todas las partidas en curso (v5: el vigilante
+	// revisa ademas el temporizador de turno, que vive en el estado JSON).
+	ListPlayingGames(ctx context.Context) ([]Game, error)
 	// ListRecentEvents devuelve los ultimos limit eventos en orden ascendente de Seq.
 	ListRecentEvents(ctx context.Context, gameID int64, limit int) ([]GameEvent, error)
+
+	// Chat (v5).
+	// AddChatMessage guarda un mensaje del jugador (texto ya validado por la
+	// web: 1..MaxChatText caracteres). Jugador inexistente o de otra sala ->
+	// ErrNotFound.
+	AddChatMessage(ctx context.Context, roomID, playerID int64, text string) (ChatMessage, error)
+	// ListChatMessages devuelve, en orden ascendente de ID, los mensajes de la
+	// sala con ID > afterID; si hay mas de limit, los ultimos limit.
+	ListChatMessages(ctx context.Context, roomID, afterID int64, limit int) ([]ChatMessage, error)
 
 	Close() error
 }

@@ -612,6 +612,10 @@ func TestSSE(t *testing.T) {
 	if ev != "board" || len(data) == 0 || !strings.Contains(strings.Join(data, "\n"), "Alice") {
 		t.Fatalf("primer evento: %q %q", ev, data)
 	}
+	// v5: luego llega el historial del chat (vacio).
+	if ev, data = readEvent(t, br); ev != "chat" || strings.Join(data, "") != "" {
+		t.Fatalf("evento de chat inicial: %q %q", ev, data)
+	}
 
 	// Un cambio de otro jugador dispara un nuevo board.
 	b.join("Bob", code)

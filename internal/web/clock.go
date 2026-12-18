@@ -20,11 +20,15 @@ var errClockNotDue = errors.New("web: el reloj aun no llego a cero")
 type mutation struct {
 	nowMs int64
 	// step aplica la accion sobre el estado ya asentado por Tick. nil = solo
-	// Tick (vigilante): si el tiempo no se acabo, devuelve errClockNotDue.
+	// Tick y vencimiento de turno (vigilante): si no vencio nada, devuelve
+	// errClockNotDue.
 	step func(g *engine.Game) ([]engine.Event, error)
 	// timeUp queda en true si la partida termino por tiempo en el Tick
 	// previo a la accion (la accion no se aplico).
 	timeUp bool
+	// turnExpired queda en true si vencio el tiempo del turno del Actor
+	// antes de la accion (v5): se aplico el castigo y la accion no.
+	turnExpired bool
 }
 
 // mutateFunc adapta la mutacion a store.MutateFunc: deserializa el estado
@@ -34,6 +38,7 @@ type mutation struct {
 func (m *mutation) mutateFunc() store.MutateFunc {
 	return func(state []byte) (store.MutateResult, error) {
 		m.timeUp = false
+		m.turnExpired = false
 		var g engine.Game
 		if err := json.Unmarshal(state, &g); err != nil {
 			return store.MutateResult{}, fmt.Errorf("web: estado de partida corrupto: %w", err)
@@ -44,6 +49,15 @@ func (m *mutation) mutateFunc() store.MutateFunc {
 		case !wasFinished && g.Phase == engine.PhaseFinished:
 			// Se acabo el tiempo: se guarda el fin de partida y la accion no se aplica.
 			m.timeUp = true
+		case g.TurnExpired(g.Clock.RefMs):
+			// Vencio el turno del Actor: se guarda el castigo y la accion
+			// (si la habia) no se aplica; quien la pidio vuelve a intentar.
+			more, ok := g.ExpireTurn(newRNG())
+			if !ok {
+				return store.MutateResult{}, errClockNotDue
+			}
+			m.turnExpired = true
+			evs = append(evs, more...)
 		case m.step == nil:
 			return store.MutateResult{}, errClockNotDue
 		default:
@@ -82,8 +96,8 @@ func clockState(g *engine.Game) store.ClockState {
 	}
 }
 
-// watchClocks es el vigilante del reloj de partida: cada interval revisa las
-// partidas en curso con reloj y termina las que llegaron a cero.
+// watchClocks es el vigilante del reloj: cada interval revisa las partidas
+// en curso, termina las que llegaron a cero y vence los turnos agotados.
 func (s *Server) watchClocks(interval time.Duration) {
 	defer s.watchWG.Done()
 	t := time.NewTicker(interval)
@@ -99,9 +113,10 @@ func (s *Server) watchClocks(interval time.Duration) {
 }
 
 // checkClocks hace una pasada del vigilante. Devuelve cuantas partidas
-// termino por tiempo. Registra los errores en el log (nunca entra en panico).
+// cambio (fin por tiempo o turno vencido). Registra los errores en el log
+// (nunca entra en panico).
 func (s *Server) checkClocks(ctx context.Context) int {
-	games, err := s.st.ListTimedGames(ctx)
+	games, err := s.st.ListPlayingGames(ctx)
 	if err != nil {
 		if ctx.Err() == nil {
 			s.log.Printf("web: vigilante de reloj: %v", err)
@@ -119,7 +134,10 @@ func (s *Server) checkClocks(ctx context.Context) int {
 			continue
 		}
 		now := s.nowMs()
-		if g.Phase == engine.PhaseFinished || g.RemainingMs(now) > 0 {
+		if g.Phase == engine.PhaseFinished {
+			continue
+		}
+		if timeOver := g.Clock.Enabled && g.RemainingMs(now) <= 0; !timeOver && !g.TurnExpired(now) {
 			continue
 		}
 		m := &mutation{nowMs: now}
@@ -135,6 +153,7 @@ func (s *Server) checkClocks(ctx context.Context) int {
 		}
 		ended++
 		s.hub.Notify(game.RoomID)
+		s.bots.Kick(game.RoomID) // si el turno paso a un bot, que juegue
 	}
 	return ended
 }

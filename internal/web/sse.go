@@ -7,12 +7,16 @@ import (
 	"time"
 
 	"avalancha/internal/store"
+	"avalancha/internal/view"
 )
 
 const ssePingEvery = 20 * time.Second
 
 // handleEvents es el stream SSE de una sala. Envia un "board" inicial y luego
-// uno nuevo, personalizado para este jugador, en cada senal del hub.
+// uno nuevo, personalizado para este jugador, en cada senal del hub. Ademas
+// (v5) envia el chat: al conectar los ultimos chatHistory mensajes y luego
+// los nuevos en cada senal del hub de chat (evento "chat"; el cliente
+// descarta los repetidos por data-id).
 func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 	room, me, ok := s.member(w, r)
 	if !ok {
@@ -22,6 +26,8 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 	// Suscribirse antes del primer render para no perder cambios.
 	ch, cancel := s.hub.Subscribe(room.ID)
 	defer cancel()
+	chatCh, cancelChat := s.chat.Subscribe(room.ID)
+	defer cancelChat()
 
 	rc := http.NewResponseController(w)
 	_ = rc.SetWriteDeadline(time.Time{}) // sin limite de escritura para el stream
@@ -58,7 +64,44 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 		return rc.Flush() == nil
 	}
 
-	if !send() {
+	var lastChat int64
+	// sendChat envia los mensajes nuevos. El primer envio sale aunque no
+	// haya mensajes: le indica al cliente que ya tiene el historial.
+	sendChat := func(initial bool) bool {
+		msgs, err := s.st.ListChatMessages(ctx, room.ID, lastChat, chatHistory)
+		if err != nil {
+			if ctx.Err() == nil {
+				s.log.Printf("web: sse chat sala %s: %v", room.Code, err)
+			}
+			return ctx.Err() == nil
+		}
+		if len(msgs) == 0 && !initial {
+			return true
+		}
+		if len(msgs) > 0 {
+			lastChat = msgs[len(msgs)-1].ID
+		}
+		var avs map[int64]view.Avatar
+		if len(msgs) > 0 {
+			if players, err := s.st.ListPlayers(ctx, room.ID); err == nil {
+				avs = make(map[int64]view.Avatar, len(players))
+				for _, p := range players {
+					avs[p.ID] = avatarFor(p)
+				}
+			}
+		}
+		body, err := s.render("chatmsgs", view.ChatBatch{Messages: viewChat(msgs, me.ID, avs)})
+		if err != nil {
+			s.log.Printf("web: sse chat sala %s: %v", room.Code, err)
+			return true
+		}
+		if err := writeSSE(w, "chat", body); err != nil {
+			return false
+		}
+		return rc.Flush() == nil
+	}
+
+	if !send() || !sendChat(true) {
 		return
 	}
 	if room.Status == store.RoomPlaying {
@@ -75,6 +118,10 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 			return
 		case <-ch:
 			if !send() {
+				return
+			}
+		case <-chatCh:
+			if !sendChat(false) {
 				return
 			}
 		case <-ping.C:

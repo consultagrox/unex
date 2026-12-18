@@ -42,7 +42,10 @@ type Server struct {
 	tmpl   *template.Template
 	static http.Handler
 	hub    *hub
+	chat   *hub // v5: senales de mensajes de chat nuevos por sala
 	bots   *botRunner
+
+	chatRate *chatLimiter
 
 	ctx       context.Context // se cancela en Close: corta SSE, bots y vigilante
 	cancel    context.CancelFunc
@@ -51,7 +54,7 @@ type Server struct {
 }
 
 // Plantillas obligatorias (contrato docs/ARQUITECTURA.md).
-var requiredTemplates = []string{"home", "room", "board", "lobby", "table", "flash"}
+var requiredTemplates = []string{"home", "room", "board", "lobby", "table", "flash", "chatmsgs", "help", "helpbtn", "avatarpick"}
 
 // templateFuncs son las funciones disponibles en las plantillas:
 //
@@ -117,8 +120,11 @@ func NewServer(st store.Store, opts Options) (*Server, error) {
 		tmpl:   tmpl,
 		static: http.StripPrefix("/static/", http.FileServerFS(staticFS)),
 		hub:    newHub(),
+		chat:   newHub(),
 		ctx:    ctx,
 		cancel: cancel,
+
+		chatRate: newChatLimiter(),
 	}
 	s.bots = newBotRunner(s)
 	if opts.ClockInterval > 0 {
@@ -166,6 +172,8 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("POST /r/{code}/pass", page(s.handlePass))
 	mux.Handle("POST /r/{code}/call", page(s.handleCall))
 	mux.Handle("POST /r/{code}/accuse", page(s.handleAccuse))
+	mux.Handle("POST /r/{code}/chat", page(s.handleChat))
+	mux.Handle("POST /r/{code}/avatar", page(s.handleAvatar))
 
 	return s.securityHeaders(s.checkOrigin(mux))
 }

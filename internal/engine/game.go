@@ -49,6 +49,10 @@ func NewGame(players []PlayerInit, opts Options, rng *rand.Rand) (*Game, []Event
 		Clock:            Clock{RefMs: opts.NowMs},
 		House:            &HouseRules{Rule7Swap: opts.Rule7Swap, Rule0Rotate: opts.Rule0Rotate},
 	}
+	if opts.TurnSeconds > 0 {
+		g.TurnMs = int64(opts.TurnSeconds) * 1000
+		g.TurnDeadlineMs = opts.NowMs + g.TurnMs
+	}
 	if opts.TimerMinutes > 0 {
 		g.Clock.Enabled = true
 		g.Clock.RemainingMs = int64(opts.TimerMinutes) * 60000
@@ -307,3 +311,21 @@ func cardsText(n int) string {
 	}
 	return strconv.Itoa(n) + " cartas"
 }
+
+// NextAlive devuelve el siguiente asiento vivo despues de seat en el sentido
+// dir (+1 o -1). Si no hay otro vivo devuelve seat. Lo usa la web para
+// describir el efecto de una carta ("Beto pierde el turno").
+func (g *Game) NextAlive(seat, dir int) int {
+	if !g.validSeat(seat) {
+		return seat
+	}
+	if dir >= 0 {
+		dir = 1
+	} else {
+		dir = -1
+	}
+	return g.nextAlive(seat, dir)
+}
+
+// PlayerName devuelve el nombre del asiento ("?" si no existe).
+func (g *Game) PlayerName(seat int) string { return g.name(seat) }

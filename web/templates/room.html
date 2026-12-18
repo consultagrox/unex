@@ -8,22 +8,56 @@
 <meta name="theme-color" content="#dfeaf6">
 <meta name="htmx-config" content='{"allowEval":false,"responseHandling":[{"code":"204","swap":false},{"code":"[23]..","swap":true},{"code":"[45]..","swap":true,"error":true,"target":"#flash"}]}'>
 <title>Avalancha - Sala {{.RoomCode}}</title>
-<link rel="stylesheet" href="/static/app.css?v=4">
+<link rel="stylesheet" href="/static/app.css?v=6">
 <script src="/static/htmx.min.js"></script>
 <script src="/static/sse.js"></script>
-<script src="/static/app.js?v=4" defer></script>
-<script src="/static/anim.js?v=4" defer></script>
+<script src="/static/app.js?v=6" defer></script>
+<script src="/static/anim.js?v=6" defer></script>
+<script src="/static/sound.js?v=6" defer></script>
+<script src="/static/live.js?v=6" defer></script>
+<script src="/static/help.js?v=6" defer></script>
 </head>
-<body class="page-room">
+<body class="page-room" hx-ext="sse" sse-connect="/r/{{.RoomCode}}/events">
 <header class="topbar">
-<a class="brand" href="/" aria-label="Avalancha, volver al inicio"><span class="brand-peak" aria-hidden="true"></span>AVALANCHA</a>
+<a class="brand" href="/" aria-label="Avalancha, volver al inicio"><span class="brand-peak" aria-hidden="true"></span><span class="brand-word">AVALANCHA</span></a>
 <span class="topbar-room">Sala <strong>{{.RoomCode}}</strong></span>
-<span class="topbar-me" title="Tu nombre">{{.MyName}}</span>
+{{with .Avatar}}<button type="button" class="topbar-me" data-dlg-open="avatar-dlg" aria-haspopup="dialog" title="Personalizar tu avatar"><span class="seat-av me-av av-{{.Seat}}{{with .Av.Color}} avc-{{.}}{{end}}" data-my-av data-initial="{{if .Name}}{{slice .Name 0 1}}{{end}}" data-seat="{{.Seat}}" aria-hidden="true">{{template "avtxt" .}}</span><span class="topbar-name">{{.Name}}</span><span class="sr-only">: personalizar avatar</span></button>{{end}}
+{{template "soundtools"}}
+{{template "helpbtn"}}
+<button type="button" class="tool-btn chat-toggle" data-chat-toggle aria-expanded="false" aria-controls="chat" title="Chat de la sala" aria-label="Abrir el chat"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M4 4.5h16a1.5 1.5 0 0 1 1.5 1.5v10a1.5 1.5 0 0 1-1.5 1.5H10l-5 4v-4H4A1.5 1.5 0 0 1 2.5 16V6A1.5 1.5 0 0 1 4 4.5z"/><path d="M7 9.5h10M7 13h6" stroke-linecap="round"/></svg><span class="chat-unread" hidden>0</span></button>
 </header>
 <div id="flash" role="alert" aria-live="assertive"></div>
-<main id="board" hx-ext="sse" sse-connect="/r/{{.RoomCode}}/events" sse-swap="board">
+<main id="board" sse-swap="board">
 {{template "board" .Board}}
 </main>
+{{template "chat" .}}
+{{template "help" .Help}}
+{{template "avatarpick" .Avatar}}
+<div id="card-tip" class="card-tip" role="tooltip" hidden></div>
 </body>
 </html>
 {{end}}
+
+{{/* soundtools: botones de musica ambiente y efectos (sound.js guarda la
+     preferencia en localStorage y actualiza aria-pressed). */}}
+{{define "soundtools"}}<button type="button" class="tool-btn" data-sound="music" aria-pressed="true" title="Musica ambiente" aria-label="Musica ambiente"><svg class="ico-on" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5.5l11-2V16"/><circle cx="6.5" cy="18" r="2.5" fill="currentColor"/><circle cx="17.5" cy="16" r="2.5" fill="currentColor"/></svg><svg class="ico-off" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5.5l11-2V16"/><circle cx="6.5" cy="18" r="2.5" fill="currentColor"/><circle cx="17.5" cy="16" r="2.5" fill="currentColor"/><path d="M3 3l18 18"/></svg></button>
+<button type="button" class="tool-btn" data-sound="sfx" aria-pressed="true" title="Efectos de sonido" aria-label="Efectos de sonido"><svg class="ico-on" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L13 5v14l-5.5-4.5H4z" fill="currentColor"/><path d="M16.5 9a4.5 4.5 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/></svg><svg class="ico-off" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L13 5v14l-5.5-4.5H4z" fill="currentColor"/><path d="M17 9.5l5 5M22 9.5l-5 5"/></svg></button>{{end}}
+
+{{/* chat: panel del chat de la sala (v5, dato view.RoomPage). La lista se
+     llena por SSE (evento "chat", plantilla chatmsgs); live.js la abre y
+     cierra, cuenta no leidos y descarta repetidos. */}}
+{{define "chat"}}<aside id="chat" class="chat" aria-labelledby="h-chat" hidden>
+<div class="chat-head"><h2 class="chat-title" id="h-chat">Chat de la sala</h2><button type="button" class="btn btn-ghost btn-small" data-chat-close>Cerrar</button></div>
+<ol id="chat-list" class="chat-list" sse-swap="chat" hx-swap="beforeend" aria-live="polite"></ol>
+<form class="chat-quick" hx-post="/r/{{.RoomCode}}/chat" hx-swap="none" aria-label="Reacciones rapidas">{{range .Quick}}<button type="submit" class="quick-btn" name="text" value="{{.}}">{{.}}</button>{{end}}</form>
+<div id="emoji-pick" class="emoji-pick" role="group" aria-label="Emojis" hidden>{{range .Emojis}}<button type="button" class="emoji-btn" data-emoji="{{.}}">{{.}}</button>{{end}}</div>
+<form id="chat-form" class="chat-form" hx-post="/r/{{.RoomCode}}/chat" hx-swap="none" autocomplete="off">
+<button type="button" class="emoji-toggle" data-emoji-toggle aria-expanded="false" aria-controls="emoji-pick" title="Emojis" aria-label="Emojis">&#x1F60A;</button>
+<input id="chat-input" class="chat-input" name="text" maxlength="200" placeholder="Escribe un mensaje" enterkeyhint="send" autocomplete="off" aria-label="Mensaje" required>
+<button type="submit" class="btn btn-accent chat-send">Enviar</button>
+</form>
+</aside>{{end}}
+
+{{/* chatmsgs: mensajes del chat (dato view.ChatBatch), uno por <li>. */}}
+{{define "chatmsgs"}}{{range .Messages}}<li class="chat-msg{{if .IsMe}} is-me{{end}}{{if .Emoji}} is-emoji{{end}}" data-id="{{.ID}}"{{if .IsMe}} data-me="1"{{end}}><span class="chat-av av-{{.Seat}}{{with .Av.Color}} avc-{{.}}{{end}}" aria-hidden="true">{{template "avtxt" .}}</span><div class="chat-body"><span class="chat-meta"><strong class="chat-name">{{.Name}}</strong> <time class="chat-time" data-ts="{{.AtMs}}">{{.AtText}}</time></span><p class="chat-text">{{.Text}}</p></div></li>
+{{end}}{{end}}

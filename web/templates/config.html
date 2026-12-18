@@ -1,8 +1,8 @@
 {{/* Campos de configuracion de sala, compartidos por el formulario de crear
      sala (home, dato view.Home) y el de la sala de espera (dato
-     view.RoomConfig). Ambos tienen ModeOptions, TimerOptions,
+     view.RoomConfig). Ambos tienen ModeOptions, TimerOptions, TurnOptions,
      OutOfTurnPenalty, Rule7Swap y Rule0Rotate. Nombres de campo: mode,
-     timer, penalty, penalty_present (indica que el checkbox venia en el
+     timer, turn, penalty, penalty_present (indica que el checkbox venia en el
      formulario), rule7, rule0 y rules_present (idem para las reglas). */}}
 {{define "configfields"}}<fieldset class="cfg-group">
 <legend class="cfg-legend">Modo de juego</legend>
@@ -18,6 +18,13 @@
 <div class="chips">
 {{range .TimerOptions}}<label class="chip"><input class="chip-input" id="cfg-timer-{{.Value}}" type="radio" name="timer" value="{{.Value}}"{{if .Selected}} checked{{end}}><span class="chip-face">{{.Label}}</span></label>
 {{end}}</div>
+</fieldset>
+<fieldset class="cfg-group">
+<legend class="cfg-legend">Tiempo por turno</legend>
+<div class="chips">
+{{range .TurnOptions}}<label class="chip"><input class="chip-input" id="cfg-turn-{{.Value}}" type="radio" name="turn" value="{{.Value}}"{{if .Selected}} checked{{end}}><span class="chip-face">{{.Label}}</span></label>
+{{end}}</div>
+<p class="cfg-note">Si se agota, el turno pasa al siguiente y robas 1 carta de castigo.</p>
 </fieldset>
 <input type="hidden" name="penalty_present" value="1">
 <label class="switch"><input class="switch-input" id="cfg-penalty" type="checkbox" name="penalty" value="1"{{if .OutOfTurnPenalty}} checked{{end}}><span class="switch-track" aria-hidden="true"></span><span class="switch-text"><strong>Castigo por precoz</strong><span>Tirar fuera de turno: carta devuelta y +2</span></span></label>
@@ -37,8 +44,12 @@
 {{define "configsummary"}}<ul class="cfg-chips" aria-hidden="true">
 <li class="cfg-chip cfg-chip-{{.Mode}}">{{template "modeicon" .Mode}}{{.ModeLabel}}</li>
 <li class="cfg-chip"><svg viewBox="0 0 24 24" focusable="false" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="13" r="8.5"/><path d="M12 8.5V13l3 2M9.5 2h5"/></svg>{{.TimerLabel}}</li>
+<li class="cfg-chip{{if eq .TurnSeconds 0}} is-off{{end}}">{{template "hourglass"}}{{if gt .TurnSeconds 0}}Turno {{.TurnLabel}}{{else}}Turno sin limite{{end}}</li>
 <li class="cfg-chip{{if not .OutOfTurnPenalty}} is-off{{end}}"><svg viewBox="0 0 24 24" focusable="false"><path d="M13.5 1.5 4 13.5h6.5L9 22.5l10-12.5h-6.5z" fill="currentColor"/></svg>{{if .OutOfTurnPenalty}}Precoz +2{{else}}Sin castigo{{end}}</li>
 <li class="cfg-chip{{if gt .MercyLimit 0}} is-danger{{end}}"><svg viewBox="0 0 24 24" focusable="false" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><rect x="4" y="3" width="11" height="15" rx="2"/><rect x="9" y="6" width="11" height="15" rx="2" fill="currentColor" fill-opacity=".25"/></svg>{{if gt .MercyLimit 0}}Limite {{.MercyLimit}} cartas{{else}}Sin eliminacion{{end}}</li>
 {{if .Rule7Swap}}<li class="cfg-chip cfg-chip-rule"><span class="badge badge-rule">7 intercambia</span></li>{{end}}
 {{if .Rule0Rotate}}<li class="cfg-chip cfg-chip-rule"><span class="badge badge-rule">0 rota</span></li>{{end}}
 </ul>{{end}}
+
+{{/* hourglass: icono del tiempo por turno (v5). */}}
+{{define "hourglass"}}<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2.5h12M6 21.5h12M7.5 2.5c0 5 9 6.5 9 9.5s-9 4.5-9 9.5M16.5 2.5c0 5-9 6.5-9 9.5s9 4.5 9 9.5"/><path d="M9.5 19.5 12 17l2.5 2.5z" fill="currentColor"/></svg>{{end}}

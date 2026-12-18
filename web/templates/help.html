@@ -1,0 +1,53 @@
+{{/* v6: ayuda de cartas y selector de avatar. Los dos son <dialog>
+     nativos que abre help.js (showModal: foco atrapado y Escape cierra). */}}
+
+{{/* helpbtn: boton "?" de la barra superior (tambien la tecla "?"). */}}
+{{define "helpbtn"}}<button type="button" class="tool-btn help-btn" data-dlg-open="help-dlg" aria-haspopup="dialog" aria-keyshortcuts="?" title="Ayuda: que hace cada carta" aria-label="Ayuda: que hace cada carta"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M9.2 9.3a2.9 2.9 0 0 1 5.6 1c0 1.9-2.8 2.4-2.8 4.2"/><circle cx="12" cy="17.6" r=".6" fill="currentColor"/></svg></button>{{end}}
+
+{{/* help: panel de ayuda (dato view.Help). Las pestanas filtran por modo:
+     cada entrada lleva data-modes = all | classic | no_mercy | house. */}}
+{{define "help"}}<dialog id="help-dlg" class="dlg dlg-help" aria-labelledby="h-help">
+<div class="dlg-head"><h2 id="h-help" class="dlg-title">Ayuda</h2><button type="button" class="btn btn-ghost btn-small" data-dlg-close>Cerrar</button></div>
+<div class="dlg-body">
+<p class="help-intro">Gana quien se queda sin cartas. En tu turno juega una carta del <strong>mismo color</strong>, el <strong>mismo numero</strong> o el <strong>mismo simbolo</strong> que la de arriba, o un comodin. Si no puedes, roba. En tu turno, pasa el puntero (o manten pulsada) una carta para ver que hara.</p>
+<div class="help-tabs" role="group" aria-label="Mostrar cartas del modo">
+<button type="button" class="help-tab" data-help-filter="all" aria-pressed="true">Todas</button>
+<button type="button" class="help-tab" data-help-filter="classic" aria-pressed="false">Clasico</button>
+<button type="button" class="help-tab" data-help-filter="no_mercy" aria-pressed="false">Extremo</button>
+</div>
+<h3 class="help-h">Cartas</h3>
+<ul class="help-cards">
+{{range .Cards}}<li class="help-card" data-modes="{{.Modes}}"><span class="card c-{{.Card.Color}} k-{{.Card.Kind}} card-help" aria-hidden="true">{{template "cardface" .Card}}</span><div class="help-txt"><h4 class="help-name">{{.Title}} <span class="help-tag help-tag-{{.Modes}}">{{.ModeTag}}</span></h4><p>{{.Text}}</p></div></li>
+{{end}}</ul>
+<h3 class="help-h">Reglas clave</h3>
+<ul class="help-rules">
+<li><strong>Acumular robos:</strong> en Clasico puedes responder un robo con cualquier otra carta de robo; en Extremo solo con una de valor igual o mayor. Si no apilas, robas todo el acumulado y pierdes el turno.</li>
+<li><strong>ULTIMA:</strong> cuando te queda 1 carta (o al jugar la penultima) pulsa ULTIMA. Si no lo haces, cualquiera puede acusarte y robas 2.</li>
+<li><strong>Tiempo por turno:</strong> si se acaba tu tiempo, el turno pasa al siguiente y robas 1 carta de castigo.</li>
+<li><strong>Precoz:</strong> si la sala lo activa, tirar una carta fuera de tu turno te la devuelve y robas 2.</li>
+<li><strong>Piedad (Extremo):</strong> si llegas a 30 cartas quedas eliminado.</li>
+</ul>
+<h3 class="help-h">Atajos de teclado</h3>
+<ul class="help-keys">
+<li><kbd>D</kbd> robar</li><li><kbd>P</kbd> pasar</li><li><kbd>U</kbd> ULTIMA</li><li><kbd>M</kbd> musica</li><li><kbd>?</kbd> ayuda</li><li><kbd>Esc</kbd> cerrar</li>
+</ul>
+</div>
+</dialog>{{end}}
+
+{{/* avatarpick: selector del avatar propio (dato view.AvatarPicker). Cada
+     cambio se envia solo (hx-trigger=change) y llega a todos por SSE. */}}
+{{define "avatarpick"}}<dialog id="avatar-dlg" class="dlg dlg-avatar" aria-labelledby="h-avatar">
+<div class="dlg-head"><h2 id="h-avatar" class="dlg-title">Tu avatar</h2><button type="button" class="btn btn-ghost btn-small" data-dlg-close>Listo</button></div>
+<form class="dlg-body av-form" hx-post="/r/{{.RoomCode}}/avatar" hx-trigger="change" hx-sync="this:replace" hx-swap="none">
+<div class="av-preview"><span class="seat-av av-{{.Seat}}{{with .Av.Color}} avc-{{.}}{{end}}" data-my-av data-initial="{{if .Name}}{{slice .Name 0 1}}{{end}}" data-seat="{{.Seat}}" aria-hidden="true">{{template "avtxt" .}}</span><strong class="av-name">{{.Name}}</strong></div>
+<fieldset class="av-set">
+<legend>Icono</legend>
+<div class="av-grid">{{range .Icons}}<label class="av-opt" title="{{.Label}}"><input type="radio" name="icon" value="{{.Key}}" data-emoji="{{.Emoji}}"{{if .Selected}} checked{{end}}><span class="av-chip{{if not .Emoji}} is-txt{{end}}" aria-hidden="true">{{if .Emoji}}{{.Emoji}}{{else}}Aa{{end}}</span><span class="sr-only">{{.Label}}</span></label>{{end}}</div>
+</fieldset>
+<fieldset class="av-set">
+<legend>Color</legend>
+<div class="av-grid av-grid-colors">{{range .Colors}}<label class="av-opt" title="{{.Label}}"><input type="radio" name="color" value="{{.Key}}"{{if .Selected}} checked{{end}}><span class="av-swatch av-{{$.Seat}}{{with .Key}} avc-{{.}}{{end}}" aria-hidden="true"></span><span class="sr-only">{{.Label}}</span></label>{{end}}</div>
+</fieldset>
+<p class="hint">Se guarda al instante y lo ven todos. Tambien se usa en tus proximas salas.</p>
+</form>
+</dialog>{{end}}

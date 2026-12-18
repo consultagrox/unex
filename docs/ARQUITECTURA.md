@@ -141,6 +141,8 @@ Cookie `avs` HttpOnly, SameSite=Lax, Path=/, token aleatorio 32 bytes
 | POST `/r/{code}/pass` | | actor | fragmento `board` |
 | POST `/r/{code}/call` | | jugador | fragmento `board` |
 | POST `/r/{code}/accuse` | `target` | jugador | fragmento `board` |
+| POST `/r/{code}/chat` | `text` | jugador | 204 (el mensaje llega por SSE) o `flash` |
+| POST `/r/{code}/avatar` | `icon`, `color` | jugador | v6: 204 (el cambio llega por SSE) o `flash` |
 | GET `/static/*` | | todos | embebidos |
 
 Errores de accion: HTTP 200 con `HX-Retarget: #flash` y `HX-Reswap: innerHTML`,
@@ -157,6 +159,11 @@ cuerpo = plantilla `flash` (dato: string). Los botones de accion usan
 | `lobby` | `*view.Lobby` | sala de espera |
 | `table` | `*view.Table` | mesa, incluye modales segun flags |
 | `flash` | `string` | mensaje de error |
+| `chatmsgs` | `view.ChatBatch` | v5: mensajes del chat, un `<li>` por mensaje |
+| `chat`, `soundtools`, `hourglass` | varios | v5: panel de chat, botones de sonido, icono |
+| `help`, `helpbtn` | `view.Help` / - | v6: dialogo de ayuda y su boton |
+| `avatarpick` | `view.AvatarPicker` | v6: dialogo del avatar propio |
+| `avtxt` | `view.Seat`, `view.LobbyPlayer`, `view.ChatMessage` | v6: contenido de un avatar (emoji o inicial) |
 
 ### SSE
 
@@ -370,3 +377,89 @@ con avatar de iniciales, contador y barra hacia el limite); jugador propio
 abajo; historial en un drawer colapsable. Diseno de cartas sin cambios.
 Anclas de animacion obligatorias se mantienen: `li.opp[data-seat]`, `#deck`,
 `#discard-top[data-top-card]`, `.hand[data-seat]`, `#anim-meta`.
+
+## v5: tiempo por turno, sonido y chat
+
+### Tiempo por turno (engine/turn.go)
+
+- `rooms.turn_timer_seconds` IN (0, 15, 30, 60), default 30 (migracion 004).
+  Formulario: `turn`. `engine.Options.TurnSeconds` -> `Game.TurnMs` y
+  `Game.TurnDeadlineMs` (unix ms). `TurnMs == 0` (estados viejos) = apagado.
+- `Apply` ajusta el plazo: plazo nuevo `max(RefMs, PausedUntilMs) + TurnMs` si
+  cambio el Actor o si el Actor hizo una accion de turno (play, draw, pass,
+  choose_color, choose_swap) y sigue siendolo; si no (acusar, cantar, precoz
+  de otro), el plazo se corre lo que crecio la pausa de animacion.
+- `ExpireTurn(rng)` (usa `Clock.RefMs`, llamar tras `Tick`): evento
+  `turn_timeout`, el Actor roba `TurnTimeoutPenal` (1) y pierde el turno;
+  con acumulado roba acumulado + 1; en choose_color se asigna su color mas
+  frecuente; en choose_swap no intercambia; en roulette elige un color al
+  azar y revela. Piedad aplica en todos los robos.
+- Web: `mutation.mutateFunc` llama `ExpireTurn` despues de `Tick`; si vencio,
+  guarda el castigo y NO aplica la accion pedida (`turnExpired`, flash "Se
+  acabo el tiempo del turno"). El vigilante (`checkClocks`) recorre
+  `ListPlayingGames` cada segundo, vence turnos y patea a los bots.
+- Vista: `Table.TurnTimerOn/TurnMs/TurnLeftMs/TurnDeadlineMs`; alerta
+  `turn_timeout`. `live.js` interpola la cuenta y pinta el anillo `--tp` en
+  `.is-actor .seat-av`.
+
+### Chat
+
+- Tabla `chat_messages (id, room_id, player_id, seat, name, text, created_at)`,
+  `text` 1..200 caracteres UTF-8. Store: `AddChatMessage`, `ListChatMessages`.
+- `POST /r/{code}/chat`: miembro; texto saneado (sin controles ni bidi,
+  espacios colapsados); cubeta de 5 mensajes que recupera 1 por segundo.
+- SSE: un segundo hub (`Server.chat`) por sala. Al conectar se envia un
+  evento `chat` con el historial (ultimos 50, aunque este vacio); luego solo
+  los mensajes con ID mayor al ultimo enviado. Cada conexion renderiza su
+  lista (marca `is-me`). El cliente descarta IDs repetidos.
+- `sse-connect` paso de `#board` a `<body>`: `#board` (`sse-swap="board"`) y
+  `#chat-list` (`sse-swap="chat"`, `hx-swap="beforeend"`) comparten la conexion.
+
+### Sonido (web/static/sound.js)
+
+Web Audio sintetizado, sin archivos. `window.AvSound.play(nombre)`:
+`shuffle`, `turn`, `tick`, `timeout`, `chat`. Musica generativa con
+programador adelantado 2 s. Preferencias en localStorage (`av-music`,
+`av-sfx`); botones `[data-sound]`. `live.js` dispara `shuffle` cuando llega
+una mesa con otro `data-game` (inicio o revancha) y `turn` cuando
+`data-my-turn` pasa a true.
+
+## v6: ayuda, texto de las cartas y avatares
+
+### Ayuda (web/cardhelp.go, plantilla `help`)
+
+- `helpData` (fijo): una entrada por tipo de carta con una carta de ejemplo,
+  titulo, texto y `Modes` (`all`, `classic`, `no_mercy`, `house` para 7/0).
+  Un test verifica que todo tipo de los dos mazos tenga su entrada.
+- `<dialog id="help-dlg">` nativo en el inicio y en la sala; `help.js` lo
+  abre con `showModal` (boton `[data-dlg-open]` o tecla `?`) y filtra por
+  modo. Con un dialogo abierto `app.js` ignora los atajos de la mesa.
+
+### Texto de la carta (`view.Card.Tip`)
+
+- `buildTable` lo llena solo si el espectador es el Actor en `PhasePlay`
+  (`cardTip`): efecto concreto con nombres (`engine.Game.NextAlive`,
+  `PlayerName`), acumulado resultante, Descartar todo con su cuenta, aviso
+  de ULTIMA con 2 cartas y victoria con la ultima. Si no es jugable,
+  `blockedTip` da el motivo.
+- La mano lo expone como `data-tip` y `aria-description`. `help.js` muestra
+  `#card-tip` (fijo, fuera de `#board`) con hover o foco de teclado; en
+  tactil con pulsacion larga de 450 ms, y el clic que la sigue se anula en
+  fase de captura (no juega la carta).
+
+### Avatares
+
+- Migracion `005_avatars.sql`: `players.avatar_icon`, `players.avatar_color`
+  (TEXT, claves ASCII de hasta 16, vacio = por defecto). Store:
+  `SetPlayerAvatar(ctx, roomID, playerID, icon, color)` (otra sala o
+  inexistente -> `ErrNotFound`).
+- La web valida contra listas fijas (`avatarIcons` con emojis escapados,
+  `avatarColors` -> clases CSS `.avc-<color>` que redefinen `--av-bg`).
+  `view.Avatar{Icon, Color}` en `Seat`, `LobbyPlayer` y `ChatMessage`; los
+  bots siempre con avatar vacio (conservan el suyo).
+- `POST /r/{code}/avatar` guarda, deja la cookie `ava` ("icono.color") y
+  notifica el hub de la sala. Al crear una sala o unirse se aplica el
+  avatar de esa cookie al jugador nuevo.
+- `buildBoard` lee `ListPlayers` tambien en partida para poner los avatares;
+  el SSE del chat los resuelve por ID de jugador en cada envio.
+

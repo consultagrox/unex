@@ -43,6 +43,23 @@ func timerLabel(minutes int) string {
 	return strconv.Itoa(minutes) + " min"
 }
 
+// turnLabel devuelve "Sin limite" o "N s" (tiempo por turno).
+func turnLabel(seconds int) string {
+	if seconds <= 0 {
+		return "Sin limite"
+	}
+	return strconv.Itoa(seconds) + " s"
+}
+
+// turnOptions arma el selector de tiempo por turno con selected marcado.
+func turnOptions(selected int) []view.Option {
+	out := make([]view.Option, 0, len(store.TurnTimerOptions))
+	for _, n := range store.TurnTimerOptions {
+		out = append(out, view.Option{Value: strconv.Itoa(n), Label: turnLabel(n), Selected: n == selected})
+	}
+	return out
+}
+
 // modeOptions arma el selector de modo con selected marcado.
 func modeOptions(selected string) []view.Option {
 	out := make([]view.Option, 0, len(modeOrder))
@@ -75,9 +92,12 @@ func viewConfig(cfg store.RoomConfig) view.RoomConfig {
 		OutOfTurnPenalty: cfg.OutOfTurnPenalty,
 		Rule7Swap:        cfg.Rule7Swap,
 		Rule0Rotate:      cfg.Rule0Rotate,
+		TurnSeconds:      cfg.TurnTimerSeconds,
+		TurnLabel:        turnLabel(cfg.TurnTimerSeconds),
 		MercyLimit:       limit,
 		ModeOptions:      modeOptions(cfg.GameMode),
 		TimerOptions:     timerOptions(cfg.MatchTimerMinutes),
+		TurnOptions:      turnOptions(cfg.TurnTimerSeconds),
 	}
 }
 
@@ -105,6 +125,12 @@ func (s *Server) buildBoard(ctx context.Context, room store.Room, me store.Playe
 	if err != nil {
 		return b, err
 	}
+	players, err := s.st.ListPlayers(ctx, room.ID)
+	if err != nil {
+		return b, err
+	}
+	applyAvatars(t, players)
+	t.GameID = game.ID
 	b.Table = t
 	return b, nil
 }
@@ -130,6 +156,7 @@ func buildLobby(room store.Room, players []store.Player, me store.Player) *view.
 			IsBot:  p.IsBot,
 			IsHost: p.ID == room.HostPlayerID,
 			IsMe:   p.ID == me.ID,
+			Av:     avatarFor(p),
 		})
 	}
 	return l
@@ -243,6 +270,8 @@ var alertKinds = map[string]string{
 	string(engine.EvOutOfTurn):  "out_of_turn",
 	string(engine.EvEliminated): "eliminated",
 	string(engine.EvTimeUp):     "time_up",
+	// v5: turno vencido por tiempo.
+	string(engine.EvTurnTimeout): "turn_timeout",
 }
 
 // alertWindowMs es cuanto tiempo se sigue mostrando un aviso despues de su
@@ -385,6 +414,13 @@ func buildTable(code string, version int64, g *engine.Game, mySeat int, isHost b
 		t.ClockText = clockText(t.RemainingMs)
 		t.ClockLow = t.RemainingMs <= clockLowMs
 	}
+	if left := g.TurnLeftMs(nowMs); left >= 0 {
+		t.TurnTimerOn = true
+		t.TurnMs = g.TurnMs
+		t.TurnLeftMs = left
+		t.TurnDeadlineMs = g.TurnDeadlineMs
+		t.TurnSecText = strconv.FormatInt((left+999)/1000, 10)
+	}
 	if d := g.LastDraw; d != nil && nowMs < d.UntilMs && d.Seat >= 0 && d.Seat < n {
 		t.DrawAnim = &view.DrawAnim{
 			Seat:      d.Seat,
@@ -412,9 +448,14 @@ func buildTable(code string, version int64, g *engine.Game, mySeat int, isHost b
 		hand := slices.Clone(me.Hand)
 		slices.SortFunc(hand, compareCards)
 		playable := g.PlayableIDs(mySeat)
+		tips := isActor && g.Phase == engine.PhasePlay
 		t.Hand = make([]view.Card, 0, len(hand))
 		for _, c := range hand {
-			t.Hand = append(t.Hand, viewCard(c, playable[c.ID]))
+			vc := viewCard(c, playable[c.ID])
+			if tips {
+				vc.Tip = cardTip(g, mySeat, c, vc.Playable)
+			}
+			t.Hand = append(t.Hand, vc)
 		}
 	}
 
