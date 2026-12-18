@@ -18,7 +18,7 @@ import "errors"
 // Limites del juego.
 const (
 	MinPlayers        = 2
-	MaxPlayers        = 6
+	MaxPlayers        = 12 // v7: antes 6; la sala elige su capacidad (2..12)
 	HandSize          = 7  // cartas iniciales por jugador
 	MercyLimitNoMercy = 30 // modo no_mercy: con 30 o mas cartas en mano el jugador queda eliminado
 	AccusePenal       = 2  // cartas que roba quien es acusado de no cantar ULTIMA
@@ -52,6 +52,7 @@ type Options struct {
 	Rule7Swap        bool  // v4: regla opcional "7 intercambia mano" (cualquier modo)
 	Rule0Rotate      bool  // v4: regla opcional "0 rota manos" (cualquier modo)
 	TurnSeconds      int   // v5: segundos por turno (0 = sin limite por turno)
+	SpecialWin       bool  // v7: regla opcional: se puede ganar con una carta especial
 }
 
 // HouseRules son las reglas opcionales de la sala (v4). En Game es un
@@ -60,6 +61,10 @@ type Options struct {
 type HouseRules struct {
 	Rule7Swap   bool `json:"r7,omitempty"`
 	Rule0Rotate bool `json:"r0,omitempty"`
+	// v7: NoSpecialWin prohibe terminar la mano con una carta especial (no
+	// numero). Se guarda negado para que los estados anteriores (campo
+	// ausente) conserven el comportamiento viejo: se podia ganar con todo.
+	NoSpecialWin bool `json:"nsw,omitempty"`
 }
 
 // Clock es el reloj de partida. El servidor es la unica fuente de verdad: el

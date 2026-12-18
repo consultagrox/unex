@@ -247,6 +247,9 @@ func validateConfig(cfg RoomConfig) error {
 	if !slices.Contains(TurnTimerOptions, cfg.TurnTimerSeconds) {
 		return fmt.Errorf("%w: tiempo por turno %d fuera de las opciones", ErrInvalidConfig, cfg.TurnTimerSeconds)
 	}
+	if cfg.MaxPlayers < MinRoomPlayers || cfg.MaxPlayers > MaxRoomPlayers {
+		return fmt.Errorf("%w: capacidad %d fuera de %d..%d", ErrInvalidConfig, cfg.MaxPlayers, MinRoomPlayers, MaxRoomPlayers)
+	}
 	return nil
 }
 
@@ -316,7 +319,7 @@ func (s *SQLiteStore) GetSessionByTokenHash(ctx context.Context, tokenHash strin
 
 const roomCols = `id, code, status, COALESCE(host_player_id, 0),
 	game_mode, match_timer_minutes, out_of_turn_penalty, rule_7_swap, rule_0_rotate,
-	turn_timer_seconds, created_at, updated_at`
+	turn_timer_seconds, special_win, max_players, created_at, updated_at`
 
 type rowScanner interface {
 	Scan(dest ...any) error
@@ -324,16 +327,18 @@ type rowScanner interface {
 
 func scanRoom(r rowScanner) (Room, error) {
 	var room Room
-	var penalty, rule7, rule0 int
+	var penalty, rule7, rule0, special int
 	var created, updated int64
 	if err := r.Scan(&room.ID, &room.Code, &room.Status, &room.HostPlayerID,
 		&room.Config.GameMode, &room.Config.MatchTimerMinutes, &penalty,
-		&rule7, &rule0, &room.Config.TurnTimerSeconds, &created, &updated); err != nil {
+		&rule7, &rule0, &room.Config.TurnTimerSeconds, &special, &room.Config.MaxPlayers,
+		&created, &updated); err != nil {
 		return Room{}, err
 	}
 	room.Config.OutOfTurnPenalty = penalty != 0
 	room.Config.Rule7Swap = rule7 != 0
 	room.Config.Rule0Rotate = rule0 != 0
+	room.Config.SpecialWin = special != 0
 	room.CreatedAt = fromMs(created)
 	room.UpdatedAt = fromMs(updated)
 	return room, nil
@@ -374,10 +379,12 @@ func (s *SQLiteStore) CreateRoom(ctx context.Context, code string, hostSessionID
 	now := nowMs()
 	res, err := tx.ExecContext(ctx,
 		`INSERT INTO rooms (code, status, game_mode, match_timer_minutes, out_of_turn_penalty,
-		                    rule_7_swap, rule_0_rotate, turn_timer_seconds, created_at, updated_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		                    rule_7_swap, rule_0_rotate, turn_timer_seconds, special_win, max_players,
+		                    created_at, updated_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		code, RoomLobby, cfg.GameMode, cfg.MatchTimerMinutes, boolToInt(cfg.OutOfTurnPenalty),
-		boolToInt(cfg.Rule7Swap), boolToInt(cfg.Rule0Rotate), cfg.TurnTimerSeconds, now, now)
+		boolToInt(cfg.Rule7Swap), boolToInt(cfg.Rule0Rotate), cfg.TurnTimerSeconds,
+		boolToInt(cfg.SpecialWin), cfg.MaxPlayers, now, now)
 	if err != nil {
 		if isUniqueViolation(err) {
 			return Room{}, Player{}, ErrConflict
@@ -443,10 +450,12 @@ func (s *SQLiteStore) UpdateRoomConfig(ctx context.Context, roomID int64, cfg Ro
 	}
 	if _, err := tx.ExecContext(ctx,
 		`UPDATE rooms SET game_mode = ?, match_timer_minutes = ?, out_of_turn_penalty = ?,
-		                  rule_7_swap = ?, rule_0_rotate = ?, turn_timer_seconds = ?, updated_at = ?
+		                  rule_7_swap = ?, rule_0_rotate = ?, turn_timer_seconds = ?,
+		                  special_win = ?, max_players = ?, updated_at = ?
 		 WHERE id = ?`,
 		cfg.GameMode, cfg.MatchTimerMinutes, boolToInt(cfg.OutOfTurnPenalty),
-		boolToInt(cfg.Rule7Swap), boolToInt(cfg.Rule0Rotate), cfg.TurnTimerSeconds, nowMs(), roomID); err != nil {
+		boolToInt(cfg.Rule7Swap), boolToInt(cfg.Rule0Rotate), cfg.TurnTimerSeconds,
+		boolToInt(cfg.SpecialWin), cfg.MaxPlayers, nowMs(), roomID); err != nil {
 		return Room{}, fmt.Errorf("store: actualizar configuracion: %w", err)
 	}
 	room, err := scanRoom(tx.QueryRowContext(ctx,

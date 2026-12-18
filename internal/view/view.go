@@ -75,7 +75,14 @@ type Seat struct {
 	CalledLast bool
 	Danger     bool // MercyLimit > 0 y CardCount >= MercyLimit-5: cerca de la regla de Piedad
 	IsWinner   bool
-	Av         Avatar // v6
+	Av         Avatar   // v6
+	Pos        *SeatPos // v7: posicion en el arco en mesas de 6 o mas rivales (nil = por clase CSS)
+}
+
+// SeatPos es el punto del arco de un rival en una mesa grande (v7): coseno y
+// seno del angulo para pantallas anchas (D) y telefono vertical (M).
+type SeatPos struct {
+	DCos, DSin, MCos, MSin float64
 }
 
 // LogEntry es una linea del historial corto.
@@ -91,6 +98,7 @@ type Table struct {
 	Version  int64  // version del estado (games.version)
 	Phase    string // engine.Phase
 
+	Spectator bool   // v7: quien mira no juega: Me vacio, todos en Opponents, sin mano ni acciones
 	Me        Seat   // el espectador
 	Opponents []Seat // resto de asientos en orden de turno empezando despues de Me
 	Hand      []Card // mano propia ordenada por color y valor
@@ -111,6 +119,7 @@ type Table struct {
 	OutOfTurnPenalty bool   // si true, las cartas propias son clicables aunque no sea tu turno (castigo +2)
 	Rule7Swap        bool   // v4: badge "7 intercambia"
 	Rule0Rotate      bool   // v4: badge "0 rota"
+	SpecialWin       bool   // v7: se puede ganar con carta especial
 
 	// Reloj de partida (el servidor es la fuente de verdad; app.js solo
 	// interpola la cuenta regresiva entre actualizaciones).
@@ -217,6 +226,9 @@ type RoomConfig struct {
 	ModeOptions      []Option
 	TimerOptions     []Option
 	TurnOptions      []Option // v5
+	SpecialWin       bool     // v7: regla opcional ganar con carta especial
+	MaxPlayers       int      // v7: capacidad de la sala
+	PlayersOptions   []Option // v7: capacidades elegibles (2..12)
 }
 
 // ColorOption es un boton del selector de color.
@@ -246,6 +258,8 @@ type Lobby struct {
 	MaxPlayers int
 	Config     RoomConfig
 	CanConfig  bool // host: puede cambiar la configuracion (POST /r/{code}/config)
+	Spectator  bool // v7: quien mira no es miembro de la sala
+	CanJoin    bool // v7: espectador y hay lugar: puede unirse
 }
 
 // Home es la pantalla inicial (crear o unirse a sala).
@@ -261,6 +275,8 @@ type Home struct {
 	OutOfTurnPenalty bool     // default true
 	Rule7Swap        bool     // v4: default false
 	Rule0Rotate      bool     // v4: default false
+	SpecialWin       bool     // v7: default false
+	PlayersOptions   []Option // v7: capacidad de la sala (default 6)
 }
 
 // Board es el contenido intercambiable de la sala: exactamente uno de Lobby
@@ -274,13 +290,14 @@ type Board struct {
 
 // RoomPage es la pagina completa de una sala.
 type RoomPage struct {
-	RoomCode string
-	MyName   string
-	Board    Board
-	Emojis   []string     // v5: selector de emojis del chat
-	Quick    []string     // v5: reacciones rapidas (se envian con un toque)
-	Help     Help         // v6: panel de ayuda (que hace cada carta)
-	Avatar   AvatarPicker // v6: selector del avatar propio
+	RoomCode  string
+	MyName    string
+	Board     Board
+	Emojis    []string     // v5: selector de emojis del chat
+	Quick     []string     // v5: reacciones rapidas (se envian con un toque)
+	Spectator bool         // v7: mira la sala sin ser miembro (chat solo lectura)
+	Help      Help         // v6: panel de ayuda (que hace cada carta)
+	Avatar    AvatarPicker // v6: selector del avatar propio
 }
 
 // ChatMessage es un mensaje del chat tal como lo ve un jugador (v5). Text

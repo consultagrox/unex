@@ -111,7 +111,7 @@ func TestNewGameCopiaReglasOpcionales(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if g.House == nil || *g.House != (HouseRules{}) || g.Rule7Active() || g.Rule0Active() {
+		if g.House == nil || *g.House != (HouseRules{NoSpecialWin: true}) || g.Rule7Active() || g.Rule0Active() || g.SpecialWinAllowed() {
 			t.Fatalf("%s: por defecto las reglas van apagadas: %+v", mode, g.House)
 		}
 		g, _, _ = NewGame(botInits(3), Options{Mode: mode, Rule7Swap: true}, newRNG())
@@ -162,7 +162,7 @@ func TestEstadoViejoSinHouse(t *testing.T) {
 
 func TestHouseJSONYClone(t *testing.T) {
 	for _, h := range []HouseRules{{}, {Rule7Swap: true}, {Rule0Rotate: true}, {Rule7Swap: true, Rule0Rotate: true}} {
-		g, _, err := NewGame(botInits(2), Options{Mode: ModeClassic, Rule7Swap: h.Rule7Swap, Rule0Rotate: h.Rule0Rotate}, newRNG())
+		g, _, err := NewGame(botInits(2), Options{Mode: ModeClassic, Rule7Swap: h.Rule7Swap, Rule0Rotate: h.Rule0Rotate, SpecialWin: true}, newRNG())
 		if err != nil {
 			t.Fatal(err)
 		}

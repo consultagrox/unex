@@ -463,3 +463,49 @@ una mesa con otro `data-game` (inicio o revancha) y `turn` cuando
 - `buildBoard` lee `ListPlayers` tambien en partida para poner los avatares;
   el SSE del chat los resuelve por ID de jugador en cada envio.
 
+## v7: ganar con especial, salas de hasta 12 y espectadores
+
+### Ganar con carta especial (regla opcional, apagada por defecto)
+
+- Migracion `006_special_capacity.sql`: `rooms.special_win` (0/1, default 0)
+  y `rooms.max_players` (2..12, default 6). `store.RoomConfig` gana
+  `SpecialWin` y `MaxPlayers`; `validateConfig` rechaza capacidades fuera
+  de rango.
+- Motor: `Options.SpecialWin`; el estado guarda `HouseRules.NoSpecialWin`
+  (JSON `nsw`) negado a proposito para que un estado viejo (sin el campo)
+  siga permitiendo ganar con especial como antes.
+- `Game.SpecialLastBlocked(seat, c)`: con la regla apagada, una carta no
+  numerica que vaciaria la mano (es la unica, o es Descartar todo y todas
+  las demas comparten su color) no es jugable; `CanPlay` la rechaza, asi
+  que bots, servidor y cliente respetan la regla sin casos aparte.
+- `blockedTip` explica el bloqueo y `cardTip` advierte cuando jugar una
+  carta dejaria como ultima una especial.
+- Formulario: checkbox `special` (con `rules_present`, como 7/0).
+
+### Capacidad (2 a 12)
+
+- Formulario: `players` (entero 2..12, si no `msgBadCapacity`). En el lobby
+  no se puede bajar por debajo de los jugadores sentados (`msgCapacityLow`).
+- `handleJoin`, `handleAddBot` y `CanAddBot` usan `room.Config.MaxPlayers`;
+  `engine.MaxPlayers = 12`.
+- Mesa: con `crowdFrom` (6) o mas rivales, `placeCrowd` (web/seats.go) da a
+  cada `view.Seat` un `Pos` con dos puntos del arco: `--dcos/--dsin` (PC,
+  elipse ancha de 177 a 363 grados) y `--mcos/--msin` (telefono, elipse alta
+  de 162 a 378 grados), a igual distancia sobre el arco. La plantilla los
+  pone en estilo en linea y `.felt.is-crowd` en app.css elige cual usar y
+  compacta las tarjetas.
+
+### Espectadores
+
+- `spectator` (build.go) es un `store.Player` con `Seat = -1`.
+  `s.viewer()` devuelve el jugador de la sesion o `spectator` si no es
+  miembro; lo usan `handleRoom` y `handleEvents` (SSE). Las acciones
+  siguen usando `member()` y responden 403 a quien no es miembro.
+- `GET /r/{code}` de un no miembro: lobby con lugar -> 303 a `/?code=`;
+  lobby lleno o partida en juego -> pagina de espectador. `POST /join`
+  con `ErrRoomFull` o `ErrRoomStarted` redirige (HX-Redirect) a la sala.
+- `buildTable` con el espectador: todos los asientos van como rivales (sin
+  `Me`, sin `Tip`, sin IDs de cartas), `Table.Spectator` oculta la mano,
+  ULTIMA/acusar y la revancha; la sala muestra la etiqueta "Espectador" y
+  el chat sin formulario. El lobby marca `Spectator` y `CanJoin`.
+

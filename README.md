@@ -5,7 +5,10 @@ juega en el navegador en PC (mouse/teclado) y movil (tactil, mobile-first).
 Vacia tu mano antes de que la nieve te entierre.
 
 - Salas con codigo corto de 5 caracteres y enlace para compartir.
-- Bots para jugar solo o completar la mesa (2 a 6 jugadores).
+- Bots para jugar solo o completar la mesa (de 2 a 12 jugadores; el anfitrion
+  elige la capacidad, 6 por defecto).
+- Modo espectador: si la sala esta llena o la partida ya empezo, quien entra
+  mira la partida en vivo (sin ver ninguna mano) y lee el chat.
 - Dos modos de juego: **Clasico** y **Extremo**.
 - Reloj de partida con pausa automatica durante las animaciones de robo.
 - Tiempo por turno (30 s por defecto) con aviso sonoro y visual: si se
@@ -41,6 +44,8 @@ que el juego funciona sin conexion a internet.
    - **Modo**: Clasico o Extremo.
    - **Tiempo de partida**: sin limite, 5, 10, 15 (por defecto) o 20 minutos.
    - **Castigo por precoz** (activo por defecto).
+   - **Jugadores maximos**: de 2 a 12 (6 por defecto).
+   - **Reglas opcionales**: 7 intercambia, 0 rota y ganar con carta especial.
 2. Comparte el codigo o el enlace; agrega bots si quieres.
 3. En tu turno toca una carta jugable o **Robar**. Con 1 carta pulsa
    **ULTIMA!**; si no lo haces, cualquiera puede acusarte y robas 2.
@@ -162,8 +167,26 @@ Se activan al crear la sala o en el lobby:
 - **7 intercambia**: al jugar un 7 intercambias tu mano completa con quien elijas.
 - **0 rota**: al jugar un 0 todas las manos pasan al siguiente jugador en el
   sentido de giro.
+- **Ganar con carta especial**: permite terminar la mano con una carta de
+  accion o un comodin. Apagada (por defecto), la ultima carta debe ser un
+  numero: una especial que te dejaria sin cartas (incluido Descartar todo
+  cuando vacia la mano) no se puede jugar; hay que robar o jugar otra antes.
+  El texto de la carta avisa el motivo y advierte cuando te quedaria solo
+  una especial.
 
 Con la regla apagada, el 7 y el 0 son numeros comunes.
+
+### Salas grandes y espectadores
+
+- La capacidad (2 a 12) se elige al crear la sala o en el lobby; no se
+  puede bajar por debajo de los jugadores ya sentados.
+- Con 6 o mas rivales la mesa reparte los asientos sobre un arco calculado
+  (en PC un arco ancho arriba; en el telefono una elipse que baja por los
+  costados) con tarjetas compactas.
+- Si la sala esta llena o en juego, unirse lleva a mirar la partida: el
+  tablero llega por SSE igual que a los jugadores pero sin mano propia, sin
+  botones y con el chat en solo lectura. Si se libera un lugar en el lobby,
+  aparece el boton **Unirme**.
 
 Gana quien se queda primero sin cartas, el ultimo vivo o quien gane por tiempo.
 
@@ -227,12 +250,13 @@ reglas puras      SQLite (WAL) + migraciones + repositorios
 ### Base de datos
 
 Tablas: `sessions`, `rooms` (con `game_mode`, `match_timer_minutes`,
-`out_of_turn_penalty`, `rule_7_swap`, `rule_0_rotate`, `turn_timer_seconds`),
+`out_of_turn_penalty`, `rule_7_swap`, `rule_0_rotate`, `turn_timer_seconds`,
+`special_win`, `max_players`),
 `players`, `games` (estado JSON, `version`, `remaining_ms`, `clock_ref_ms`,
 `paused_until`), `game_events` (historial) y `chat_messages`; `players`
 guarda ademas el avatar (`avatar_icon`, `avatar_color`).
 Migraciones en `internal/store/migrations/` (`001_init.sql` a
-`005_avatars.sql`); una base de una version anterior se actualiza sola sin
+`006_special_capacity.sql`); una base de una version anterior se actualiza sola sin
 perder datos.
 
 ## Estructura
@@ -307,9 +331,9 @@ go test ./... -count=1 -cover
 
 | Paquete | Tests | Cobertura | Que cubre |
 |---|---|---|---|
-| `internal/engine` | 97 | 97.5% | mazos de 108 y 176, acumulacion en ambos modos (incluida Reversa +8), Piedad a 30, reglas opcionales 7/0 en ambos modos, ruleta, descartar todo, salta a todos, robo obligatorio, ULTIMA y acusacion, castigo por precoz, reloj y pausa, fin por tiempo y empates, tiempo por turno en cada fase |
-| `internal/store` | 35 | 79.1% | migraciones (incluida la de v1 a v2), WAL, restricciones, transacciones, concurrencia (20 escrituras simultaneas), chat, tiempo por turno y avatares |
-| `internal/web` | 46 | 81.4% | flujo de salas, permisos, CSRF, SSE, partidas completas por HTTP en ambos modos, reloj con tiempo falso, fuera de turno, metadatos de animacion, que no se filtren cartas ajenas, turno vencido por el vigilante, chat por HTTP y SSE, limite anti-spam, ayuda, texto de cada carta segun la jugada y avatares (endpoint, recordado al crear o unirse) |
+| `internal/engine` | 99 | 97.7% | mazos de 108 y 176, acumulacion en ambos modos (incluida Reversa +8), Piedad a 30, reglas opcionales 7/0 y ganar con especial en ambos modos, partidas de 12, ruleta, descartar todo, salta a todos, robo obligatorio, ULTIMA y acusacion, castigo por precoz, reloj y pausa, fin por tiempo y empates, tiempo por turno en cada fase |
+| `internal/store` | 36 | 79.2% | migraciones (incluida la de v1 a v2), WAL, restricciones, transacciones, concurrencia (20 escrituras simultaneas), chat, tiempo por turno, avatares, ganar con especial y capacidad de 2 a 12 |
+| `internal/web` | 54 | 82.2% | flujo de salas, permisos, CSRF, SSE, partidas completas por HTTP en ambos modos, reloj con tiempo falso, fuera de turno, metadatos de animacion, que no se filtren cartas ajenas, turno vencido por el vigilante, chat por HTTP y SSE, limite anti-spam, ayuda, texto de cada carta segun la jugada, avatares (endpoint, recordado al crear o unirse), capacidad y regla especial por formulario, salas de 12 con arco de asientos y espectadores (redireccion, SSE sin mano, chat de solo lectura, sin permisos de accion) |
 
 Ademas, el motor simula cientos de partidas completas solo con bots en cada
 modo (con y sin reloj) y verifica invariantes tras cada accion: total de cartas

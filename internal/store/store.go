@@ -51,11 +51,20 @@ type RoomConfig struct {
 	Rule7Swap         bool   // v4: regla opcional 7 intercambia mano (default false)
 	Rule0Rotate       bool   // v4: regla opcional 0 rota manos (default false)
 	TurnTimerSeconds  int    // v5: uno de TurnTimerOptions (0 = sin limite por turno)
+	SpecialWin        bool   // v7: regla opcional ganar con carta especial (default false)
+	MaxPlayers        int    // v7: capacidad de la sala, MinRoomPlayers..MaxRoomPlayers
 }
+
+// Capacidad de sala (v7).
+const (
+	MinRoomPlayers     = 2
+	MaxRoomPlayers     = 12
+	DefaultRoomPlayers = 6
+)
 
 // DefaultRoomConfig devuelve la configuracion por defecto.
 func DefaultRoomConfig() RoomConfig {
-	return RoomConfig{GameMode: DefaultMode, MatchTimerMinutes: DefaultTimer, OutOfTurnPenalty: true, TurnTimerSeconds: DefaultTurnTimer}
+	return RoomConfig{GameMode: DefaultMode, MatchTimerMinutes: DefaultTimer, OutOfTurnPenalty: true, TurnTimerSeconds: DefaultTurnTimer, MaxPlayers: DefaultRoomPlayers}
 }
 
 // ClockState es el espejo en columnas del reloj de partida (la verdad vive en

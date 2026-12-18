@@ -609,13 +609,13 @@ func TestCreateRoomConfig(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := RoomConfig{GameMode: ModeNoMercy, MatchTimerMinutes: 15, OutOfTurnPenalty: true, TurnTimerSeconds: 30}
+	want := RoomConfig{MaxPlayers: DefaultRoomPlayers, GameMode: ModeNoMercy, MatchTimerMinutes: 15, OutOfTurnPenalty: true, TurnTimerSeconds: 30}
 	if got.Config != want {
 		t.Fatalf("config por defecto leida = %+v, se esperaba %+v", got.Config, want)
 	}
 
 	sess := mustSession(t, s, "cfg")
-	custom := RoomConfig{GameMode: ModeClassic, MatchTimerMinutes: 0, OutOfTurnPenalty: false}
+	custom := RoomConfig{MaxPlayers: DefaultRoomPlayers, GameMode: ModeClassic, MatchTimerMinutes: 0, OutOfTurnPenalty: false}
 	room2, _, err := s.CreateRoom(ctx, "CUST", sess.ID, "Ana", custom)
 	if err != nil {
 		t.Fatal(err)
@@ -641,6 +641,8 @@ func TestCreateRoomInvalidConfig(t *testing.T) {
 		{GameMode: "", MatchTimerMinutes: 15},
 		{GameMode: ModeClassic, MatchTimerMinutes: 7},
 		{GameMode: ModeNoMercy, MatchTimerMinutes: -5},
+		{GameMode: ModeClassic, MatchTimerMinutes: 15, MaxPlayers: 13},
+		{GameMode: ModeClassic, MatchTimerMinutes: 15, MaxPlayers: 1},
 	}
 	for i, cfg := range bad {
 		code := fmt.Sprintf("BAD%d", i)
@@ -653,7 +655,7 @@ func TestCreateRoomInvalidConfig(t *testing.T) {
 	}
 	// Todas las opciones validas se aceptan.
 	for i, v := range TimerOptions {
-		cfg := RoomConfig{GameMode: ModeClassic, MatchTimerMinutes: v}
+		cfg := RoomConfig{MaxPlayers: DefaultRoomPlayers, GameMode: ModeClassic, MatchTimerMinutes: v}
 		if _, _, err := s.CreateRoom(ctx, fmt.Sprintf("OKAY%d", i), sess.ID, "Ana", cfg); err != nil {
 			t.Fatalf("timer %d: %v", v, err)
 		}
@@ -705,7 +707,7 @@ func TestUpdateRoomConfig(t *testing.T) {
 	ctx := context.Background()
 	room, _ := newRoom(t, s, "UCFG")
 
-	cfg := RoomConfig{GameMode: ModeClassic, MatchTimerMinutes: 5, OutOfTurnPenalty: false}
+	cfg := RoomConfig{MaxPlayers: DefaultRoomPlayers, GameMode: ModeClassic, MatchTimerMinutes: 5, OutOfTurnPenalty: false}
 	r, err := s.UpdateRoomConfig(ctx, room.ID, cfg)
 	if err != nil {
 		t.Fatalf("lobby: %v", err)
@@ -722,10 +724,10 @@ func TestUpdateRoomConfig(t *testing.T) {
 	}
 
 	// Config invalida no cambia nada.
-	if _, err := s.UpdateRoomConfig(ctx, room.ID, RoomConfig{GameMode: ModeClassic, MatchTimerMinutes: 7}); !errors.Is(err, ErrInvalidConfig) {
+	if _, err := s.UpdateRoomConfig(ctx, room.ID, RoomConfig{MaxPlayers: DefaultRoomPlayers, GameMode: ModeClassic, MatchTimerMinutes: 7}); !errors.Is(err, ErrInvalidConfig) {
 		t.Fatalf("timer 7: esperaba ErrInvalidConfig, got %v", err)
 	}
-	if _, err := s.UpdateRoomConfig(ctx, room.ID, RoomConfig{GameMode: "raro", MatchTimerMinutes: 5}); !errors.Is(err, ErrInvalidConfig) {
+	if _, err := s.UpdateRoomConfig(ctx, room.ID, RoomConfig{MaxPlayers: DefaultRoomPlayers, GameMode: "raro", MatchTimerMinutes: 5}); !errors.Is(err, ErrInvalidConfig) {
 		t.Fatalf("modo raro: esperaba ErrInvalidConfig, got %v", err)
 	}
 	got, _ = s.GetRoomByCode(ctx, "UCFG")
@@ -755,7 +757,7 @@ func TestUpdateRoomConfig(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	cfg2 := RoomConfig{GameMode: ModeNoMercy, MatchTimerMinutes: 20, OutOfTurnPenalty: true}
+	cfg2 := RoomConfig{MaxPlayers: DefaultRoomPlayers, GameMode: ModeNoMercy, MatchTimerMinutes: 20, OutOfTurnPenalty: true}
 	r, err = s.UpdateRoomConfig(ctx, room.ID, cfg2)
 	if err != nil {
 		t.Fatalf("finished: %v", err)
@@ -1086,7 +1088,7 @@ func TestMigrateFromV1(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg := RoomConfig{GameMode: ModeClassic, MatchTimerMinutes: 10}
+	cfg := RoomConfig{MaxPlayers: DefaultRoomPlayers, GameMode: ModeClassic, MatchTimerMinutes: 10}
 	if r, err := s.UpdateRoomConfig(ctx, lobby.ID, cfg); err != nil || r.Config != cfg {
 		t.Fatalf("UpdateRoomConfig tras migrar: %v %+v", err, r)
 	}
@@ -1479,11 +1481,11 @@ func TestCreateRoomHouseRules(t *testing.T) {
 		code string
 		cfg  RoomConfig
 	}{
-		{"RULN", RoomConfig{GameMode: ModeNoMercy, MatchTimerMinutes: 15, OutOfTurnPenalty: true}},
-		{"RULY", RoomConfig{GameMode: ModeNoMercy, MatchTimerMinutes: 15, OutOfTurnPenalty: true,
+		{"RULN", RoomConfig{MaxPlayers: DefaultRoomPlayers, GameMode: ModeNoMercy, MatchTimerMinutes: 15, OutOfTurnPenalty: true}},
+		{"RULY", RoomConfig{MaxPlayers: DefaultRoomPlayers, GameMode: ModeNoMercy, MatchTimerMinutes: 15, OutOfTurnPenalty: true,
 			Rule7Swap: true, Rule0Rotate: true}},
-		{"RUL7", RoomConfig{GameMode: ModeClassic, MatchTimerMinutes: 0, Rule7Swap: true}},
-		{"RUL0", RoomConfig{GameMode: ModeClassic, MatchTimerMinutes: 10, Rule0Rotate: true}},
+		{"RUL7", RoomConfig{MaxPlayers: DefaultRoomPlayers, GameMode: ModeClassic, MatchTimerMinutes: 0, Rule7Swap: true}},
+		{"RUL0", RoomConfig{MaxPlayers: DefaultRoomPlayers, GameMode: ModeClassic, MatchTimerMinutes: 10, Rule0Rotate: true}},
 	}
 	for _, c := range cases {
 		sess := mustSession(t, s, "rules-"+c.code)
@@ -1598,7 +1600,7 @@ func TestMigrateToHouseRules(t *testing.T) {
 		t.Fatal("la BD v3 no deberia tener columnas de reglas opcionales")
 	}
 	sess := mustSession(t, old, "v3host")
-	classic := RoomConfig{GameMode: ModeClassic, MatchTimerMinutes: 5, OutOfTurnPenalty: false, TurnTimerSeconds: DefaultTurnTimer}
+	classic := RoomConfig{MaxPlayers: DefaultRoomPlayers, GameMode: ModeClassic, MatchTimerMinutes: 5, OutOfTurnPenalty: false, TurnTimerSeconds: DefaultTurnTimer}
 	if _, err := old.db.ExecContext(ctx,
 		`INSERT INTO rooms (code, status, game_mode, match_timer_minutes, out_of_turn_penalty,
 		                    created_at, updated_at)

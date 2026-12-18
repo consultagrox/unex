@@ -101,7 +101,7 @@ func runSim(t *testing.T, mode Mode, house HouseRules, games, maxActions, timerM
 		n := MinPlayers + i%(MaxPlayers-MinPlayers+1)
 		rng := rand.New(rand.NewPCG(seedBase+uint64(i)+1, uint64(i)*31+7))
 		now := int64(1_700_000_000_000)
-		g, _, err := NewGame(botInits(n), Options{Mode: mode, TimerMinutes: timerMin, NowMs: now, Rule7Swap: house.Rule7Swap, Rule0Rotate: house.Rule0Rotate}, rng)
+		g, _, err := NewGame(botInits(n), Options{Mode: mode, TimerMinutes: timerMin, NowMs: now, Rule7Swap: house.Rule7Swap, Rule0Rotate: house.Rule0Rotate, SpecialWin: !house.NoSpecialWin}, rng)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -148,6 +148,14 @@ func runSim(t *testing.T, mode Mode, house HouseRules, games, maxActions, timerM
 			if a.Type == ActPlay && seat != g.Actor() {
 				t.Fatalf("partida %d: un bot propuso jugar fuera de turno", i)
 			}
+			var played Card
+			if a.Type == ActPlay {
+				for _, c := range g.Players[seat].Hand {
+					if c.ID == a.CardID {
+						played = c
+					}
+				}
+			}
 			pausedBefore := g.Clock.PausedUntilMs
 			evs, err := g.Apply(seat, a, rng)
 			if err != nil {
@@ -157,6 +165,9 @@ func runSim(t *testing.T, mode Mode, house HouseRules, games, maxActions, timerM
 				t.Fatalf("partida %d: la pausa retrocedio", i)
 			}
 			checkAnimMeta(t, g, a, fmt.Sprintf("partida %d accion %d", i, actions))
+			if house.NoSpecialWin && a.Type == ActPlay && g.EndReason == EndEmptyHand && played.Kind != KindNumber {
+				t.Fatalf("partida %d: gano con carta especial %+v y la regla lo prohibe", i, played)
+			}
 			if g.Phase == PhaseChooseSwap && !house.Rule7Swap {
 				t.Fatalf("partida %d: fase choose_swap con la regla del 7 apagada", i)
 			}

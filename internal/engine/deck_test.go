@@ -123,7 +123,7 @@ func TestNewGame(t *testing.T) {
 			checkUniqueIDs(t, g)
 		}
 	}
-	for _, n := range []int{0, 1, 7} {
+	for _, n := range []int{0, 1, MaxPlayers + 1} {
 		if _, _, err := NewGame(make([]PlayerInit, n), Options{}, newRNG()); err != ErrPlayerCount {
 			t.Errorf("NewGame con %d jugadores: %v, se esperaba ErrPlayerCount", n, err)
 		}
