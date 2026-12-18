@@ -149,9 +149,10 @@ reglas puras      SQLite (WAL) + migraciones + repositorios
 ### Base de datos
 
 Tablas: `sessions`, `rooms` (con `game_mode`, `match_timer_minutes`,
-`out_of_turn_penalty`), `players`, `games` (estado JSON, `version`,
+`out_of_turn_penalty`, `rule_7_swap`, `rule_0_rotate`), `players`, `games` (estado JSON, `version`,
 `remaining_ms`, `clock_ref_ms`, `paused_until`) y `game_events` (historial).
-Migraciones en `internal/store/migrations/` (`001_init.sql`, `002_modes_clock.sql`);
+Migraciones en `internal/store/migrations/` (`001_init.sql`, `002_modes_clock.sql`,
+`003_house_rules.sql`);
 una base de la version 1 se actualiza sola sin perder datos.
 
 ## Estructura
@@ -209,7 +210,7 @@ El repositorio incluye `Dockerfile` y `render.yaml`.
 
 1. Crea una cuenta en https://render.com (no pide tarjeta).
 2. New > Web Service > Public Git Repository y pega
-   `https://github.com/AMDEVDESIGN/avalancha`.
+   `https://github.com/consultagrox/unex`.
 3. Render detecta el Dockerfile. Elige la instancia **Free** y pulsa Deploy.
 4. Comparte la URL `https://<nombre>.onrender.com` con tus amigos.
 
@@ -253,12 +254,12 @@ separadas y contratos definidos de antemano (`internal/engine/types.go`,
 Version 1: reglas del modo Extremo, salas, bots y SSE.
 Version 2: modos Clasico/Extremo, Piedad a 30, reloj con pausa, castigo por
 precoz, configuracion de sala y rediseno de las cartas con iconos SVG.
-Version 4: reglas opcionales 7 intercambia / 0 rota (apagadas por defecto,
-en cualquier modo), mesa radial verde con anillo y flechas de sentido, rivales
-en arco con avatar e historial en panel desplegable.
 Version 3: mazo Extremo de 176 (numeros 0-10 y Reversa +8), nueva identidad
 de cartas (cantos oscuros, cristal hexagonal, esquinas dobles) y animaciones
 realistas de cartas.
+Version 4: reglas opcionales 7 intercambia / 0 rota (apagadas por defecto,
+en cualquier modo), mesa radial verde con anillo y flechas de sentido, rivales
+en arco con avatar e historial en panel desplegable.
 
 Estandar de codigo: todo el codigo, comentarios, mensajes y textos de la
 interfaz estan en ASCII puro de 7 bits (sin tildes ni enes).

@@ -37,7 +37,10 @@ DSN (ruta sin prefijo `file:` para tolerar rutas de Windows): `<path>?_pragma=jo
 `db.SetMaxOpenConns(1)`: un unico escritor serializa las transacciones, sin SQLITE_BUSY.
 Consecuencia: dentro de la MutateFunc de UpdateGame NO se puede llamar al store (deadlock).
 
-## Mazo (164 cartas)
+## Mazo v1 (164 cartas, historico)
+
+Mazo original de la version 1. Ya no se usa: el mazo vigente de no_mercy es
+el de 176 cartas (seccion v3) y el de classic el de 108 (seccion v2).
 
 | Carta | Tipo | Por color | Total |
 |---|---|---|---|
@@ -89,7 +92,8 @@ Valores de robo: draw2=2, draw4=4, reverse_draw4=4, draw6=6, draw10=10.
     carta jugable; DrewThisTurn=true; el jugador sigue en su turno y puede jugar
     o hacer ActPass. Si el mazo y el descarte se agotan sin jugable, pasa turno.
 11. **Mazo vacio**: se rebaraja el descarte excepto el tope (EvReshuffle).
-12. **Regla de Piedad**: al llegar a MercyLimit (25) cartas en mano el jugador
+12. **Regla de Piedad**: al llegar a MercyLimit (25 en v1; desde v2 es 30 y
+    solo en no_mercy, ver seccion v2) cartas en mano el jugador
     queda eliminado al instante (se corta su robo). Sus cartas van al fondo del
     mazo. Si era el Actor, el turno pasa al siguiente vivo, Phase=play, se
     limpia el acumulado. Si queda 1 vivo, gana.
