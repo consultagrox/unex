@@ -93,7 +93,7 @@
 <h2 id="m-color">{{if .RouletteChoose}}Ruleta de color{{else}}Elige el color{{end}}</h2>
 <p class="modal-text">{{if .RouletteChoose}}Ruleta: elige un color; revelaras cartas hasta encontrarlo.{{else}}El juego sigue con el color que elijas.{{end}}</p>
 <div class="color-grid">
-{{range $i, $o := .Colors}}<button type="button" class="btn btn-color col-{{$o.Value}}" data-key="{{add $i 1}}" hx-post="/r/{{$.RoomCode}}/color" hx-vals='{"color": "{{$o.Value}}"}' hx-target="#board" hx-swap="innerHTML" hx-disabled-elt="this"{{if eq $i 0}} autofocus{{end}}><span class="cf-mark mark-{{$o.Value}}" aria-hidden="true"></span>{{$o.Label}}<kbd>{{add $i 1}}</kbd></button>
+{{range $i, $o := .Colors}}<button type="button" class="btn btn-color col-{{$o.Value}}" data-key="{{add $i 1}}" hx-post="/r/{{$.RoomCode}}/color" hx-vals='{"color": "{{$o.Value}}"}' hx-target="#board" hx-swap="innerHTML" hx-disabled-elt="this"{{if eq $i 0}} autofocus{{end}}><span class="cf-mark mark-{{$o.Value}}" aria-hidden="true"></span><span class="color-name">{{$o.Label}}{{if $.ChooseColor}}<span class="color-have">Tienes {{$o.InHand}}</span>{{end}}</span><kbd>{{add $i 1}}</kbd></button>
 {{end}}</div>
 </div>
 </div>
@@ -102,10 +102,10 @@
 {{if .ChooseSwap}}
 <div class="backdrop">
 <div class="modal" role="dialog" aria-modal="true" aria-labelledby="m-swap">
-<h2 id="m-swap">Intercambio de manos</h2>
-<p class="modal-text">Jugaste un 7: elige con quien intercambiar tu mano completa.</p>
+<h2 id="m-swap" tabindex="-1" autofocus>Intercambio de manos</h2>
+<p class="modal-text">Jugaste un 7: elige con quien intercambiar tu mano completa. <strong class="swap-mine">Tu mano: {{len .Hand}} carta{{if ne (len .Hand) 1}}s{{end}}.</strong></p>
 <div class="swap-list">
-{{range $i, $s := .SwapTargets}}<button type="button" class="btn btn-swap" data-key="{{add $i 1}}" hx-post="/r/{{$.RoomCode}}/swap" hx-vals='{"target": {{$s.Seat}}}' hx-target="#board" hx-swap="innerHTML" hx-disabled-elt="this"{{if eq $i 0}} autofocus{{end}}><span class="swap-name">{{$s.Name}}{{if $s.IsBot}} <span class="tag tag-bot">bot</span>{{end}}</span><span class="swap-count">{{$s.CardCount}} carta{{if ne $s.CardCount 1}}s{{end}}</span><kbd>{{add $i 1}}</kbd></button>
+{{range $i, $s := .SwapTargets}}<button type="button" class="btn btn-swap" data-key="{{add $i 1}}" hx-post="/r/{{$.RoomCode}}/swap" hx-vals='{"target": {{$s.Seat}}}' hx-target="#board" hx-swap="innerHTML" hx-disabled-elt="this"><span class="swap-name">{{$s.Name}}{{if $s.IsBot}} <span class="tag tag-bot">bot</span>{{end}}</span><span class="swap-count">{{$s.CardCount}} carta{{if ne $s.CardCount 1}}s{{end}}</span><kbd>{{add $i 1}}</kbd></button>
 {{end}}</div>
 </div>
 </div>

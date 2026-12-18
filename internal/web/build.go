@@ -412,10 +412,18 @@ func buildTable(code string, version int64, g *engine.Game, mySeat int, isHost b
 				t.SwapTargets = append(t.SwapTargets, o)
 			}
 		}
+		// De menos a mas cartas: el atajo 1 es el cambio mas favorable.
+		slices.SortStableFunc(t.SwapTargets, func(a, b view.Seat) int { return a.CardCount - b.CardCount })
 	}
 	t.Colors = make([]view.ColorOption, 0, len(engine.Colors))
 	for _, c := range engine.Colors {
-		t.Colors = append(t.Colors, view.ColorOption{Value: string(c), Label: engine.ColorName(c)})
+		n := 0
+		for _, h := range me.Hand {
+			if h.Color == c {
+				n++
+			}
+		}
+		t.Colors = append(t.Colors, view.ColorOption{Value: string(c), Label: engine.ColorName(c), InHand: n})
 	}
 
 	for _, e := range events {

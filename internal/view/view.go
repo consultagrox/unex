@@ -167,8 +167,9 @@ type RoomConfig struct {
 
 // ColorOption es un boton del selector de color.
 type ColorOption struct {
-	Value string // "red"
-	Label string // "Rojo"
+	Value  string // "red"
+	Label  string // "Rojo"
+	InHand int    // cartas de ese color en la mano propia (sin comodines)
 }
 
 // LobbyPlayer es un jugador en la sala de espera.

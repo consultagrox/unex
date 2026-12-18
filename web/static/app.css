@@ -1202,6 +1202,10 @@ kbd {
 }
 .hand .card:first-child { margin-left: 0; }
 .hand .card:disabled { cursor: default; }
+/* Hay cartas fuera de la vista hacia ese lado (app.js handEdges). */
+.hand.more-right { mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent); }
+.hand.more-left { mask-image: linear-gradient(to left, #000 calc(100% - 36px), transparent); }
+.hand.more-left.more-right { mask-image: linear-gradient(to right, transparent, #000 36px, #000 calc(100% - 36px), transparent); }
 .hand .card:focus-visible { z-index: 3; outline-offset: 3px; }
 
 .hand.is-turn .card.playable {
@@ -1396,6 +1400,11 @@ kbd {
   box-shadow: inset 0 0 0 3px rgb(255 255 255 / 0.6);
 }
 .btn-color .cf-mark { width: 18px; height: 18px; }
+.btn-color .color-name { display: flex; flex-direction: column; align-items: center; line-height: 1.1; }
+/* Cuantas cartas de ese color tienes: el modal tapa la mano. */
+.btn-color .color-have { font-size: 0.78rem; font-weight: 700; opacity: 0.85; }
+.swap-mine { white-space: nowrap; }
+.modal h2[tabindex="-1"]:focus { outline: none; }
 .btn-color.col-red { background: var(--red); }
 .btn-color.col-yellow { background: var(--yellow); }
 .btn-color.col-green { background: var(--green); }
@@ -1619,14 +1628,15 @@ kbd {
 .notice {
   position: absolute;
   z-index: 6;
-  bottom: calc(100% - var(--cy) + var(--top-w) * 0.725 + 20px);
+  /* Pegado al tope: el arco de rivales empieza poco mas arriba. */
+  bottom: calc(100% - var(--cy) + var(--top-w) * 0.725 + 10px);
   left: 50%;
   width: max-content;
-  max-width: min(92cqw, 440px);
+  max-width: min(92cqw, 520px);
   display: flex;
   align-items: center;
   gap: 0.6rem;
-  padding: 0.5rem 0.95rem 0.5rem 0.5rem;
+  padding: 0.4rem 0.95rem 0.4rem 0.4rem;
   border-radius: 14px;
   border: 2px solid rgb(255 255 255 / 0.5);
   background: var(--plate-solid);
@@ -1644,12 +1654,12 @@ kbd {
   flex: none;
   display: grid;
   place-items: center;
-  width: 2.1rem;
-  height: 2.1rem;
+  width: 1.8rem;
+  height: 1.8rem;
   border-radius: 50%;
   background: rgb(255 255 255 / 0.16);
 }
-.notice-ico svg { display: block; width: 1.35rem; height: 1.35rem; }
+.notice-ico svg { display: block; width: 1.2rem; height: 1.2rem; }
 /* Te afecta: mismo naranja de castigo, el que mas llama la atencion. */
 .notice.tone-me { background: linear-gradient(135deg, #c2410c, #9a3412); color: #ffffff; }
 .notice.tone-me .notice-ico { background: #ffd43b; color: #7a3300; }
@@ -1665,6 +1675,11 @@ kbd {
 .notice.n-time_up { background: linear-gradient(135deg, #1864ab, #0b3d6e); color: #ffffff; border-color: rgb(255 255 255 / 0.55); }
 .notice.n-eliminated .notice-ico, .notice.n-time_up .notice-ico { background: rgb(255 255 255 / 0.22); color: #ffffff; }
 .notice.is-seen .notice-ico { animation: none; }
+/* Movil: mas angosto que el arco de rivales laterales; crece hacia arriba,
+   donde la mesa tiene aire entre el tope y los rivales de arriba. */
+@media (max-width: 430px) {
+  .notice { max-width: 56cqw; font-size: 0.9rem; padding-right: 0.7rem; }
+}
 @keyframes notice-in { from { transform: translate(-50%, -14px) scale(0.92); opacity: 0; } }
 @keyframes notice-out { to { transform: translate(-50%, -10px); opacity: 0; visibility: hidden; } }
 

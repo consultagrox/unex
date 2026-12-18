@@ -108,6 +108,7 @@
     var el = ev.target;
     if (el && el.getAttribute && el.getAttribute('data-keep') === 'hand') {
       saved.hand = el.scrollLeft;
+      handEdges(el);
     }
   }, true);
   document.addEventListener('toggle', function (ev) {
@@ -399,6 +400,39 @@
     }
   }
 
+  // Mano mas ancha que la pantalla (movil): al empezar el turno, si ninguna
+  // carta jugable se ve entera, desplazar hasta la primera. Solo al empezar
+  // el turno, para no pelear con el scroll del jugador durante su turno.
+  var wasTurn = false;
+
+  function showPlayable(hand) {
+    var turn = hand.classList.contains('is-turn');
+    var starts = turn && !wasTurn;
+    wasTurn = turn;
+    if (!starts || hand.scrollWidth <= hand.clientWidth) {
+      return;
+    }
+    var box = hand.getBoundingClientRect();
+    var cards = hand.querySelectorAll('.card.playable');
+    for (var i = 0; i < cards.length; i++) {
+      var r = cards[i].getBoundingClientRect();
+      if (r.left >= box.left && r.right <= box.right) {
+        return;
+      }
+    }
+    if (cards.length) {
+      hand.scrollLeft += cards[0].getBoundingClientRect().left - box.left - 12;
+      saved.hand = hand.scrollLeft;
+    }
+  }
+
+  // Difuminado en el borde de la mano cuando hay cartas fuera de la vista.
+  function handEdges(hand) {
+    var max = hand.scrollWidth - hand.clientWidth;
+    hand.classList.toggle('more-left', max > 1 && hand.scrollLeft > 1);
+    hand.classList.toggle('more-right', max > 1 && hand.scrollLeft < max - 1);
+  }
+
   // Tras cada swap (respuesta de accion o evento SSE) restaurar el estado.
   document.addEventListener('htmx:load', function (ev) {
     readClock();
@@ -409,6 +443,8 @@
     var hand = root.querySelector('[data-keep="hand"]');
     if (hand) {
       hand.scrollLeft = saved.hand;
+      showPlayable(hand);
+      handEdges(hand);
     }
     restoreLog(root);
     tip.quiet = Date.now() + 200;
