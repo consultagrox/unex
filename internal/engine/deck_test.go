@@ -68,15 +68,15 @@ func TestCartaValoresYNombres(t *testing.T) {
 	}{
 		{Card{Kind: KindNumber, Color: Red, Number: 7}, 0, "7", "Rojo 7"},
 		{Card{Kind: KindNumber, Color: Blue, Number: 0}, 0, "0", "Azul 0"},
-		{Card{Kind: KindSkip, Color: Green}, 0, "SALTO", "Verde Salto"},
-		{Card{Kind: KindDraw2, Color: Yellow}, 2, "+2", "Amarillo +2"},
-		{Card{Kind: KindDraw4, Color: Red}, 4, "+4", "Rojo +4"},
-		{Card{Kind: KindReverseDraw4}, 4, "R+4", "Comodin Reversa +4"},
-		{Card{Kind: KindDraw6}, 6, "+6", "Comodin +6"},
-		{Card{Kind: KindReverseDraw8}, 8, "R+8", "Comodin Reversa +8"},
+		{Card{Kind: KindSkip, Color: Green}, 0, "SALTA", "Salta verde"},
+		{Card{Kind: KindDraw2, Color: Yellow}, 2, "+2", "Toma 2 amarillo"},
+		{Card{Kind: KindDraw4, Color: Red}, 4, "+4", "Toma 4 rojo"},
+		{Card{Kind: KindReverseDraw4}, 4, "R+4", "Comodin reversa toma 4"},
+		{Card{Kind: KindDraw6}, 6, "+6", "Comodin toma 6"},
+		{Card{Kind: KindReverseDraw8}, 8, "R+8", "Comodin reversa toma 8"},
 		{Card{Kind: KindNumber, Color: Red, Number: 10}, 0, "10", "Rojo 10"},
-		{Card{Kind: KindDraw10}, 10, "+10", "Comodin +10"},
-		{Card{Kind: KindColorRoulette}, 0, "RULETA", "Comodin Ruleta de color"},
+		{Card{Kind: KindDraw10}, 10, "+10", "Comodin toma 10"},
+		{Card{Kind: KindColorRoulette}, 0, "RULETA", "Comodin ruleta de color"},
 	}
 	for _, tc := range cases {
 		if tc.c.DrawValue() != tc.draw || tc.c.Label() != tc.label || tc.c.Name() != tc.name {

@@ -104,6 +104,18 @@
       var m = cards[k].getAttribute('data-modes');
       cards[k].hidden = !(mode === 'all' || m === 'all' || m === 'house' || m === mode);
     }
+    // v9: un titulo de grupo se oculta si todas sus cartas quedaron ocultas.
+    var groups = d.querySelectorAll('.help-group');
+    for (var g = 0; g < groups.length; g++) {
+      var any = false;
+      for (var n = groups[g].nextElementSibling; n && !n.classList.contains('help-group'); n = n.nextElementSibling) {
+        if (!n.hidden) {
+          any = true;
+          break;
+        }
+      }
+      groups[g].hidden = !any;
+    }
   }
 
   document.addEventListener('click', function (ev) {

@@ -54,6 +54,7 @@ type HelpCard struct {
 	Text    string
 	Modes   string // "all" | "classic" | "no_mercy" | "house" (regla opcional)
 	ModeTag string // texto de la etiqueta: "Ambos", "Clasico", "Extremo", "Opcional"
+	Group   string // v9: titulo de grupo que empieza en esta carta ("" = sigue el anterior)
 }
 
 // Help es el contenido del panel de ayuda.

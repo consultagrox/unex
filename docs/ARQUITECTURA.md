@@ -527,3 +527,20 @@ una mesa con otro `data-game` (inicio o revancha) y `turn` cuando
 - Tema: variables de :root violeta, siempre oscuro (`color-scheme: dark`);
   el pano de la mesa sigue verde.
 
+
+## v9: nombres y dibujos de las cartas especiales del reglamento
+
+- Nombres (`Card.Label` / `Card.Name` en engine/deck.go): Salta, Reversa,
+  Toma 2, Toma 4, Salta a todos, Tira un color y los comodines Reversa toma
+  4, Reversa toma 8 (propia de Avalancha), Toma 6, Toma 10 y Ruleta de
+  color; en Clasico Comodin y Comodin toma 4. Nombre accesible: numeros
+  "Rojo 7", accion "Toma 2 azul", comodines "Comodin toma 10".
+- Emblemas SVG propios (cards.html, plantilla `icon`) con la idea del
+  reglamento: circulo tachado (Salta), dos flechas diagonales (Reversa),
+  flecha circular (Salta a todos), abanico de cartas (Tira un color), cuatro
+  cartas (Toma 4), pilas de cartas de colores (Toma 6 y 10) y rueda de 4
+  colores (Ruleta).
+- Ayuda: textos propios de cada carta segun el reglamento y titulos de grupo
+  (`view.HelpCard.Group`: numero, accion, comodin, reglas opcionales);
+  help.js oculta un titulo cuando el filtro de modo deja su grupo vacio.
+- Las reglas de juego no cambian: ya coincidian con el reglamento.

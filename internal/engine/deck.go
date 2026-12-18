@@ -3,6 +3,7 @@ package engine
 import (
 	"math/rand/v2"
 	"strconv"
+	"strings"
 )
 
 // Composicion del mazo no_mercy por color (cartas con color) segun
@@ -141,13 +142,15 @@ func (c Card) Points() int {
 	return 0
 }
 
-// Label devuelve el texto corto ASCII de la cara de la carta.
+// Label devuelve el texto corto ASCII de la cara de la carta (v9: nombres
+// de las cartas especiales como en el reglamento: Salta, Reversa, Toma N,
+// Salta a todos, Tira un color, Ruleta de color).
 func (c Card) Label() string {
 	switch c.Kind {
 	case KindNumber:
 		return strconv.Itoa(c.Number)
 	case KindSkip:
-		return "SALTO"
+		return "SALTA"
 	case KindReverse:
 		return "REVERSA"
 	case KindDraw2:
@@ -155,9 +158,9 @@ func (c Card) Label() string {
 	case KindDraw4:
 		return "+4"
 	case KindSkipAll:
-		return "TODOS"
+		return "A TODOS"
 	case KindDiscardAll:
-		return "DESCARTE"
+		return "TIRA COLOR"
 	case KindReverseDraw4:
 		return "R+4"
 	case KindReverseDraw8:
@@ -176,50 +179,51 @@ func (c Card) Label() string {
 	return "?"
 }
 
-// kindName es el nombre legible del tipo de carta.
+// kindName es el nombre legible del tipo de carta (sin "Comodin").
 func kindName(c Card) string {
 	switch c.Kind {
 	case KindNumber:
 		return strconv.Itoa(c.Number)
 	case KindSkip:
-		return "Salto"
+		return "Salta"
 	case KindReverse:
 		return "Reversa"
 	case KindDraw2:
-		return "+2"
-	case KindDraw4:
-		return "+4"
+		return "Toma 2"
+	case KindDraw4, KindWildDraw4:
+		return "Toma 4"
 	case KindSkipAll:
 		return "Salta a todos"
 	case KindDiscardAll:
-		return "Descartar todo"
+		return "Tira un color"
 	case KindReverseDraw4:
-		return "Reversa +4"
+		return "Reversa toma 4"
 	case KindReverseDraw8:
-		return "Reversa +8"
+		return "Reversa toma 8"
 	case KindDraw6:
-		return "+6"
+		return "Toma 6"
 	case KindDraw10:
-		return "+10"
+		return "Toma 10"
 	case KindColorRoulette:
 		return "Ruleta de color"
 	case KindWild:
 		return "Comodin"
-	case KindWildDraw4:
-		return "+4"
 	}
 	return "Desconocida"
 }
 
-// Name devuelve el nombre accesible ASCII de la carta: "Rojo 7", "Comodin +10".
+// Name devuelve el nombre accesible ASCII de la carta: "Rojo 7",
+// "Toma 2 azul", "Comodin toma 10".
 func (c Card) Name() string {
-	if c.Kind == KindWild {
+	switch {
+	case c.Kind == KindWild:
 		return "Comodin"
+	case c.IsWild():
+		return "Comodin " + strings.ToLower(kindName(c))
+	case c.Kind == KindNumber, kindName(c) == "Desconocida":
+		return ColorName(c.Color) + " " + kindName(c)
 	}
-	if c.IsWild() {
-		return "Comodin " + kindName(c)
-	}
-	return ColorName(c.Color) + " " + kindName(c)
+	return kindName(c) + " " + strings.ToLower(ColorName(c.Color))
 }
 
 // ColorName devuelve el nombre en espanol ASCII del color.

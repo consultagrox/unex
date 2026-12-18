@@ -24,7 +24,7 @@ func TestHelpDialogRendered(t *testing.T) {
 	}
 	code := a.createRoom("Alice")
 	room := a.get("/r/" + code).body
-	for _, want := range []string{`id="help-dlg"`, `id="avatar-dlg"`, `id="card-tip"`, `data-modes="no_mercy"`, `data-modes="classic"`, `data-modes="house"`, "Ruleta de color", "Descartar todo"} {
+	for _, want := range []string{`id="help-dlg"`, `id="avatar-dlg"`, `id="card-tip"`, `data-modes="no_mercy"`, `data-modes="classic"`, `data-modes="house"`, "Comodin ruleta de color", "Tira un color"} {
 		if !strings.Contains(room, want) {
 			t.Fatalf("sala sin %q", want)
 		}
@@ -82,12 +82,12 @@ func TestCardTips(t *testing.T) {
 	}{
 		{skip, "Beto pierde el turno; despues juega Cami."},
 		{rev, "ahora juega Cami en lugar de Beto"},
-		{d2, "Beto roba 2 cartas"},
-		{d10, "Eliges color. Beto roba 10"},
-		{disc, "Descartas ademas 4 cartas Rojo de tu mano (te quedan 4)"},
+		{d2, "Beto toma 2 cartas"},
+		{d10, "Eliges color. Beto toma 10"},
+		{disc, "Tiras ademas 4 cartas Rojo de tu mano (te quedan 4)"},
 		{red7, "Sin efecto especial. Luego juega Beto."},
 		{roul, "Beto elige un color"},
-		{rd8, "se invierte el sentido. Cami roba 8"},
+		{rd8, "se invierte el sentido. Cami toma 8"},
 	}
 	for _, tc := range cases {
 		got := cardTip(g, 0, tc.c, true)
