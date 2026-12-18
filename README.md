@@ -60,7 +60,7 @@ Atajos en PC: `D` robar, `P` pasar, `U` ultima, `1`-`4` en los selectores,
 - Salta, Reversa (con 2 jugadores actua como salto) y cartas de robo (Toma N).
 - **Acumulacion**: sobre una carta de robo se puede apilar otra; quien no
   puede o no quiere, roba todo el acumulado y pierde el turno.
-- **ULTIMA**: obligatorio al quedar con 1 carta (o pre-declararlo con 2 en tu turno).
+- **ULTIMA**: obligatorio al quedar con 1 carta (o pre-declararlo con 2 en tu turno si tienes una carta jugable; si no puedes jugar no hace falta).
 - **Castigo por precoz** (opcional): si tiras una carta fuera de turno, la
   carta vuelve a tu mano y robas 2. Toda la sala ve el aviso.
 - **Reloj**: al llegar a 0 gana quien tenga menos cartas; desempate por menor

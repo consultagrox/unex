@@ -68,12 +68,11 @@ func (g *Game) validate(seat int, a Action) error {
 	switch a.Type {
 	case ActCallLast:
 		// Fuera de turno: con 1 carta en cualquier momento, o con 2 siendo
-		// el Actor en PhasePlay (pre-declarar).
+		// el Actor en PhasePlay y con alguna carta jugable (pre-declarar).
 		if p.CalledLast {
 			return ErrCannotCall
 		}
-		n := len(p.Hand)
-		if n == 1 || (n == 2 && seat == g.Actor() && g.Phase == PhasePlay) {
+		if len(p.Hand) == 1 || g.CanPreCall(seat) {
 			return nil
 		}
 		return ErrCannotCall

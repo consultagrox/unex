@@ -34,8 +34,8 @@ func BotNext(g *Game, rng *rand.Rand) (seat int, a Action, ok bool) {
 			return actor, Action{Type: ActAccuse, Target: i}, true
 		}
 	}
-	// (b2) pre-declarar ULTIMA con 2 cartas.
-	if g.Phase == PhasePlay && len(me.Hand) == 2 && !me.CalledLast {
+	// (b2) pre-declarar ULTIMA con 2 cartas si puede jugar una.
+	if g.CanPreCall(actor) {
 		return actor, Action{Type: ActCallLast}, true
 	}
 	switch g.Phase {

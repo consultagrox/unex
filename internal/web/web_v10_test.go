@@ -53,3 +53,33 @@ func TestTableV10Motion(t *testing.T) {
 		}
 	}
 }
+
+// ULTIMA con 2 cartas solo se ofrece si hay una carta jugable.
+func TestUltimaButtonNeedsPlayable(t *testing.T) {
+	e := newEnv(t)
+	a := e.newClient()
+	code := a.createRoomWith(url.Values{"name": {"Ana"}, "mode": {"classic"}, "quick": {"bots"}})
+	setHand := func(second engine.Color) {
+		e.mutate(code, func(g *engine.Game) {
+			g.Turn, g.Phase, g.PendingDraw, g.DrewThisTurn = 0, engine.PhasePlay, 0, false
+			top := &g.Discard[len(g.Discard)-1]
+			top.Kind, top.Color, top.Number = engine.KindNumber, engine.Red, 5
+			g.CurrentColor = engine.Red
+			p := &g.Players[0]
+			g.DrawPile = append(g.DrawPile, p.Hand[2:]...)
+			p.Hand = p.Hand[:2]
+			p.Hand[0].Kind, p.Hand[0].Color, p.Hand[0].Number = engine.KindNumber, engine.Blue, 1
+			p.Hand[1].Kind, p.Hand[1].Color, p.Hand[1].Number = engine.KindNumber, second, 2
+			p.CalledLast = false
+		})
+	}
+	setHand(engine.Green)
+	if html := a.get("/r/" + code).body; strings.Contains(html, "btn-last") {
+		t.Fatal("sin carta jugable no debe aparecer ULTIMA con 2 cartas")
+	}
+	expectFlash(t, a.post("/r/"+code+"/call", nil), "si puedes jugar una")
+	setHand(engine.Red)
+	if html := a.get("/r/" + code).body; !strings.Contains(html, "btn-last") {
+		t.Fatal("con una carta del color de la mesa debe aparecer ULTIMA")
+	}
+}

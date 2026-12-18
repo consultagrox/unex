@@ -293,7 +293,7 @@ var (
 	ErrInvalidColor = errors.New("color invalido")
 	ErrInvalidTgt   = errors.New("jugador objetivo invalido")
 	ErrCannotPass   = errors.New("solo puedes pasar despues de robar")
-	ErrCannotCall   = errors.New("solo puedes cantar ULTIMA con 1 carta, o con 2 en tu turno")
+	ErrCannotCall   = errors.New("solo puedes cantar ULTIMA con 1 carta, o con 2 en tu turno si puedes jugar una")
 	ErrNotVuln      = errors.New("ese jugador no puede ser acusado")
 	ErrEliminated   = errors.New("estas eliminado")
 	ErrUnknownSeat  = errors.New("asiento desconocido")

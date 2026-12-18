@@ -94,7 +94,9 @@ Valores de robo: draw2=2, draw4=4, reverse_draw4=4, draw6=6, draw10=10.
     mazo. Si era el Actor, el turno pasa al siguiente vivo, Phase=play, se
     limpia el acumulado. Si queda 1 vivo, gana.
 13. **ULTIMA**: ActCallLast valido con 1 carta (cualquier momento, aunque no
-    sea su turno) o con 2 cartas siendo Actor en PhasePlay (pre-declara).
+    sea su turno) o con 2 cartas siendo Actor en PhasePlay con al menos
+    una carta jugable (pre-declara, `CanPreCall`; el bot y el boton usan lo
+    mismo).
     Al jugar y quedar con 1 carta sin CalledLast -> Vulnerable=true.
     ActAccuse(Target) por cualquier vivo != Target: si Target.Vulnerable roba
     AccusePenal (2) (con chequeo de Piedad) y Vulnerable=false; si no,

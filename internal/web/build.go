@@ -534,8 +534,8 @@ func buildTable(code string, version int64, g *engine.Game, mySeat int, isHost b
 		t.DrawLabel = fmt.Sprintf("Robar +%d", g.PendingDraw)
 	}
 	t.CanPass = t.MyTurn && g.DrewThisTurn && g.PendingDraw == 0
-	hn := len(me.Hand)
-	t.CanCallLast = alive && !finished && !me.CalledLast && (hn == 1 || (hn == 2 && t.MyTurn))
+	// ULTIMA: con 1 carta, o con 2 en tu turno si tienes una carta jugable.
+	t.CanCallLast = alive && !finished && !me.CalledLast && (len(me.Hand) == 1 || g.CanPreCall(mySeat))
 
 	// Modales.
 	t.ChooseColor = isActor && g.Phase == engine.PhaseChooseColor
