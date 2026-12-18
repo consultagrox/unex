@@ -24,7 +24,7 @@ Vacia tu mano antes de que la nieve te entierre.
 | Tiempo real | Server-Sent Events + `htmx-ext-sse` 2.2.2 | la mesa se actualiza sin recargar para todos los jugadores |
 | Estilos | CSS puro | mobile-first, `100dvh`, `env(safe-area-inset-*)`, tema claro/oscuro, `prefers-reduced-motion` |
 | Graficos | CSS + SVG inline | cartas, iconos y paisajes sin imagenes externas |
-| JS propio | `web/static/app.js` (~150 lineas) | atajos de teclado, reloj interpolado, conservar scroll; sin `eval` |
+| JS propio | `web/static/app.js` + `web/static/anim.js` | atajos, reloj interpolado y animaciones de cartas con Web Animations API (FLIP, giro 3D); sin dependencias ni `eval` |
 
 htmx y su extension SSE estan incluidos en `web/static/` (licencia 0BSD), asi
 que el juego funciona sin conexion a internet.
@@ -63,12 +63,14 @@ Numeros 0-9, Salto, Reversa, +2, Comodin y Comodin +4.
 Acumulacion **libre** (cualquier robo sobre cualquier robo), robo de una carta
 por turno y **sin eliminacion**.
 
-### Modo Extremo (mazo de 164)
+### Modo Extremo (mazo de 176)
 
-Agrega +4 de color, Reversa +4, +6, +10, Salta a todos, Descartar todo y
+Numeros 0-10 (el 6 y el 9 siempre subrayados) y agrega +4 de color, Salta a
+todos, Descartar todo y los comodines Reversa +4, +6, Reversa +8, +10 y
 Ruleta de color.
 
-- Acumulacion **estricta**: solo una carta de robo de igual o mayor valor.
+- Acumulacion **estricta**: solo una carta de robo de igual o mayor valor
+  (+2, +4, +6, +8, +10).
 - **Robo obligatorio**: robas de a una hasta obtener una carta jugable.
 - **7**: intercambias tu mano completa con quien elijas.
 - **0**: todas las manos pasan al siguiente jugador en el sentido de giro.
@@ -78,6 +80,20 @@ Ruleta de color.
 - **Regla de Piedad**: con 30 o mas cartas en mano quedas eliminado al instante.
 
 Gana quien se queda primero sin cartas, el ultimo vivo o quien gane por tiempo.
+
+### Animaciones
+
+Capa ligera en `web/static/anim.js` (Web Animations API + CSS), compatible con
+los intercambios de htmx por POST y por SSE:
+
+- La carta jugada vuela desde la mano (o desde el chip del rival, con giro de
+  dorso a cara) hasta el descarte y aterriza con un rebote amortiguado; el
+  pozo muestra las cartas anteriores apiladas con leve rotacion.
+- Los robos salen del mazo con giro 3D en cascada, repartidos dentro de la
+  pausa del reloj (`paused_until`) para que no se descuente tiempo en vuelo.
+- Castigo por precoz: micro-sacudida y destello rojo en la carta devuelta.
+- La mano se reacomoda con transiciones suaves (FLIP).
+- Respeta `prefers-reduced-motion` y nunca bloquea el scroll tactil.
 
 ## Arquitectura
 
@@ -187,9 +203,9 @@ go test ./... -count=1 -cover
 
 | Paquete | Tests | Cobertura | Que cubre |
 |---|---|---|---|
-| `internal/engine` | 68 | 98.1% | acumulacion en ambos modos, Piedad a 30, 7/0, ruleta, descartar todo, salta a todos, robo obligatorio, ULTIMA y acusacion, castigo por precoz, reloj y pausa, fin por tiempo y empates |
-| `internal/store` | 23 | 78.9% | migraciones (incluida la de v1 a v2), WAL, restricciones, transacciones, concurrencia (20 escrituras simultaneas) |
-| `internal/web` | 21 | 79.0% | flujo de salas, permisos, CSRF, SSE, partidas completas por HTTP en ambos modos, reloj con tiempo falso, fuera de turno, que no se filtren cartas ajenas |
+| `internal/engine` | 79 | 98.1% | mazos de 108 y 176, acumulacion en ambos modos (incluida Reversa +8), Piedad a 30, 7/0, ruleta, descartar todo, salta a todos, robo obligatorio, ULTIMA y acusacion, castigo por precoz, reloj y pausa, fin por tiempo y empates |
+| `internal/store` | 27 | 78.9% | migraciones (incluida la de v1 a v2), WAL, restricciones, transacciones, concurrencia (20 escrituras simultaneas) |
+| `internal/web` | 25 | 78.9% | flujo de salas, permisos, CSRF, SSE, partidas completas por HTTP en ambos modos, reloj con tiempo falso, fuera de turno, metadatos de animacion, que no se filtren cartas ajenas |
 
 Ademas, el motor simula cientos de partidas completas solo con bots en cada
 modo (con y sin reloj) y verifica invariantes tras cada accion: total de cartas
@@ -214,14 +230,20 @@ separadas y contratos definidos de antemano (`internal/engine/types.go`,
 Version 1: reglas del modo Extremo, salas, bots y SSE.
 Version 2: modos Clasico/Extremo, Piedad a 30, reloj con pausa, castigo por
 precoz, configuracion de sala y rediseno de las cartas con iconos SVG.
+Version 3: mazo Extremo de 176 (numeros 0-10 y Reversa +8), nueva identidad
+de cartas (cantos oscuros, cristal hexagonal, esquinas dobles) y animaciones
+realistas de cartas.
 
 Estandar de codigo: todo el codigo, comentarios, mensajes y textos de la
 interfaz estan en ASCII puro de 7 bits (sin tildes ni enes).
 
 ## Identidad visual
 
-Diseno propio con tema de montana y nieve: cartas rectangulares con franja
-diagonal y picos nevados, icono SVG por tipo de efecto, indice en ambas
-esquinas, y una forma distinta por color (triangulo, circulo, rombo, cruz)
-ademas del color, pensando en el daltonismo. En el modo Extremo las cartas de
-accion son oscuras y de alto contraste, y +6 y +10 llevan un borde de peligro.
+Diseno propio con tema de montana y hielo: canto oscuro grueso de alto
+contraste, campo de color con facetas de hielo y un cristal hexagonal al
+centro, indice en dos esquinas (6 y 9 subrayados), emblemas SVG geometricos
+propios por tipo de efecto y una forma distinta por color (triangulo,
+circulo, rombo, cruz) ademas del color, pensando en el daltonismo. Paleta:
+carmin, ambar, esmeralda y cobalto. Los comodines son casi negros con brillos
+de cuatro colores, y los robos altos (+6, +8, +10) llevan un anillo de
+peligro creciente.

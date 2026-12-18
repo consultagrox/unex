@@ -1091,3 +1091,377 @@ func TestMigrateFromV1(t *testing.T) {
 		t.Fatalf("UpdateRoomConfig tras migrar: %v %+v", err, r)
 	}
 }
+
+// ---------------------------------------------------------------------------
+// v3: mazo no_mercy de 176 cartas y metadatos de animacion en el estado.
+// El store trata state_json como BLOB opaco; estos tests fijan que no depende
+// de los codigos de carta, del tamano del mazo ni de campos nuevos del JSON.
+// Las estructuras son un espejo minimo del JSON del engine (sin importarlo).
+// ---------------------------------------------------------------------------
+
+type v3Card struct {
+	ID     int    `json:"id"`
+	Kind   string `json:"k"`
+	Color  string `json:"c,omitempty"`
+	Number int    `json:"n,omitempty"`
+}
+
+type v3Player struct {
+	Seat int      `json:"seat"`
+	Name string   `json:"name"`
+	Bot  bool     `json:"bot,omitempty"`
+	Hand []v3Card `json:"hand"`
+}
+
+type v3Play struct {
+	Seat  int   `json:"seat"`
+	Card  int   `json:"card"`
+	Extra []int `json:"extra,omitempty"`
+	At    int64 `json:"at"`
+}
+
+type v3OOT struct {
+	Seat int   `json:"seat"`
+	Card int   `json:"card"`
+	At   int64 `json:"at"`
+}
+
+type v3State struct {
+	Players  []v3Player `json:"players"`
+	Draw     []v3Card   `json:"draw"`
+	Discard  []v3Card   `json:"discard"`
+	Color    string     `json:"color"`
+	Turn     int        `json:"turn"`
+	Dir      int        `json:"dir"`
+	Phase    string     `json:"phase"`
+	Winner   int        `json:"winner"`
+	NextID   int        `json:"next_id"`
+	Mode     string     `json:"mode,omitempty"`
+	LastPlay *v3Play    `json:"last_play,omitempty"`
+	LastOOT  *v3OOT     `json:"last_oot,omitempty"`
+}
+
+// v3Deck arma un mazo no_mercy con la composicion de la seccion v3 de
+// ARQUITECTURA.md. withV3 = false arma el mazo v2 (sin 10 ni Reversa +8: 164).
+func v3Deck(withV3 bool) []v3Card {
+	colors := []string{"red", "yellow", "green", "blue"}
+	var deck []v3Card
+	add := func(kind, color string, number, copies int) {
+		for i := 0; i < copies; i++ {
+			deck = append(deck, v3Card{ID: len(deck) + 1, Kind: kind, Color: color, Number: number})
+		}
+	}
+	maxNum := 9
+	if withV3 {
+		maxNum = 10
+	}
+	for _, c := range colors {
+		for n := 0; n <= maxNum; n++ {
+			add("number", c, n, 2)
+		}
+		add("skip", c, 0, 3)
+		add("reverse", c, 0, 3)
+		add("draw2", c, 0, 2)
+		add("draw4", c, 0, 2)
+		add("skip_all", c, 0, 2)
+		add("discard_all", c, 0, 3)
+	}
+	add("reverse_draw4", "", 0, 8)
+	add("draw6", "", 0, 4)
+	if withV3 {
+		add("reverse_draw8", "", 0, 4)
+	}
+	add("draw10", "", 0, 4)
+	add("color_roulette", "", 0, 8)
+	return deck
+}
+
+func mustJSON(t *testing.T, v any) []byte {
+	t.Helper()
+	b, err := json.Marshal(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
+
+func TestV3DeckSizes(t *testing.T) {
+	if n := len(v3Deck(true)); n != 176 {
+		t.Fatalf("mazo v3 = %d cartas, se esperaban 176", n)
+	}
+	if n := len(v3Deck(false)); n != 164 {
+		t.Fatalf("mazo v2 = %d cartas, se esperaban 164", n)
+	}
+}
+
+// TestV3StateRoundTrip: un estado con cartas nuevas (10, reverse_draw8) y
+// last_play / last_oot se guarda y se lee byte a byte igual, en StartGame y
+// en UpdateGame, y los tipos de evento nuevos se aceptan.
+func TestV3StateRoundTrip(t *testing.T) {
+	s, path := openTemp(t)
+	ctx := context.Background()
+	room, _ := newRoom(t, s, "VTRE")
+
+	deck := v3Deck(true)
+	st := v3State{
+		Players: []v3Player{
+			{Seat: 0, Name: "Host", Hand: deck[:7]},
+			{Seat: 1, Name: "Bot 1", Bot: true, Hand: deck[7:14]},
+		},
+		Draw:    deck[15:],
+		Discard: deck[14:15],
+		Color:   "red", Turn: 0, Dir: 1, Phase: "play", Winner: -1,
+		NextID: 177, Mode: "no_mercy",
+	}
+	// Cartas nuevas presentes en la mano.
+	st.Players[0].Hand = append(st.Players[0].Hand,
+		v3Card{ID: 900, Kind: "number", Color: "blue", Number: 10},
+		v3Card{ID: 901, Kind: "reverse_draw8"})
+	initial := mustJSON(t, st)
+	if !strings.Contains(string(initial), `"k":"number","c":"blue","n":10`) ||
+		!strings.Contains(string(initial), `"k":"reverse_draw8"`) {
+		t.Fatalf("el estado de prueba no contiene las cartas v3: %s", initial)
+	}
+
+	g, err := s.StartGame(ctx, room.ID, initial, evs("start", "deal"), ModeNoMercy, ClockState{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(g.State) != string(initial) {
+		t.Fatal("StartGame devolvio un estado distinto")
+	}
+	cur, err := s.GetCurrentGame(ctx, room.ID)
+	if err != nil || string(cur.State) != string(initial) {
+		t.Fatalf("GetCurrentGame tras StartGame: %v (iguales=%v)", err, string(cur.State) == string(initial))
+	}
+
+	// Mutacion: juega la Reversa +8 y registra un castigo por precoz.
+	st.Players[0].Hand = st.Players[0].Hand[:len(st.Players[0].Hand)-1]
+	st.Discard = append(st.Discard, v3Card{ID: 901, Kind: "reverse_draw8"})
+	st.Phase = "choose_color"
+	st.LastPlay = &v3Play{Seat: 0, Card: 901, Extra: []int{3, 5}, At: 1700000000123}
+	st.LastOOT = &v3OOT{Seat: 1, Card: 8, At: 1700000000456}
+	next := mustJSON(t, st)
+	for _, want := range []string{`"last_play":{"seat":0,"card":901,"extra":[3,5],"at":1700000000123}`,
+		`"last_oot":{"seat":1,"card":8,"at":1700000000456}`} {
+		if !strings.Contains(string(next), want) {
+			t.Fatalf("falta %s en %s", want, next)
+		}
+	}
+	var seen []byte
+	g2, err := s.UpdateGame(ctx, g.ID, func(state []byte) (MutateResult, error) {
+		seen = append([]byte(nil), state...)
+		return MutateResult{
+			State: next,
+			Events: []NewEvent{
+				{Type: "play_reverse_draw8", Seat: 0, Text: "Host juega Reversa +8"},
+				{Type: "oot_penalty", Seat: 1, Text: "Bot 1 juega antes de tiempo"},
+			},
+			Winner: -1,
+		}, nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(seen) != string(initial) {
+		t.Fatal("la mutacion recibio un estado distinto del guardado")
+	}
+	if g2.Version != 2 || string(g2.State) != string(next) {
+		t.Fatalf("UpdateGame: version %d, estado igual=%v", g2.Version, string(g2.State) == string(next))
+	}
+
+	// Releer tras cerrar y reabrir el archivo.
+	if err := s.Close(); err != nil {
+		t.Fatal(err)
+	}
+	s2, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s2.Close()
+	cur, err = s2.GetCurrentGame(ctx, room.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(cur.State) != string(next) || cur.Version != 2 {
+		t.Fatalf("estado releido distinto (version %d)", cur.Version)
+	}
+	var back v3State
+	if err := json.Unmarshal(cur.State, &back); err != nil {
+		t.Fatal(err)
+	}
+	if back.LastPlay == nil || back.LastPlay.Card != 901 || back.LastOOT == nil || back.LastOOT.Seat != 1 {
+		t.Fatalf("metadatos de animacion perdidos: %+v %+v", back.LastPlay, back.LastOOT)
+	}
+	list, err := s2.ListRecentEvents(ctx, g.ID, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(list) != 4 || list[2].Type != "play_reverse_draw8" || list[3].Type != "oot_penalty" || list[3].Seq != 4 {
+		t.Fatalf("eventos v3: %+v", list)
+	}
+}
+
+// TestV2GameSurvivesV3: una partida en curso guardada antes de la v3 (mazo de
+// 164, sin last_play / last_oot) sigue legible y actualizable tras reabrir.
+func TestV2GameSurvivesV3(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "v2.db")
+	ctx := context.Background()
+
+	old, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	host := mustSession(t, old, "host-v2")
+	room, _, err := old.CreateRoom(ctx, "VDOS", host.ID, "Host", DefaultRoomConfig())
+	if err != nil {
+		t.Fatal(err)
+	}
+	deck := v3Deck(false)
+	st := v3State{
+		Players: []v3Player{
+			{Seat: 0, Name: "Host", Hand: deck[:7]},
+			{Seat: 1, Name: "Bot 1", Bot: true, Hand: deck[7:14]},
+		},
+		Draw: deck[15:], Discard: deck[14:15],
+		Color: "green", Turn: 1, Dir: -1, Phase: "play", Winner: -1, NextID: 165, Mode: "no_mercy",
+	}
+	v2State := mustJSON(t, st)
+	if strings.Contains(string(v2State), "last_play") || strings.Contains(string(v2State), "reverse_draw8") ||
+		strings.Contains(string(v2State), `"n":10`) {
+		t.Fatalf("el estado v2 de prueba no deberia tener datos v3: %s", v2State)
+	}
+	clock := ClockState{Enabled: true, RemainingMs: 600000, RefMs: 1700000000000}
+	g, err := old.StartGame(ctx, room.ID, v2State, evs("start"), ModeNoMercy, clock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := old.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	s, err := Open(path)
+	if err != nil {
+		t.Fatalf("reabrir: %v", err)
+	}
+	defer s.Close()
+	cur, err := s.GetCurrentGame(ctx, room.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cur.ID != g.ID || cur.Status != GamePlaying || cur.Version != 1 || cur.Clock != clock ||
+		string(cur.State) != string(v2State) {
+		t.Fatalf("partida v2 releida: %+v", cur)
+	}
+	var back v3State
+	if err := json.Unmarshal(cur.State, &back); err != nil {
+		t.Fatal(err)
+	}
+	total := len(back.Draw) + len(back.Discard)
+	for _, p := range back.Players {
+		total += len(p.Hand)
+	}
+	if total != 164 || back.LastPlay != nil || back.LastOOT != nil {
+		t.Fatalf("estado v2 releido: %d cartas, last_play=%v last_oot=%v", total, back.LastPlay, back.LastOOT)
+	}
+
+	// Se actualiza normalmente, ahora con metadatos v3.
+	back.LastPlay = &v3Play{Seat: 1, Card: deck[0].ID, At: 1700000001000}
+	back.Turn = 0
+	next := mustJSON(t, back)
+	timed := ClockState{Enabled: true, RemainingMs: 599000, RefMs: 1700000001000, PausedUntilMs: 1700000002500}
+	g2, err := s.UpdateGame(ctx, g.ID, func(state []byte) (MutateResult, error) {
+		if string(state) != string(v2State) {
+			return MutateResult{}, errors.New("estado v2 alterado")
+		}
+		return MutateResult{State: next, Events: evs("play"), Winner: -1, Clock: timed}, nil
+	})
+	if err != nil {
+		t.Fatalf("UpdateGame sobre partida v2: %v", err)
+	}
+	if g2.Version != 2 || string(g2.State) != string(next) || g2.Clock != timed {
+		t.Fatalf("partida v2 actualizada: version %d clock %+v", g2.Version, g2.Clock)
+	}
+	list, err := s.ListTimedGames(ctx)
+	if err != nil || len(list) != 1 || list[0].ID != g.ID || string(list[0].State) != string(next) {
+		t.Fatalf("ListTimedGames tras actualizar: %v %d", err, len(list))
+	}
+}
+
+// TestV3LargeState: el estado mas grande posible en v3 (176 cartas repartidas
+// en 6 manos de 30 cuando hiciera falta, con mazo y descarte) no se trunca.
+func TestV3LargeState(t *testing.T) {
+	s, path := openTemp(t)
+	ctx := context.Background()
+	room, _ := newRoom(t, s, "VGRA")
+
+	deck := v3Deck(true)
+	// 6 manos de 30 usan 180 cartas: con 176 se completan con IDs nuevos
+	// (como el generador next_id del engine) para forzar el peor caso.
+	pool := append([]v3Card(nil), deck...)
+	for len(pool) < 6*30+176 {
+		src := deck[len(pool)%len(deck)]
+		src.ID = len(pool) + 1
+		pool = append(pool, src)
+	}
+	st := v3State{Color: "yellow", Dir: 1, Phase: "play", Winner: -1, NextID: len(pool) + 1, Mode: "no_mercy"}
+	for i := 0; i < 6; i++ {
+		st.Players = append(st.Players, v3Player{Seat: i, Name: fmt.Sprintf("Jugador %d", i), Bot: i > 0,
+			Hand: pool[i*30 : (i+1)*30]})
+	}
+	st.Discard = pool[180:200]
+	st.Draw = pool[200:]
+	st.LastPlay = &v3Play{Seat: 2, Card: pool[199].ID, Extra: []int{11, 12, 13, 14, 15, 16}, At: 1700000009999}
+	st.LastOOT = &v3OOT{Seat: 5, Card: pool[179].ID, At: 1700000009000}
+	big := mustJSON(t, st)
+	if len(big) < 10000 {
+		t.Fatalf("estado de prueba demasiado chico: %d bytes", len(big))
+	}
+
+	g, err := s.StartGame(ctx, room.ID, big, evs("start"), ModeNoMercy, ClockState{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Segunda escritura con un estado aun mayor (cada mano con una carta mas).
+	for i := range st.Players {
+		st.Players[i].Hand = append(st.Players[i].Hand, v3Card{ID: 5000 + i, Kind: "number", Color: "red", Number: 10})
+	}
+	bigger := mustJSON(t, st)
+	if _, err := s.UpdateGame(ctx, g.ID, func(state []byte) (MutateResult, error) {
+		if string(state) != string(big) {
+			return MutateResult{}, fmt.Errorf("estado leido truncado: %d de %d bytes", len(state), len(big))
+		}
+		return MutateResult{State: bigger, Winner: -1}, nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Close(); err != nil {
+		t.Fatal(err)
+	}
+	s2, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s2.Close()
+	cur, err := s2.GetCurrentGame(ctx, room.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cur.State) != len(bigger) || string(cur.State) != string(bigger) {
+		t.Fatalf("estado grande truncado: %d de %d bytes", len(cur.State), len(bigger))
+	}
+	var stored int
+	if err := s2.db.QueryRowContext(ctx, `SELECT length(state_json) FROM games WHERE id = ?`, g.ID).Scan(&stored); err != nil {
+		t.Fatal(err)
+	}
+	if stored != len(bigger) {
+		t.Fatalf("length(state_json) = %d, se esperaban %d", stored, len(bigger))
+	}
+	var back v3State
+	if err := json.Unmarshal(cur.State, &back); err != nil {
+		t.Fatal(err)
+	}
+	if len(back.Players) != 6 || len(back.Players[5].Hand) != 31 || back.LastPlay == nil || len(back.LastPlay.Extra) != 6 {
+		t.Fatalf("estado grande releido incompleto")
+	}
+}

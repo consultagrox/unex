@@ -86,7 +86,7 @@ func TestDeckClassicComposicion(t *testing.T) {
 			t.Fatalf("carta de classic en el mazo no_mercy: %+v", c)
 		}
 	}
-	if len(NewDeck("")) != 164 || DeckSizeFor("") != 164 || DeckSizeFor(ModeNoMercy) != 164 {
+	if len(NewDeck("")) != 176 || DeckSizeFor("") != 176 || DeckSizeFor(ModeNoMercy) != 176 {
 		t.Fatal("modo vacio debe usar el mazo no_mercy")
 	}
 }
@@ -112,6 +112,8 @@ func TestCartaPuntosYNombresV2(t *testing.T) {
 		{Card{Kind: KindWildDraw4}, 50, 4, "+4", "Comodin +4", true},
 		{Card{Kind: KindReverseDraw4}, 50, 4, "R+4", "Comodin Reversa +4", true},
 		{Card{Kind: KindDraw6}, 50, 6, "+6", "Comodin +6", true},
+		{Card{Kind: KindReverseDraw8}, 50, 8, "R+8", "Comodin Reversa +8", true},
+		{Card{Kind: KindNumber, Color: Red, Number: 10}, 10, 0, "10", "Rojo 10", false},
 		{Card{Kind: KindDraw10}, 50, 10, "+10", "Comodin +10", true},
 		{Card{Kind: KindColorRoulette}, 50, 0, "RULETA", "Comodin Ruleta de color", true},
 		{Card{Kind: "rara"}, 0, 0, "?", "Sin color Desconocida", false},

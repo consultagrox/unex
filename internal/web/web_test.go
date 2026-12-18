@@ -370,6 +370,8 @@ func TestBoardDoesNotLeakOpponentHands(t *testing.T) {
 				t.Fatalf("asiento %d: la carta %d no es propia y aparece en el HTML", cl.seat, id)
 			}
 		}
+		// v3: tampoco en data-play-card, data-oot-card ni data-top-card.
+		expectNoForeignIDs(t, e, code, cl.seat, html)
 	}
 }
 
@@ -540,6 +542,7 @@ func playFullGame(t *testing.T, e *env, a *client, code string, mode engine.Mode
 			t.Fatalf("accion %s %v rechazada: %q", path, form, r.body)
 		}
 		expectBoard(t, r)
+		animMeta(t, r.body) // v3: toda mesa trae #anim-meta
 		humanActions++
 		if humanActions > 3000 {
 			t.Fatalf("demasiadas acciones humanas")

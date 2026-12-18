@@ -77,6 +77,10 @@ type Table struct {
 	// Animacion del ultimo robo multiple (solo si sigue en curso al renderizar).
 	DrawAnim *DrawAnim
 
+	// Metadatos de animacion v3 (el cliente anima comparando el board
+	// anterior con el nuevo; esto le dice origen y destino).
+	Anim Anim
+
 	// Aviso destacado para toda la sala (castigo fuera de turno, eliminacion,
 	// fin por tiempo): texto del ultimo evento si es de ese tipo y reciente.
 	Alert     string
@@ -117,6 +121,22 @@ type DrawAnim struct {
 	PerCardMs int   // 350
 	DelayMs   int64 // ms desde ServerNowMs hasta que empieza (0 si ya empezo)
 	LeftMs    int64 // ms que faltan para que termine
+}
+
+// Anim son los metadatos de animacion de la ultima accion (v3). Solo
+// contienen informacion publica: la carta jugada ya es visible en el tope,
+// y la carta devuelta por precoz solo se identifica si es del espectador.
+type Anim struct {
+	Version       int64 // games.version: el cliente no repite una animacion ya vista
+	PlaySeat      int   // asiento que jugo la ultima carta (-1 si no aplica)
+	PlayIsMe      bool
+	PlayCardID    int  // ID de la carta del tope recien jugada (0 si no aplica)
+	PlayExtra     int  // cuantas cartas extra se descartaron con ella (Descartar todo)
+	PlayFresh     bool // la jugada ocurrio en esta version (animar); false = solo estado
+	OOTSeat       int  // asiento castigado por precoz en esta version (-1 si no)
+	OOTIsMe       bool
+	OOTCardID     int   // solo si OOTIsMe: ID de la carta propia devuelta (para sacudirla)
+	PausedUntilMs int64 // fin de la pausa del reloj (sincroniza la cascada de robo)
 }
 
 // Option es una opcion de un selector (modo, temporizador).

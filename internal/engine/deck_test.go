@@ -7,12 +7,12 @@ import (
 
 func TestDeckComposicion(t *testing.T) {
 	d := NewDeck(ModeNoMercy)
-	if len(d) != 164 {
-		t.Fatalf("mazo con %d cartas, se esperaban 164", len(d))
+	if len(d) != 176 || DeckSize != 176 {
+		t.Fatalf("mazo con %d cartas, se esperaban 176", len(d))
 	}
 	seen := map[int]bool{}
 	for i, c := range d {
-		if c.ID < 1 || c.ID > 164 || seen[c.ID] {
+		if c.ID < 1 || c.ID > 176 || seen[c.ID] {
 			t.Fatalf("ID invalido o repetido en posicion %d: %d", i, c.ID)
 		}
 		seen[c.ID] = true
@@ -36,19 +36,22 @@ func TestDeckComposicion(t *testing.T) {
 		}
 	}
 	for _, col := range Colors {
-		for n := 0; n <= 9; n++ {
+		for n := 0; n <= 10; n++ {
 			if nums[col][n] != 2 {
 				t.Errorf("%s %d: %d copias, se esperaban 2", col, n, nums[col][n])
 			}
 		}
-		want := map[Kind]int{KindNumber: 20, KindSkip: 3, KindReverse: 3, KindDraw2: 2, KindDraw4: 2, KindSkipAll: 2, KindDiscardAll: 3}
+		want := map[Kind]int{KindNumber: 22, KindSkip: 3, KindReverse: 3, KindDraw2: 2, KindDraw4: 2, KindSkipAll: 2, KindDiscardAll: 3}
 		for k, w := range want {
 			if got := counts[key{k, col}]; got != w {
 				t.Errorf("%s %s: %d, se esperaban %d", col, k, got, w)
 			}
 		}
 	}
-	wilds := map[Kind]int{KindReverseDraw4: 8, KindDraw6: 4, KindDraw10: 4, KindColorRoulette: 8}
+	if len(nums[Red]) != 11 {
+		t.Errorf("numeros distintos por color: %d, se esperaban 11 (0-10)", len(nums[Red]))
+	}
+	wilds := map[Kind]int{KindReverseDraw4: 8, KindDraw6: 4, KindReverseDraw8: 4, KindDraw10: 4, KindColorRoulette: 8}
 	for k, w := range wilds {
 		if got := counts[key{k, ColorNone}]; got != w {
 			t.Errorf("comodin %s: %d, se esperaban %d", k, got, w)
@@ -70,6 +73,8 @@ func TestCartaValoresYNombres(t *testing.T) {
 		{Card{Kind: KindDraw4, Color: Red}, 4, "+4", "Rojo +4"},
 		{Card{Kind: KindReverseDraw4}, 4, "R+4", "Comodin Reversa +4"},
 		{Card{Kind: KindDraw6}, 6, "+6", "Comodin +6"},
+		{Card{Kind: KindReverseDraw8}, 8, "R+8", "Comodin Reversa +8"},
+		{Card{Kind: KindNumber, Color: Red, Number: 10}, 0, "10", "Rojo 10"},
 		{Card{Kind: KindDraw10}, 10, "+10", "Comodin +10"},
 		{Card{Kind: KindColorRoulette}, 0, "RULETA", "Comodin Ruleta de color"},
 	}
@@ -112,7 +117,7 @@ func TestNewGame(t *testing.T) {
 			if g.Turn != 0 || g.Direction != 1 || g.Phase != PhasePlay || g.Winner != NoSeat || g.RouletteSeat != NoSeat {
 				t.Fatalf("estado inicial incorrecto: turn=%d dir=%d phase=%s", g.Turn, g.Direction, g.Phase)
 			}
-			if totalCards(g) != 164 || g.Mode != ModeNoMercy || g.GameMode() != ModeNoMercy || g.Clock.Enabled || g.OutOfTurnPenalty {
+			if totalCards(g) != 176 || g.Mode != ModeNoMercy || g.GameMode() != ModeNoMercy || g.Clock.Enabled || g.OutOfTurnPenalty {
 				t.Fatalf("total de cartas %d", totalCards(g))
 			}
 			checkUniqueIDs(t, g)

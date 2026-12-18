@@ -205,6 +205,17 @@ func (g *Game) Clone() *Game {
 		ld := *g.LastDraw
 		c.LastDraw = &ld
 	}
+	if g.LastPlay != nil {
+		lp := *g.LastPlay
+		if g.LastPlay.ExtraIDs != nil {
+			lp.ExtraIDs = append([]int(nil), g.LastPlay.ExtraIDs...)
+		}
+		c.LastPlay = &lp
+	}
+	if g.LastPenalty != nil {
+		pi := *g.LastPenalty
+		c.LastPenalty = &pi
+	}
 	if g.Winners != nil {
 		c.Winners = append([]int(nil), g.Winners...)
 	}

@@ -139,7 +139,8 @@ var colorRank = map[engine.Color]int{engine.Red: 0, engine.Yellow: 1, engine.Gre
 var kindRank = map[engine.Kind]int{
 	engine.KindNumber: 0, engine.KindSkip: 1, engine.KindReverse: 2, engine.KindDraw2: 3,
 	engine.KindDraw4: 4, engine.KindSkipAll: 5, engine.KindDiscardAll: 6,
-	engine.KindReverseDraw4: 7, engine.KindDraw6: 8, engine.KindDraw10: 9, engine.KindColorRoulette: 10,
+	engine.KindReverseDraw4: 7, engine.KindDraw6: 8, engine.KindReverseDraw8: 9, engine.KindDraw10: 10,
+	engine.KindColorRoulette: 11, engine.KindWild: 12, engine.KindWildDraw4: 13,
 }
 
 func cardColorRank(c engine.Card) int {
@@ -281,6 +282,42 @@ func alertFrom(events []store.GameEvent, endReason string, nowMs int64) (text, k
 	return best.Text, alertKinds[best.Type]
 }
 
+// buildAnim arma los metadatos de animacion v3 para el espectador mySeat.
+//
+// PlayFresh es true si la ultima accion aplicada (Apply) jugo una carta. Una
+// mutacion de solo Tick no limpia LastPlay, asi que un board posterior puede
+// repetir PlayFresh con otra Version: el cliente deduplica por Version y por
+// PlayCardID ya animado.
+//
+// SEGURIDAD: PlayCardID solo se expone si es el tope actual (ya publico); el
+// CardID de un castigo por precoz solo lo ve el propio castigado.
+func buildAnim(g *engine.Game, version int64, mySeat int) view.Anim {
+	n := len(g.Players)
+	a := view.Anim{
+		Version:       version,
+		PlaySeat:      -1,
+		OOTSeat:       -1,
+		PausedUntilMs: g.Clock.PausedUntilMs,
+	}
+	if lp := g.LastPlay; lp != nil && lp.Seat >= 0 && lp.Seat < n {
+		a.PlaySeat = lp.Seat
+		a.PlayIsMe = lp.Seat == mySeat
+		a.PlayExtra = len(lp.ExtraIDs)
+		a.PlayFresh = true
+		if len(g.Discard) > 0 && g.Top().ID == lp.CardID {
+			a.PlayCardID = lp.CardID
+		}
+	}
+	if pi := g.LastPenalty; pi != nil && pi.Seat >= 0 && pi.Seat < n {
+		a.OOTSeat = pi.Seat
+		a.OOTIsMe = pi.Seat == mySeat
+		if a.OOTIsMe {
+			a.OOTCardID = pi.CardID
+		}
+	}
+	return a
+}
+
 // buildTable arma la mesa para el espectador mySeat a la hora nowMs (unix
 // ms del servidor). Funcion pura.
 //
@@ -355,6 +392,7 @@ func buildTable(code string, version int64, g *engine.Game, mySeat int, isHost b
 			LeftMs:    d.UntilMs - nowMs,
 		}
 	}
+	t.Anim = buildAnim(g, version, mySeat)
 	t.Alert, t.AlertKind = alertFrom(events, g.EndReason, nowMs)
 	if t.Direction != -1 {
 		t.Direction = 1

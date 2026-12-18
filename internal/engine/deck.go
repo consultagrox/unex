@@ -6,23 +6,27 @@ import (
 )
 
 // Composicion del mazo no_mercy por color (cartas con color) segun
-// docs/ARQUITECTURA.md.
+// docs/ARQUITECTURA.md, seccion v3 (176 cartas).
 const (
-	perNumber     = 2 // copias de cada numero 0-9 por color
-	perSkip       = 3
-	perReverse    = 3
-	perDraw2      = 2
-	perDraw4      = 2
-	perSkipAll    = 2
-	perDiscardAll = 3
+	perNumber        = 2  // copias de cada numero 0..maxNumberNoMercy por color
+	maxNumberNoMercy = 10 // v3: el mazo no_mercy incluye el 10
+	perSkip          = 3
+	perReverse       = 3
+	perDraw2         = 2
+	perDraw4         = 2
+	perSkipAll       = 2
+	perDiscardAll    = 3
 
 	numReverseDraw4  = 8
 	numDraw6         = 4
+	numReverseDraw8  = 4
 	numDraw10        = 4
 	numColorRoulette = 8
 
-	// DeckSize es el total de cartas del mazo no_mercy.
-	DeckSize = 164
+	// DeckSize es el total de cartas del mazo no_mercy (v3). Los estados v2
+	// guardados conservan sus 164 cartas: no usar esta constante para validar
+	// una partida ya creada.
+	DeckSize = 176
 )
 
 // Composicion del mazo classic.
@@ -49,7 +53,7 @@ func DeckSizeFor(m Mode) int {
 }
 
 // NewDeck devuelve el mazo completo del modo, sin barajar, con IDs 1..N
-// (164 en no_mercy, 108 en classic). Modo vacio o desconocido -> DefaultMode.
+// (176 en no_mercy, 108 en classic). Modo vacio o desconocido -> DefaultMode.
 func NewDeck(mode Mode) []Card {
 	deck := make([]Card, 0, DeckSizeFor(mode))
 	id := 0
@@ -74,7 +78,7 @@ func NewDeck(mode Mode) []Card {
 		return deck
 	}
 	for _, c := range Colors {
-		for n := 0; n <= 9; n++ {
+		for n := 0; n <= maxNumberNoMercy; n++ {
 			add(KindNumber, c, n, perNumber)
 		}
 		add(KindSkip, c, 0, perSkip)
@@ -86,6 +90,7 @@ func NewDeck(mode Mode) []Card {
 	}
 	add(KindReverseDraw4, ColorNone, 0, numReverseDraw4)
 	add(KindDraw6, ColorNone, 0, numDraw6)
+	add(KindReverseDraw8, ColorNone, 0, numReverseDraw8)
 	add(KindDraw10, ColorNone, 0, numDraw10)
 	add(KindColorRoulette, ColorNone, 0, numColorRoulette)
 	return deck
@@ -99,7 +104,7 @@ func shuffleCards(cards []Card, rng *rand.Rand) {
 // IsWild indica si la carta es un comodin (no tiene color propio).
 func (c Card) IsWild() bool {
 	switch c.Kind {
-	case KindReverseDraw4, KindDraw6, KindDraw10, KindColorRoulette, KindWild, KindWildDraw4:
+	case KindReverseDraw4, KindReverseDraw8, KindDraw6, KindDraw10, KindColorRoulette, KindWild, KindWildDraw4:
 		return true
 	}
 	return false
@@ -114,6 +119,8 @@ func (c Card) DrawValue() int {
 		return 4
 	case KindDraw6:
 		return 6
+	case KindReverseDraw8:
+		return 8
 	case KindDraw10:
 		return 10
 	}
@@ -121,14 +128,14 @@ func (c Card) DrawValue() int {
 }
 
 // Points devuelve el valor en puntos de la carta (desempate por tiempo):
-// numero = su valor; accion con color = 20; comodin = 50.
+// numero = su valor (0-10); accion con color = 20; comodin = 50.
 func (c Card) Points() int {
 	switch c.Kind {
 	case KindNumber:
 		return c.Number
 	case KindSkip, KindReverse, KindDraw2, KindDraw4, KindSkipAll, KindDiscardAll:
 		return 20
-	case KindWild, KindWildDraw4, KindReverseDraw4, KindDraw6, KindDraw10, KindColorRoulette:
+	case KindWild, KindWildDraw4, KindReverseDraw4, KindReverseDraw8, KindDraw6, KindDraw10, KindColorRoulette:
 		return 50
 	}
 	return 0
@@ -153,6 +160,8 @@ func (c Card) Label() string {
 		return "DESCARTE"
 	case KindReverseDraw4:
 		return "R+4"
+	case KindReverseDraw8:
+		return "R+8"
 	case KindDraw6:
 		return "+6"
 	case KindDraw10:
@@ -186,6 +195,8 @@ func kindName(c Card) string {
 		return "Descartar todo"
 	case KindReverseDraw4:
 		return "Reversa +4"
+	case KindReverseDraw8:
+		return "Reversa +8"
 	case KindDraw6:
 		return "+6"
 	case KindDraw10:

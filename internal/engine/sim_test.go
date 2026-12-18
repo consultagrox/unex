@@ -2,6 +2,7 @@ package engine
 
 import (
 	"encoding/json"
+	"fmt"
 	"math/rand/v2"
 	"reflect"
 	"strings"
@@ -16,10 +17,12 @@ func botInits(n int) []PlayerInit {
 	return inits
 }
 
-// checkInvariants verifica invariantes globales tras cada accion.
-func checkInvariants(t *testing.T, g *Game, ctx string) {
+// checkInvariants verifica invariantes globales tras cada accion. want es el
+// total real de cartas del estado inicial (un estado v2 guardado tiene 164
+// cartas aunque el mazo no_mercy actual tenga 176).
+func checkInvariants(t *testing.T, g *Game, want int, ctx string) {
 	t.Helper()
-	if n, want := totalCards(g), DeckSizeFor(g.GameMode()); n != want {
+	if n := totalCards(g); n != want {
 		t.Fatalf("%s: total de cartas %d, se esperaban %d", ctx, n, want)
 	}
 	seen := map[int]bool{}
@@ -104,6 +107,7 @@ func runSim(t *testing.T, mode Mode, games, maxActions, timerMin int, seedBase u
 		if g.GameMode() != mode || totalCards(g) != DeckSizeFor(mode) {
 			t.Fatalf("partida %d: modo %s, %d cartas", i, g.Mode, totalCards(g))
 		}
+		total := totalCards(g)
 		actions := 0
 		prevRem := g.RemainingMs(now)
 		for g.Phase != PhaseFinished {
@@ -129,7 +133,7 @@ func runSim(t *testing.T, mode Mode, games, maxActions, timerMin int, seedBase u
 					st.kinds[e.Type]++
 				}
 				if g.Phase == PhaseFinished {
-					checkInvariants(t, g, "fin por tiempo")
+					checkInvariants(t, g, total, "fin por tiempo")
 					break
 				}
 			}
@@ -148,6 +152,7 @@ func runSim(t *testing.T, mode Mode, games, maxActions, timerMin int, seedBase u
 			if g.Clock.PausedUntilMs < pausedBefore {
 				t.Fatalf("partida %d: la pausa retrocedio", i)
 			}
+			checkAnimMeta(t, g, a, fmt.Sprintf("partida %d accion %d", i, actions))
 			for _, e := range evs {
 				st.kinds[e.Type]++
 				if e.Text == "" {
@@ -155,7 +160,7 @@ func runSim(t *testing.T, mode Mode, games, maxActions, timerMin int, seedBase u
 				}
 			}
 			actions++
-			checkInvariants(t, g, "partida")
+			checkInvariants(t, g, total, "partida")
 		}
 		st.actions += actions
 		st.ends[g.EndReason]++
@@ -307,12 +312,18 @@ func TestJSONRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Avanzar hasta un estado interesante (acumulado o fase especial) o 40 acciones.
-	for i := 0; i < 40 && g.Phase != PhaseFinished; i++ {
+	// Avanzar hasta 40 acciones sin llegar al final (la accion que terminaria
+	// la partida se descarta, asi el test no depende de la semilla).
+	for i := 0; i < 40; i++ {
 		seat, a, _ := BotNext(g, rng)
-		if _, err := g.Apply(seat, a, rng); err != nil {
+		next := g.Clone()
+		if _, err := next.Apply(seat, a, rng); err != nil {
 			t.Fatal(err)
 		}
+		if next.Phase == PhaseFinished {
+			break
+		}
+		*g = *next
 	}
 	if g.Phase == PhaseFinished {
 		t.Fatal("la partida no deberia terminar tan rapido con esta semilla")

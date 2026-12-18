@@ -35,7 +35,7 @@ type Mode string
 
 const (
 	ModeClassic Mode = "classic"  // mazo estandar de 108, sin eliminacion, sin 7/0, stacking libre
-	ModeNoMercy Mode = "no_mercy" // mazo extendido de 164, Piedad a 30, 7/0, stacking estricto
+	ModeNoMercy Mode = "no_mercy" // mazo extendido de 176, Piedad a 30, 7/0, stacking estricto
 	DefaultMode      = ModeNoMercy
 )
 
@@ -68,6 +68,24 @@ type DrawInfo struct {
 	UntilMs int64 `json:"until"` // unix ms en que termina (= PausedUntilMs resultante)
 }
 
+// PlayInfo describe la ultima jugada de carta (v3, para animar la carta
+// desde el asiento hasta el descarte). ExtraIDs son las cartas descartadas
+// junto con ella por Descartar todo.
+type PlayInfo struct {
+	Seat     int   `json:"seat"`
+	CardID   int   `json:"card"`
+	ExtraIDs []int `json:"extra,omitempty"`
+	AtMs     int64 `json:"at"` // Clock.RefMs al jugar
+}
+
+// PenaltyInfo describe el ultimo castigo por precoz (v3): la carta que se
+// intento tirar y fue devuelta a la mano.
+type PenaltyInfo struct {
+	Seat   int   `json:"seat"`
+	CardID int   `json:"card"`
+	AtMs   int64 `json:"at"`
+}
+
 // Razones de fin de partida.
 const (
 	EndEmptyHand = "empty_hand" // alguien se quedo sin cartas
@@ -98,7 +116,7 @@ func (c Color) Valid() bool {
 type Kind string
 
 const (
-	KindNumber     Kind = "number"      // 0-9 con color
+	KindNumber     Kind = "number"      // 0-9 con color (0-10 en no_mercy)
 	KindSkip       Kind = "skip"        // con color: salta al siguiente
 	KindReverse    Kind = "reverse"     // con color: invierte sentido (con 2 vivos actua como skip)
 	KindDraw2      Kind = "draw2"       // con color: +2 acumulable
@@ -107,6 +125,7 @@ const (
 	KindDiscardAll Kind = "discard_all" // con color: descarta ademas todas las cartas de ese color de tu mano
 
 	KindReverseDraw4  Kind = "reverse_draw4"  // comodin: invierte sentido y +4
+	KindReverseDraw8  Kind = "reverse_draw8"  // comodin (v3): invierte sentido y +8
 	KindDraw6         Kind = "draw6"          // comodin: +6
 	KindDraw10        Kind = "draw10"         // comodin: +10
 	KindColorRoulette Kind = "color_roulette" // comodin: el siguiente elige color y revela hasta encontrarlo
@@ -122,7 +141,7 @@ type Card struct {
 	ID     int   `json:"id"`
 	Kind   Kind  `json:"k"`
 	Color  Color `json:"c,omitempty"` // ColorNone para comodines
-	Number int   `json:"n,omitempty"` // solo KindNumber (0-9)
+	Number int   `json:"n,omitempty"` // solo KindNumber (0-9; 0-10 en no_mercy)
 }
 
 // Phase es la fase de la partida y determina que accion se espera del Actor.
@@ -167,12 +186,14 @@ type Game struct {
 
 	// Configuracion y reloj (agregados en la v2). Un estado viejo sin "mode"
 	// se interpreta como ModeNoMercy.
-	Mode             Mode      `json:"mode,omitempty"`
-	OutOfTurnPenalty bool      `json:"oot,omitempty"`
-	Clock            Clock     `json:"clock"`
-	LastDraw         *DrawInfo `json:"last_draw,omitempty"` // ultimo robo de 2+ cartas
-	Winners          []int     `json:"winners,omitempty"`   // empate por tiempo: todos los ganadores (Winner = Winners[0])
-	EndReason        string    `json:"end,omitempty"`       // EndEmptyHand | EndLastAlive | EndTimeUp
+	Mode             Mode         `json:"mode,omitempty"`
+	OutOfTurnPenalty bool         `json:"oot,omitempty"`
+	Clock            Clock        `json:"clock"`
+	LastDraw         *DrawInfo    `json:"last_draw,omitempty"` // ultimo robo de 2+ cartas
+	LastPlay         *PlayInfo    `json:"last_play,omitempty"` // v3: ultima carta jugada
+	LastPenalty      *PenaltyInfo `json:"last_oot,omitempty"`  // v3: ultimo castigo por precoz
+	Winners          []int        `json:"winners,omitempty"`   // empate por tiempo: todos los ganadores (Winner = Winners[0])
+	EndReason        string       `json:"end,omitempty"`       // EndEmptyHand | EndLastAlive | EndTimeUp
 }
 
 // ActionType identifica la accion que envia un jugador.
@@ -257,8 +278,8 @@ var (
 // archivos del paquete; la capa web depende exactamente de estas firmas):
 //
 //   func NewDeck(mode Mode) []Card
-//       Mazo completo sin barajar con IDs 1..N: 164 en no_mercy, 108 en
-//       classic (ver docs/ARQUITECTURA.md).
+//       Mazo completo sin barajar con IDs 1..N: 176 en no_mercy (v3), 108
+//       en classic (ver docs/ARQUITECTURA.md, seccion v3).
 //   func NewGame(players []PlayerInit, opts Options, rng *rand.Rand) (*Game, []Event, error)
 //       Valida 2..6 jugadores y opts.Mode (vacio -> DefaultMode), baraja,
 //       reparte HandSize, voltea carta inicial (solo numero), Turn=0,
@@ -289,8 +310,8 @@ var (
 //   func (g *Game) AliveCount() int
 //   func (g *Game) Clone() *Game
 //   func (c Card) IsWild() bool
-//   func (c Card) DrawValue() int       // 2,4,4,6,10,4(wild_draw4) o 0
-//   func (c Card) Points() int          // numero=valor; accion con color=20; comodin=50
+//   func (c Card) DrawValue() int       // 2,4,4,6,8(reverse_draw8),10,4(wild_draw4) o 0
+//   func (c Card) Points() int          // numero=valor (0-10); accion con color=20; comodin=50
 //   func (c Card) Label() string        // texto corto ASCII: "7", "+4", "SALTO", "COMODIN"
 //   func (c Card) Name() string         // nombre accesible ASCII: "Rojo 7", "Comodin +4"
 //   func ColorName(c Color) string      // "Rojo", "Amarillo", "Verde", "Azul"

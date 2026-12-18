@@ -1,6 +1,7 @@
 {{define "table"}}{{$modal := or .ChooseColor .RouletteChoose .ChooseSwap .Finished}}
 {{$oot := and .OutOfTurnPenalty (not .IAmEliminated) (not .Finished) (not .Me.IsActor)}}
 <section class="table mode-{{.Mode}}" data-version="{{.Version}}" data-phase="{{.Phase}}" data-mode="{{.Mode}}"{{if .EndReason}} data-end="{{.EndReason}}"{{end}}>
+<div id="anim-meta" hidden data-version="{{.Anim.Version}}" data-play-seat="{{.Anim.PlaySeat}}" data-play-me="{{.Anim.PlayIsMe}}" data-play-card="{{.Anim.PlayCardID}}" data-play-extra="{{.Anim.PlayExtra}}" data-play-fresh="{{.Anim.PlayFresh}}" data-oot-seat="{{.Anim.OOTSeat}}" data-oot-me="{{.Anim.OOTIsMe}}" data-oot-card="{{.Anim.OOTCardID}}" data-paused-until="{{.Anim.PausedUntilMs}}"{{with .DrawAnim}} data-draw-seat="{{.Seat}}" data-draw-count="{{.Count}}" data-draw-per-card-ms="{{.PerCardMs}}" data-draw-left-ms="{{.LeftMs}}" data-draw-delay-ms="{{.DelayMs}}"{{else}} data-draw-seat="-1" data-draw-count="0" data-draw-per-card-ms="0" data-draw-left-ms="0" data-draw-delay-ms="0"{{end}}></div>
 <div class="tbl"{{if $modal}} inert{{end}}>
 
 <div class="match-bar">
@@ -12,7 +13,7 @@
 {{if .Alert}}<div class="alert alert-{{.AlertKind}}" role="status" aria-live="polite"><span class="alert-ico" aria-hidden="true">{{if eq .AlertKind "out_of_turn"}}<svg viewBox="0 0 24 24" focusable="false"><path d="M13.5 1.5 4 13.5h6.5L9 22.5l10-12.5h-6.5z" fill="currentColor"/></svg>{{else if eq .AlertKind "time_up"}}<svg viewBox="0 0 24 24" focusable="false" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="13" r="8.5"/><path d="M12 8.5V13l3 2M9.5 2h5"/></svg>{{else}}<svg viewBox="0 0 24 24" focusable="false" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M2 21 9 8l3.5 5L15 9l7 12z" fill="currentColor" fill-opacity=".25"/><path d="M8 3l8 8M16 3l-8 8"/></svg>{{end}}</span><span class="alert-text">{{.Alert}}</span></div>{{end}}
 
 <ul class="opps" aria-label="Rivales">
-{{range .Opponents}}<li class="opp{{if .IsActor}} is-actor{{end}}{{if .Danger}} is-danger{{end}}{{if .Eliminated}} is-out{{end}}{{if .IsWinner}} is-winner{{end}}">
+{{range .Opponents}}<li class="opp{{if .IsActor}} is-actor{{end}}{{if .Danger}} is-danger{{end}}{{if .Eliminated}} is-out{{end}}{{if .IsWinner}} is-winner{{end}}" data-seat="{{.Seat}}">
 <div class="opp-head"><span class="opp-name">{{.Name}}</span>{{if .IsBot}}<span class="tag tag-bot">bot</span>{{end}}</div>
 {{if .Eliminated}}<div class="opp-state">ELIMINADO</div>
 {{else}}<div class="opp-hand"><span class="backs" aria-hidden="true">{{range seq .CardCount}}<span class="back-mini"></span>{{end}}</span><span class="opp-count" aria-label="{{.CardCount}} carta{{if ne .CardCount 1}}s{{end}}">{{.CardCount}}</span></div>
@@ -26,9 +27,9 @@
 
 <div class="center cur-{{.CurrentColor}}">
 <div class="pile">
-{{with .DrawAnim}}<div class="draw-anim{{if .IsMe}} is-me{{end}}" data-seat="{{.Seat}}" data-count="{{.Count}}" data-per-card-ms="{{.PerCardMs}}" data-delay-ms="{{.DelayMs}}" data-left-ms="{{.LeftMs}}" style="--n: {{.Count}}; --per: {{.PerCardMs}}ms; --delay: {{.DelayMs}}ms; --left: {{.LeftMs}}ms" role="status"><span class="da-cards" aria-hidden="true">{{range seq .Count}}{{if lt . 12}}<span class="da-card" style="--i: {{.}}"></span>{{end}}{{end}}</span><span class="da-text"><strong>{{if .IsMe}}Robas{{else}}{{.Name}} roba{{end}} {{.Count}} cartas</strong>{{if gt .Count 12}} <span class="da-more">+{{sub .Count 12}}</span>{{end}}</span></div>{{end}}
-<div class="deck" role="img" aria-label="Mazo: {{.DrawPileCount}} cartas"><span class="card card-back"></span><span class="deck-count">{{.DrawPileCount}}</span></div>
-<div class="discard"><div class="card card-top c-{{.Top.Color}} k-{{.Top.Kind}}" role="img" aria-label="Tope: {{.Top.Name}}">{{template "cardface" .Top}}</div></div>
+{{with .DrawAnim}}<div class="draw-anim{{if .IsMe}} is-me{{end}}" data-seat="{{.Seat}}" data-count="{{.Count}}" data-per-card-ms="{{.PerCardMs}}" data-delay-ms="{{.DelayMs}}" data-left-ms="{{.LeftMs}}" style="--n: {{.Count}}; --per: {{.PerCardMs}}ms; --delay: {{.DelayMs}}ms; --left: {{.LeftMs}}ms" role="status"><span class="da-text"><strong>{{if .IsMe}}Robas{{else}}{{.Name}} roba{{end}} {{.Count}} cartas</strong></span></div>{{end}}
+<div class="deck" id="deck" role="img" aria-label="Mazo: {{.DrawPileCount}} cartas"><span class="card card-back"></span><span class="deck-count">{{.DrawPileCount}}</span></div>
+<div class="discard"><div class="card card-top c-{{.Top.Color}} k-{{.Top.Kind}}" id="discard-top" data-top-card="{{.Top.ID}}" role="img" aria-label="Tope: {{.Top.Name}}">{{template "cardface" .Top}}</div></div>
 </div>
 <div class="indicators">
 <div class="ind ind-color col-{{.CurrentColor}}"><span class="swatch" aria-hidden="true"><span class="cf-mark mark-{{.CurrentColor}}"></span></span><span class="ind-text"><span class="ind-label">Color</span><strong>{{.CurrentColorES}}</strong></span></div>
@@ -54,7 +55,7 @@
 {{if .Me.CalledLast}}<span class="tag tag-last">ULTIMA</span>{{end}}{{if .Me.Danger}}<span class="tag tag-danger">peligro</span>{{end}}
 </div>
 {{if .Me.Vulnerable}}<p class="warn-last">No cantaste ULTIMA: te pueden acusar. Pulsa ULTIMA!</p>{{end}}
-<div class="hand{{if .MyTurn}} is-turn{{end}}{{if $oot}} is-oot{{end}}" data-keep="hand" style="--n: {{len .Hand}}" role="group" aria-label="Tu mano: {{len .Hand}} cartas">
+<div class="hand{{if .MyTurn}} is-turn{{end}}{{if $oot}} is-oot{{end}}" data-keep="hand" data-seat="{{.Me.Seat}}" style="--n: {{len .Hand}}" role="group" aria-label="Tu mano: {{len .Hand}} cartas">
 {{range $i, $c := .Hand}}<button type="button" class="card c-{{$c.Color}} k-{{$c.Kind}}{{if $c.Playable}} playable{{end}}" style="--i: {{$i}}" data-card="{{$c.ID}}" aria-label="{{$c.Name}}{{if and $.MyTurn $c.Playable}}, jugable{{else if $oot}}, fuera de turno: castigo +2{{end}}"{{if or (and $.MyTurn $c.Playable) $oot}} hx-post="/r/{{$.RoomCode}}/play" hx-vals='{"card": {{$c.ID}}}' hx-target="#board" hx-swap="innerHTML" hx-disabled-elt="this"{{else}} disabled{{end}}>{{template "cardface" $c}}</button>
 {{end}}</div>
 <div class="actions">

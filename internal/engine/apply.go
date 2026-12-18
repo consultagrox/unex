@@ -15,15 +15,21 @@ import (
 // Si en la accion algun jugador robo 2 o mas cartas, congela el reloj
 // (PausedUntilMs) durante la animacion y deja LastDraw. Usa Clock.RefMs como
 // "ahora" (la web llama Tick antes de Apply).
+//
+// Metadatos de animacion (v3): un Apply exitoso limpia LastPlay y
+// LastPenalty y los vuelve a llenar si la accion jugo una carta o fue un
+// castigo por precoz.
 func (g *Game) Apply(seat int, a Action, rng *rand.Rand) ([]Event, error) {
 	if err := g.validate(seat, a); err != nil {
 		return nil, err
 	}
 	t := &tx{g: g.Clone(), rng: rng, drawn: map[int]int{}}
+	t.g.LastPlay = nil
+	t.g.LastPenalty = nil
 	switch a.Type {
 	case ActPlay:
 		if seat != g.Actor() {
-			t.outOfTurn(seat)
+			t.outOfTurn(seat, a.CardID)
 		} else {
 			t.play(seat, a.CardID)
 		}
@@ -302,6 +308,7 @@ func (t *tx) play(seat, id int) {
 	p.Hand = append(p.Hand[:i:i], p.Hand[i+1:]...)
 	g.Discard = append(g.Discard, card)
 	g.DrewThisTurn = false
+	g.LastPlay = &PlayInfo{Seat: seat, CardID: card.ID, AtMs: g.Clock.RefMs}
 	t.emit(EvPlay, seat, p.Name+" jugo "+card.Name())
 
 	if card.Kind == KindDiscardAll {
@@ -324,6 +331,11 @@ func (t *tx) play(seat, id int) {
 			nd = append(nd, gone...)
 			nd = append(nd, card)
 			g.Discard = nd
+			extra := make([]int, len(gone))
+			for k, c := range gone {
+				extra[k] = c.ID
+			}
+			g.LastPlay.ExtraIDs = extra
 			t.emit(EvDiscardAll, seat, p.Name+" descarta "+cardsText(len(gone))+" "+ColorName(card.Color))
 		}
 	}
@@ -376,7 +388,7 @@ func (t *tx) play(seat, id int) {
 		t.advance(0)
 	case KindDiscardAll:
 		t.advance(1)
-	case KindReverseDraw4:
+	case KindReverseDraw4, KindReverseDraw8:
 		g.Direction = -g.Direction
 		t.emit(EvReverse, seat, "Cambia el sentido de giro")
 		t.stack(seat, card)
@@ -576,11 +588,12 @@ func (t *tx) accuse(seat, target int) {
 	}
 }
 
-// outOfTurn aplica el castigo por precoz: la carta no se juega (queda en la
-// mano) y el jugador roba OutOfTurnPenal con chequeo de Piedad. El turno
-// actual no cambia, salvo que la eliminacion lo afecte.
-func (t *tx) outOfTurn(seat int) {
+// outOfTurn aplica el castigo por precoz: la carta id no se juega (queda en
+// la mano) y el jugador roba OutOfTurnPenal con chequeo de Piedad. El turno
+// actual no cambia, salvo que la eliminacion lo afecte. Deja LastPenalty.
+func (t *tx) outOfTurn(seat, id int) {
 	g := t.g
+	g.LastPenalty = &PenaltyInfo{Seat: seat, CardID: id, AtMs: g.Clock.RefMs}
 	t.emit(EvOutOfTurn, seat, g.name(seat)+" tiro fuera de turno! Carta devuelta y +"+strconv.Itoa(OutOfTurnPenal)+" cartas de castigo")
 	if _, mercy := t.drawN(seat, OutOfTurnPenal); mercy {
 		t.eliminate(seat)

@@ -27,23 +27,22 @@
   --shadow: 0 6px 18px rgb(20 40 80 / 0.14);
   --radius: 14px;
 
-  /* Colores de carta: todos con contraste AA (>= 5:1) contra --card-ink. */
-  --red: #f0605d;
-  --red-2: #fbb3ae;
-  --yellow: #f7c948;
-  --yellow-2: #fde7a6;
-  --green: #46b97a;
-  --green-2: #b1e5c6;
-  --blue: #5b9cf5;
-  --blue-2: #bdd7fb;
-  --wild: #1d2230;
-  /* Variantes oscuras (acciones del modo Extremo): texto blanco AA. */
-  --red-d: #9b1c1c;
-  --yellow-d: #966c00;
-  --green-d: #136b3a;
-  --blue-d: #1a4aa8;
+  /* Paleta Avalancha. Tonos de interfaz (muestras, botones de color):
+     contraste AA (>= 5:1) con tinta oscura --card-ink. */
+  --red: #f7607a;
+  --yellow: #ffb020;
+  --green: #20c997;
+  --blue: #6a85ff;
+  /* Campos de carta, saturados: carmin, ambar, esmeralda y cobalto. El
+     texto de la carta va siempre en blanco sobre el canto o el cristal
+     oscuro, asi que el contraste no depende de estos tonos. */
+  --red-k: #d6204a;
+  --yellow-k: #f59f00;
+  --green-k: #0ca678;
+  --blue-k: #3b5bdb;
+  --rim: #0e1015;
   --card-ink: #14181f;
-  --back: #23345c;
+  --back: #1d3a78;
 
   --cw: 66px;              /* ancho de carta de la mano */
   --top-w: 84px;           /* ancho del tope del descarte */
@@ -473,130 +472,140 @@ kbd {
 @keyframes bob { 50% { transform: translateY(-5px); opacity: 0.5; } }
 
 /* ---------- 5. Cartas ----------
-   Identidad Avalancha: rectangulo redondeado, franja diagonal, copos y
-   picos nevados al pie. Cara: indice en dos esquinas (sup. izq. visible
-   aunque la mano se solape) con la marca de forma del color debajo, y al
-   centro el numero o el icono SVG del efecto con su etiqueta.
-   Modo Clasico (por defecto): cartas claras. Modo Extremo
-   (.mode-no_mercy): acciones oscuras e intensas, comodines negros con
-   brillo de 4 colores y los robos altos (+6, +10) con franja de peligro. */
+   Identidad Avalancha (propia): canto oscuro grueso de alto contraste,
+   campo del color con facetas de hielo y nieve fina, esquinas dobles
+   (pestana oscura arriba a la izquierda y abajo a la derecha rotada 180,
+   con el indice en blanco y la marca de forma del color) y al centro un
+   cristal hexagonal facetado oscuro con el numero, el +N o el emblema.
+   Todo el texto de la cara es blanco sobre fondo muy oscuro (contraste
+   AA en cualquier color). Comodines: campo casi negro con brillos de los
+   4 colores en las esquinas y el cristal con filo de 4 colores. Robos
+   altos (+6, R+8, +10): anillo interior de peligro creciente. */
 .card {
   --w: var(--cw);
-  --face: var(--card-ink);
-  --c1: var(--blue);
-  --c2: var(--blue-2);
-  --cd: var(--blue-d);
+  --kc: var(--blue-k);
+  --s1: color-mix(in srgb, var(--kc) 56%, #000);
+  --s2: color-mix(in srgb, var(--kc) 44%, #000);
+  --s3: color-mix(in srgb, var(--kc) 33%, #000);
+  --edge: rgb(255 255 255 / 0.85);
   position: relative;
   flex: none;
-  display: grid;
-  place-items: center;
+  display: block;
   width: var(--w);
   height: calc(var(--w) * 1.45);
   margin: 0;
   padding: 0;
-  border: 0;
-  border-radius: calc(var(--w) * 0.13);
-  color: var(--face);
+  border: calc(var(--w) * 0.055) solid var(--rim);
+  border-radius: calc(var(--w) * 0.14);
+  color: #ffffff;
   font-weight: 900;
   line-height: 1;
+  text-align: center;
   appearance: none;
   -webkit-appearance: none;
   background:
-    /* copos */
-    radial-gradient(circle, rgb(255 255 255 / 0.55) 0 1px, transparent 1.6px) 0 0 / 11px 11px,
-    /* cordillera nevada al pie */
-    conic-gradient(from 135deg at 50% 0, rgb(255 255 255 / 0.6) 0 90deg, transparent 0) 0 100% / 25% 9% repeat-x,
-    /* franja diagonal */
-    linear-gradient(135deg, transparent 0 34%, var(--c2) 34% 52%, transparent 52%),
-    linear-gradient(160deg, var(--c2), var(--c1) 55%);
-  box-shadow:
-    inset 0 0 0 calc(var(--w) * 0.045) rgb(255 255 255 / 0.7),
-    0 2px 0 rgb(0 0 0 / 0.15),
-    0 4px 10px rgb(20 40 80 / 0.25);
+    /* nieve fina */
+    radial-gradient(circle, rgb(255 255 255 / 0.4) 0 0.8px, transparent 1.4px) 0 0 / 8px 8px,
+    /* facetas de hielo */
+    linear-gradient(118deg, rgb(255 255 255 / 0.24) 0 27%, transparent 27.3%),
+    linear-gradient(62deg, transparent 0 58%, rgb(255 255 255 / 0.12) 58.3% 71%, transparent 71.3%),
+    linear-gradient(298deg, rgb(0 0 0 / 0.22) 0 24%, transparent 24.3%),
+    var(--kc);
+  box-shadow: 0 2px 0 rgb(0 0 0 / 0.22), 0 4px 10px rgb(10 20 40 / 0.3);
   user-select: none;
   -webkit-user-select: none;
 }
-.c-red { --c1: var(--red); --c2: var(--red-2); --cd: var(--red-d); }
-.c-yellow { --c1: var(--yellow); --c2: var(--yellow-2); --cd: var(--yellow-d); }
-.c-green { --c1: var(--green); --c2: var(--green-2); --cd: var(--green-d); }
-.c-blue { --c1: var(--blue); --c2: var(--blue-2); --cd: var(--blue-d); }
+.c-red { --kc: var(--red-k); }
+.c-yellow { --kc: var(--yellow-k); }
+.c-green { --kc: var(--green-k); }
+.c-blue { --kc: var(--blue-k); }
 
-/* Comodines (Clasico): azul noche y borde de 4 colores. */
-.c-wild {
-  --face: #ffffff;
-  --plate: rgb(0 0 0 / 0.35);
-  border: calc(var(--w) * 0.06) solid transparent;
-  background:
-    radial-gradient(circle, rgb(255 255 255 / 0.3) 0 1px, transparent 1.6px) 0 0 / 11px 11px padding-box,
-    conic-gradient(from 135deg at 50% 0, rgb(255 255 255 / 0.35) 0 90deg, transparent 0) 0 100% / 25% 9% repeat-x padding-box,
-    linear-gradient(135deg, transparent 0 34%, rgb(255 255 255 / 0.08) 34% 52%, transparent 52%) padding-box,
-    linear-gradient(160deg, #2a3248, var(--wild)) padding-box,
-    conic-gradient(var(--red) 0 25%, var(--yellow) 0 50%, var(--green) 0 75%, var(--blue) 0) border-box;
-  box-shadow: 0 2px 0 rgb(0 0 0 / 0.2), 0 4px 10px rgb(20 40 80 / 0.3);
-}
-
-/* Esquinas: indice + marca de color en fila (deja libre el centro). */
+/* Esquinas dobles: pestana del canto con indice + marca de color. */
 .cf-corner {
   position: absolute;
-  z-index: 1;
+  z-index: 2;
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: calc(var(--w) * 0.035);
-  line-height: 1;
+  gap: calc(var(--w) * 0.025);
+  min-width: calc(var(--w) * 0.27);
+  padding: calc(var(--w) * 0.025) calc(var(--w) * 0.03) calc(var(--w) * 0.04);
+  background: var(--rim);
+  color: #ffffff;
+  line-height: 0.9;
 }
-.cf-tl { top: calc(var(--w) * 0.08); left: calc(var(--w) * 0.08); }
-.cf-br { bottom: calc(var(--w) * 0.08); right: calc(var(--w) * 0.08); transform: rotate(180deg); }
-.cf-idx { font-size: calc(var(--w) * 0.22); font-weight: 900; letter-spacing: -0.05em; }
-.cf-idx-s { font-size: calc(var(--w) * 0.15); letter-spacing: -0.02em; }
-.cf-mini { display: block; width: calc(var(--w) * 0.22); height: calc(var(--w) * 0.22); }
+.cf-tl { top: 0; left: 0; border-radius: calc(var(--w) * 0.06) 0 calc(var(--w) * 0.13) 0; }
+.cf-br { bottom: 0; right: 0; border-radius: calc(var(--w) * 0.06) 0 calc(var(--w) * 0.13) 0; transform: rotate(180deg); }
+.cf-idx { font-size: calc(var(--w) * 0.2); font-weight: 900; letter-spacing: -0.04em; }
+.cf-idx.is-2d { font-size: calc(var(--w) * 0.165); letter-spacing: -0.09em; margin-left: -0.09em; }
+.cf-idx-s { font-size: calc(var(--w) * 0.12); letter-spacing: -0.02em; }
+.cf-mini { display: block; width: calc(var(--w) * 0.18); height: calc(var(--w) * 0.18); }
 .cf-mini .ic { display: block; width: 100%; height: 100%; }
-/* 6 y 9 subrayados: se distinguen en la esquina rotada. */
-.is-u { text-decoration: underline; text-decoration-thickness: 0.07em; text-underline-offset: 0.07em; }
+/* 6 y 9 subrayados siempre (esquinas y centro); el 10 no. */
+.is-u { text-decoration: underline; text-decoration-thickness: 0.09em; text-underline-offset: 0.08em; }
 
-/* Centro: numero grande, o icono + etiqueta. */
+/* Centro: cristal hexagonal facetado (filo claro + 6 facetas oscuras). */
 .cf-mid {
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  top: 50%;
+  width: calc(var(--w) * 0.66);
+  height: calc(var(--w) * 0.76);
   display: grid;
-  justify-items: center;
+  place-items: center;
   align-content: center;
-  gap: calc(var(--w) * 0.035);
+  transform: translate(-50%, -50%);
 }
+.cf-mid::before, .cf-mid::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+}
+.cf-mid::before { background: var(--edge); }
+.cf-mid::after {
+  inset: calc(var(--w) * 0.032);
+  background: conic-gradient(var(--s1) 0 60deg, var(--s2) 0 120deg, var(--s3) 0 180deg, var(--s1) 0 240deg, var(--s2) 0 300deg, var(--s3) 0);
+}
+.cf-mid > * { position: relative; z-index: 1; }
 .cf-main {
-  font-size: calc(var(--w) * 0.56);
+  font-size: calc(var(--w) * 0.42);
   letter-spacing: -0.03em;
-  text-shadow: 0 2px 0 rgb(255 255 255 / 0.45);
+  text-shadow: 0 2px 0 rgb(0 0 0 / 0.55);
 }
-.cf-ico { display: block; width: calc(var(--w) * 0.44); height: calc(var(--w) * 0.44); }
-.cf-ico .ic { display: block; width: 100%; height: 100%; filter: drop-shadow(0 1px 0 rgb(255 255 255 / 0.5)); }
+.cf-main.is-2d { font-size: calc(var(--w) * 0.33); letter-spacing: -0.09em; margin-left: -0.09em; }
+.cf-ico { display: block; width: calc(var(--w) * 0.4); height: calc(var(--w) * 0.4); }
+.cf-ico .ic { display: block; width: 100%; height: 100%; filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.6)); }
+/* Robos: emblema chico arriba y el +N grande. */
+.cf-draw { gap: calc(var(--w) * 0.005); }
+.cf-draw .cf-ico { width: calc(var(--w) * 0.2); height: calc(var(--w) * 0.2); }
+.cf-draw .cf-main { font-size: calc(var(--w) * 0.27); letter-spacing: -0.05em; }
+.cf-draw .cf-main.is-2d { font-size: calc(var(--w) * 0.235); letter-spacing: -0.08em; margin-left: -0.08em; }
+/* Emblema: algo arriba para dejar la cinta del nombre debajo. */
+.cf-emb .cf-ico { margin-top: calc(var(--w) * -0.1); }
 .cf-lbl {
-  padding: 0.18em 0.42em;
-  border-radius: 0.35em;
-  background: var(--plate, rgb(255 255 255 / 0.6));
-  font-size: calc(var(--w) * 0.13);
-  letter-spacing: 0.04em;
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  top: 64%;
+  max-width: calc(var(--w) * 0.8);
+  padding: 0.16em 0.4em 0.14em;
+  border-radius: 0.3em;
+  background: var(--rim);
+  box-shadow: 0 0 0 calc(var(--w) * 0.018) rgb(255 255 255 / 0.85);
+  color: #ffffff;
+  font-size: calc(var(--w) * 0.088);
+  letter-spacing: 0.05em;
   white-space: nowrap;
+  transform: translateX(-50%);
 }
-/* Robos: la pila de cartas chica y el +N grande. */
-.k-draw2 .cf-ico, .k-draw4 .cf-ico, .k-draw6 .cf-ico, .k-draw10 .cf-ico,
-.k-wild_draw4 .cf-ico { width: calc(var(--w) * 0.3); height: calc(var(--w) * 0.3); }
-.k-reverse_draw4 .cf-ico { width: calc(var(--w) * 0.36); height: calc(var(--w) * 0.36); }
-.k-draw2 .cf-lbl, .k-draw4 .cf-lbl, .k-draw6 .cf-lbl, .k-draw10 .cf-lbl,
-.k-wild_draw4 .cf-lbl, .k-reverse_draw4 .cf-lbl {
-  padding: 0;
-  background: none;
-  font-size: calc(var(--w) * 0.3);
-  letter-spacing: -0.04em;
-  text-shadow: 0 2px 0 rgb(255 255 255 / 0.45);
-}
-.k-draw10 .cf-lbl, .k-reverse_draw4 .cf-lbl { font-size: calc(var(--w) * 0.25); }
-.k-skip_all .cf-ico, .k-color_roulette .cf-ico, .k-wild .cf-ico { width: calc(var(--w) * 0.5); height: calc(var(--w) * 0.5); }
-.c-wild .cf-main, .c-wild .cf-lbl { text-shadow: 0 2px 0 rgb(0 0 0 / 0.5); }
-.c-wild .cf-ico .ic { filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.6)); }
 
-/* Colores fijos de los iconos de comodin (ruleta, estrella). */
-.ic-red { fill: var(--red); }
-.ic-yellow { fill: var(--yellow); }
-.ic-green { fill: var(--green); }
-.ic-blue { fill: var(--blue); }
+/* Colores fijos de los emblemas de comodin (ruleta, estrella, abanico). */
+.ic-red { fill: var(--red-k); }
+.ic-yellow { fill: var(--yellow-k); }
+.ic-green { fill: var(--green-k); }
+.ic-blue { fill: var(--blue-k); }
 
 /* Marca de forma por color (para daltonismo): triangulo, circulo, rombo, cruz. */
 .cf-mark {
@@ -607,9 +616,9 @@ kbd {
 }
 .card .cf-mark {
   flex: none;
-  width: calc(var(--w) * 0.11);
-  height: calc(var(--w) * 0.11);
-  background: var(--face);
+  width: calc(var(--w) * 0.08);
+  height: calc(var(--w) * 0.08);
+  background: #ffffff;
 }
 .mark-red { clip-path: polygon(50% 0, 100% 100%, 0 100%); }
 .mark-yellow { border-radius: 50%; }
@@ -617,81 +626,98 @@ kbd {
 .mark-blue { clip-path: polygon(36% 0, 64% 0, 64% 36%, 100% 36%, 100% 64%, 64% 64%, 64% 100%, 36% 100%, 36% 64%, 0 64%, 0 36%, 36% 36%); }
 .mark-wild {
   border-radius: 50%;
-  background: conic-gradient(var(--red) 0 25%, var(--yellow) 0 50%, var(--green) 0 75%, var(--blue) 0) !important;
+  background: conic-gradient(var(--red-k) 0 25%, var(--yellow-k) 0 50%, var(--green-k) 0 75%, var(--blue-k) 0) !important;
 }
 
-/* Modo Extremo: acciones de color oscuras (texto blanco, contraste AA)
-   con borde grueso del color vivo. */
-.mode-no_mercy .card:not(.k-number):not(.c-wild):not(.card-back) {
-  --face: #ffffff;
-  --plate: rgb(0 0 0 / 0.35);
-  border: calc(var(--w) * 0.06) solid var(--c1);
+/* Comodines: campo casi negro, brillo de 4 colores en las esquinas y el
+   cristal con filo de 4 colores y facetas grafito. */
+.c-wild {
+  --kc: #1b1e28;
+  --s1: #2a2f3d;
+  --s2: #1d212c;
+  --s3: #12141b;
+  --edge: conic-gradient(from -30deg, var(--red-k) 0 25%, var(--yellow-k) 0 50%, var(--green-k) 0 75%, var(--blue-k) 0);
   background:
-    radial-gradient(circle, rgb(255 255 255 / 0.2) 0 1px, transparent 1.6px) 0 0 / 11px 11px padding-box,
-    conic-gradient(from 135deg at 50% 0, rgb(255 255 255 / 0.4) 0 90deg, transparent 0) 0 100% / 25% 9% repeat-x padding-box,
-    linear-gradient(135deg, transparent 0 34%, rgb(255 255 255 / 0.1) 34% 52%, transparent 52%) padding-box,
-    linear-gradient(160deg, var(--cd), color-mix(in srgb, var(--cd) 65%, #000)) padding-box;
-  box-shadow: 0 2px 0 rgb(0 0 0 / 0.25), 0 4px 10px rgb(20 40 80 / 0.35);
+    radial-gradient(circle, rgb(255 255 255 / 0.28) 0 0.8px, transparent 1.4px) 0 0 / 8px 8px,
+    radial-gradient(circle at 100% 0, color-mix(in srgb, var(--red-k) 60%, transparent), transparent 42%),
+    radial-gradient(circle at 100% 100%, color-mix(in srgb, var(--yellow-k) 55%, transparent), transparent 42%),
+    radial-gradient(circle at 0 100%, color-mix(in srgb, var(--green-k) 60%, transparent), transparent 42%),
+    radial-gradient(circle at 0 0, color-mix(in srgb, var(--blue-k) 65%, transparent), transparent 42%),
+    linear-gradient(118deg, rgb(255 255 255 / 0.08) 0 27%, transparent 27.3%),
+    linear-gradient(160deg, #1f2331, #07080c);
 }
-.mode-no_mercy .card:not(.k-number):not(.c-wild) .cf-lbl,
-.mode-no_mercy .card:not(.k-number):not(.c-wild) .cf-main { text-shadow: 0 2px 0 rgb(0 0 0 / 0.45); }
-.mode-no_mercy .card:not(.k-number):not(.c-wild) .cf-ico .ic { filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.5)); }
-/* Numeros en Extremo: mas saturados, con filete oscuro. */
-.mode-no_mercy .card.k-number {
-  box-shadow:
-    inset 0 0 0 calc(var(--w) * 0.045) rgb(255 255 255 / 0.75),
-    inset 0 0 0 calc(var(--w) * 0.07) rgb(0 0 0 / 0.18),
-    0 2px 0 rgb(0 0 0 / 0.15),
-    0 4px 10px rgb(20 40 80 / 0.25);
-}
-
-/* Comodines en Extremo: negro profundo, borde de 4 colores y brillo. */
-.mode-no_mercy .c-wild {
-  border-width: calc(var(--w) * 0.065);
-  background:
-    radial-gradient(circle, rgb(255 255 255 / 0.22) 0 1px, transparent 1.6px) 0 0 / 11px 11px padding-box,
-    conic-gradient(from 135deg at 50% 0, rgb(255 255 255 / 0.3) 0 90deg, transparent 0) 0 100% / 25% 9% repeat-x padding-box,
-    linear-gradient(135deg, transparent 0 34%, rgb(255 255 255 / 0.07) 34% 52%, transparent 52%) padding-box,
-    linear-gradient(160deg, #16171d, #030305) padding-box,
-    conic-gradient(var(--red) 0 25%, var(--yellow) 0 50%, var(--green) 0 75%, var(--blue) 0) border-box;
-  box-shadow:
-    -2px -2px 8px rgb(240 96 93 / 0.55),
-    2px -2px 8px rgb(247 201 72 / 0.55),
-    2px 2px 8px rgb(70 185 122 / 0.55),
-    -2px 2px 8px rgb(91 156 245 / 0.55);
-}
-/* Robos altos (+6, +10): anillo interior a rayas de peligro y aura roja. */
-.mode-no_mercy .k-draw6::before,
-.mode-no_mercy .k-draw10::before {
+/* Robos altos: anillo interior de peligro que crece con el valor. */
+.k-draw6::before, .k-reverse_draw8::before, .k-draw10::before {
   content: "";
   position: absolute;
   inset: 0;
-  padding: calc(var(--w) * 0.05);
-  border-radius: calc(var(--w) * 0.08);
-  background: repeating-linear-gradient(-45deg, #ff3b30 0 4px, #16171d 4px 8px);
+  padding: calc(var(--w) * 0.028);
+  border-radius: calc(var(--w) * 0.085);
+  background: #ff3b30;
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
   pointer-events: none;
 }
-.mode-no_mercy .k-draw10::before { background: repeating-linear-gradient(-45deg, #ff3b30 0 5px, #ffd43b 5px 7px, #16171d 7px 11px); }
-.mode-no_mercy .k-draw6,
-.mode-no_mercy .k-draw10 {
-  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.6), 0 0 12px 2px rgb(255 59 48 / 0.65), 0 4px 10px rgb(20 40 80 / 0.3);
+.k-reverse_draw8::before {
+  padding: calc(var(--w) * 0.04);
+  background: repeating-linear-gradient(-45deg, #ff3b30 0 4px, #0e1015 4px 7px);
 }
-.mode-no_mercy .k-draw10 .cf-lbl { color: #ffe066; text-shadow: 0 0 8px rgb(255 59 48 / 0.9), 0 2px 0 #000; }
+.k-draw10::before {
+  padding: calc(var(--w) * 0.055);
+  background: repeating-linear-gradient(-45deg, #ff3b30 0 4px, #ffc21a 4px 6px, #0e1015 6px 10px);
+}
+.k-draw6 .cf-main { color: #ffd8d3; }
+.k-reverse_draw8 .cf-main { color: #ffb4a8; text-shadow: 0 0 6px rgb(255 59 48 / 0.8), 0 2px 0 #000; }
+.k-draw10 .cf-main { color: #ffd43b; text-shadow: 0 0 8px rgb(255 59 48 / 0.95), 0 2px 0 #000; }
+.k-reverse_draw8 { box-shadow: 0 0 0 1px rgb(0 0 0 / 0.6), 0 0 9px 1px rgb(255 59 48 / 0.55), 0 4px 10px rgb(10 20 40 / 0.3); }
+.k-draw10 { box-shadow: 0 0 0 1px rgb(0 0 0 / 0.6), 0 0 14px 3px rgb(255 59 48 / 0.75), 0 4px 10px rgb(10 20 40 / 0.3); }
 
-/* Dorso: noche sobre la montana. */
+/* Dorso: noche helada con un cristal hexagonal claro. */
 .card-back {
   --w: var(--back-w);
-  border: 3px solid #ffffff;
   background:
-    radial-gradient(circle, rgb(255 255 255 / 0.5) 0 1px, transparent 1.6px) 0 0 / 9px 9px,
-    conic-gradient(from 135deg at 50% 0, #ffffff 0 90deg, transparent 0) 50% 38% / 40% 18% no-repeat,
-    conic-gradient(from 135deg at 50% 0, #6f93cf 0 90deg, transparent 0) 50% 38% / 90% 45% no-repeat,
-    linear-gradient(160deg, #3a5891, var(--back));
-  box-shadow: 0 2px 0 rgb(0 0 0 / 0.2), 0 4px 10px rgb(20 40 80 / 0.3);
+    radial-gradient(circle, rgb(255 255 255 / 0.35) 0 0.8px, transparent 1.4px) 0 0 / 8px 8px,
+    repeating-linear-gradient(135deg, rgb(255 255 255 / 0.06) 0 5px, transparent 5px 10px),
+    linear-gradient(160deg, #2d55a3, #0b1430);
 }
+.card-back::before, .card-back::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: calc(var(--w) * 0.6);
+  height: calc(var(--w) * 0.69);
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+  transform: translate(-50%, -50%);
+}
+.card-back::before { background: #e9f3ff; }
+.card-back::after {
+  width: calc(var(--w) * 0.5);
+  height: calc(var(--w) * 0.575);
+  background: conic-gradient(#b9dbff 0 60deg, #7fb0ec 0 120deg, #4f7fcf 0 180deg, #b9dbff 0 240deg, #7fb0ec 0 300deg, #4f7fcf 0);
+}
+
+/* Mesa: el tope gira levemente (angulo estable por ID: anim.js pone
+   --tilt en .discard) y debajo se ven los topes anteriores (fantasmas,
+   cada uno con su --tilt) para el efecto pila. */
+.card-top { --w: var(--top-w); transform: rotate(var(--tilt, 0deg)); }
+.pile-ghost {
+  position: absolute;
+  z-index: 0;
+  top: 6px;
+  left: 6px;
+  --w: var(--top-w);
+  transform: rotate(var(--tilt, 0deg));
+  pointer-events: none;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.35);
+}
+/* Tema oscuro: filete claro fino para separar el canto oscuro del fondo. */
+@media (prefers-color-scheme: dark) {
+  .card:not(:focus-visible) { outline: 1px solid rgb(255 255 255 / 0.2); outline-offset: 0; }
+}
+.pile-ghost.g-2 { filter: brightness(0.85); }
+.pile-ghost.g-3 { filter: brightness(0.7); }
 
 /* ---------- 6. Mesa ---------- */
 .table {
@@ -742,12 +768,13 @@ kbd {
   width: 12px;
   height: 18px;
   margin-left: -6px;
-  border: 1.5px solid #fff;
+  border: 1.5px solid var(--rim);
   border-radius: 3px;
   background:
-    conic-gradient(from 135deg at 50% 0, #fff 0 90deg, transparent 0) 50% 35% / 6px 3px no-repeat,
-    var(--back);
-  box-shadow: 1px 0 1px rgb(0 0 0 / 0.25);
+    conic-gradient(from 135deg at 50% 0, #e9f3ff 0 90deg, transparent 0) 50% 30% / 6px 3px no-repeat,
+    conic-gradient(from -45deg at 50% 100%, #e9f3ff 0 90deg, transparent 0) 50% 66% / 6px 3px no-repeat,
+    linear-gradient(160deg, #2d55a3, #0b1430);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.35), 1px 0 1px rgb(0 0 0 / 0.25);
 }
 .opp-count { font-size: 1.15rem; font-weight: 900; }
 .opp-badges { display: flex; flex-wrap: wrap; gap: 0.2rem; min-height: 0; }
@@ -834,7 +861,7 @@ kbd {
 }
 .pile { position: relative; display: flex; align-items: center; gap: 0.7rem; }
 .deck { position: relative; }
-.deck .card-back { box-shadow: 3px 3px 0 #fff, 4px 4px 0 var(--back), 6px 6px 0 #fff, 7px 7px 0 var(--back), 0 8px 16px rgb(0 0 0 / 0.25); }
+.deck .card-back { box-shadow: 2px 2px 0 #c7d5ea, 4px 4px 0 var(--rim), 6px 6px 0 #c7d5ea, 8px 8px 0 var(--rim), 0 8px 16px rgb(0 0 0 / 0.3); }
 .deck-count {
   position: absolute;
   right: -10px;
@@ -849,6 +876,7 @@ kbd {
   text-align: center;
 }
 .discard {
+  position: relative;
   padding: 6px;
   border-radius: 16px;
   background: color-mix(in srgb, var(--cur, var(--line)) 30%, transparent);
@@ -989,12 +1017,8 @@ kbd {
 .hand.is-turn .card.playable {
   --lift: -8px;
   cursor: pointer;
-  box-shadow:
-    inset 0 0 0 calc(var(--w) * 0.045) rgb(255 255 255 / 0.85),
-    0 0 0 3px var(--focus),
-    0 10px 18px rgb(20 40 80 / 0.35);
+  box-shadow: 0 0 0 3px var(--focus), 0 10px 18px rgb(20 40 80 / 0.35);
 }
-.hand.is-turn .card.playable.c-wild { box-shadow: 0 0 0 3px var(--focus), 0 10px 18px rgb(20 40 80 / 0.35); }
 .hand.is-turn .card:not(.playable) { filter: saturate(0.3) contrast(0.75) brightness(1.08); }
 @media (hover: hover) {
   .hand.is-turn .card.playable:hover { --lift: -18px; z-index: 2; }
@@ -1349,15 +1373,10 @@ kbd {
 @keyframes alert-in { from { transform: translate(-50%, -14px) scale(0.92); opacity: 0; } }
 @keyframes alert-out { to { transform: translate(-50%, -10px); opacity: 0; visibility: hidden; } }
 
-/* Robo multiple: N dorsos salen del mazo hacia quien roba, escalonados.
-   El servidor manda --left (ms que faltan) y la animacion se reubica sola
-   si el board se vuelve a dibujar: la carta i arranca en
-   i * paso + left - total (negativo = ya empezo). total replica la pausa
-   del servidor: min(n * 350 ms, 6000 ms). Se muestran hasta 12 dorsos. */
+/* Robo multiple: aviso accesible "X roba N cartas" (role=status) junto al
+   mazo. Las cartas que vuelan las dibuja anim.js; el aviso se oculta solo
+   cuando termina la pausa del reloj (--left, ms que faltan). */
 .draw-anim {
-  --total: min(calc(var(--n) * var(--per)), 6000ms);
-  --vis: min(var(--n), 12);
-  --step: calc(var(--total) / var(--vis));
   position: absolute;
   z-index: 20;
   left: calc(var(--back-w) / 2);
@@ -1366,46 +1385,6 @@ kbd {
   height: 0;
   pointer-events: none;
   animation: da-hide 0.3s ease-in var(--left) forwards;
-}
-.da-card {
-  position: absolute;
-  left: calc(var(--back-w) * -0.5);
-  top: calc(var(--back-w) * -0.725);
-  width: var(--back-w);
-  height: calc(var(--back-w) * 1.45);
-  border: 2px solid #ffffff;
-  border-radius: 7px;
-  background:
-    conic-gradient(from 135deg at 50% 0, #ffffff 0 90deg, transparent 0) 50% 38% / 40% 18% no-repeat,
-    conic-gradient(from 135deg at 50% 0, #6f93cf 0 90deg, transparent 0) 50% 38% / 90% 45% no-repeat,
-    linear-gradient(160deg, #3a5891, var(--back));
-  box-shadow: 0 6px 14px rgb(0 0 0 / 0.35);
-  opacity: 0;
-  animation: da-up 0.8s cubic-bezier(0.25, 0.7, 0.35, 1) both;
-  animation-delay: calc(var(--i) * var(--step) + var(--left) - var(--total));
-}
-.draw-anim.is-me .da-card { animation-name: da-down; }
-@keyframes da-down {
-  0% { opacity: 0; transform: translate(0, 0) scale(0.8); }
-  12% { opacity: 1; }
-  80% { opacity: 1; }
-  100% { opacity: 0; transform: translate(calc((var(--i) - (var(--vis) - 1) / 2) * 9px), min(36vh, 320px)) rotate(calc((var(--i) - (var(--vis) - 1) / 2) * 5deg)) scale(1.05); }
-}
-@keyframes da-up {
-  0% { opacity: 0; transform: translate(0, 0) scale(0.8); }
-  12% { opacity: 1; }
-  80% { opacity: 1; }
-  100% { opacity: 0; transform: translate(calc((var(--i) - (var(--vis) - 1) / 2) * 9px), max(-30vh, -260px)) rotate(calc((var(--i) - (var(--vis) - 1) / 2) * 5deg)) scale(0.5); }
-}
-/* Telefono horizontal: la mano esta a la derecha. */
-@keyframes da-right {
-  0% { opacity: 0; transform: translate(0, 0) scale(0.8); }
-  12% { opacity: 1; }
-  80% { opacity: 1; }
-  100% { opacity: 0; transform: translate(min(45vw, 400px), calc((var(--i) - (var(--vis) - 1) / 2) * 6px)) rotate(calc((var(--i) - (var(--vis) - 1) / 2) * 5deg)); }
-}
-@media (max-height: 520px) and (orientation: landscape) {
-  .draw-anim.is-me .da-card { animation-name: da-right; }
 }
 .da-text {
   position: absolute;
@@ -1424,11 +1403,48 @@ kbd {
   animation: pop 0.25s ease-out;
 }
 .draw-anim:not(.is-me) .da-text { background: #343a40; }
-.da-more { padding: 0 0.4em; border-radius: 999px; background: rgb(255 255 255 / 0.25); font-weight: 900; }
 @keyframes da-hide { to { opacity: 0; visibility: hidden; } }
 @media (prefers-color-scheme: dark) {
   .draw-anim.is-me .da-text { color: #14181f; }
 }
+
+/* Capa de vuelo de anim.js: fija, sin eventos (nunca bloquea el scroll
+   tactil). Cada carta en vuelo tiene dos caras (dorso y frente) con giro
+   3D; se anima solo transform y opacity. */
+.fly-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  overflow: hidden;
+  pointer-events: none;
+}
+.fly {
+  position: absolute;
+  top: 0;
+  left: 0;
+  perspective: 800px;
+  will-change: transform;
+}
+.fly-in {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+}
+.fly-face {
+  position: absolute;
+  top: 0;
+  left: 0;
+  margin: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  box-shadow: 0 6px 14px rgb(0 0 0 / 0.3);
+}
+.fly-front { transform: none; }
+.fly-back { transform: rotateY(180deg); }
+/* Destino oculto mientras su carta vuela (se conserva el hueco). El tope
+   se oculta desde .discard: htmx reescribe class/style de #discard-top. */
+.is-flying, .top-flying > #discard-top { visibility: hidden !important; }
 
 /* Tirar fuera de turno: cartas clicables con aspecto de advertencia. */
 .hand.is-oot .card { cursor: pointer; }
@@ -1732,7 +1748,7 @@ kbd {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .da-card { display: none; }
+  .fly-layer { display: none; }
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;

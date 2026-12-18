@@ -259,3 +259,80 @@ nunca tiran fuera de turno.
 | POST `/rooms` | `name`, `mode`, `timer`, `penalty` (checkbox "1") | todos |
 | POST `/r/{code}/config` | `mode`, `timer`, `penalty` | host, sala lobby o finished |
 | POST `/r/{code}/play` | `card` | cualquier jugador (fuera de turno -> castigo si la sala lo activa) |
+
+## v3: mazo Extremo de 176 y metadatos de animacion (fuente de verdad)
+
+Esta seccion PREVALECE sobre las anteriores donde se contradigan. No agrega
+mecanicas nuevas: solo cartas que reutilizan reglas existentes.
+
+### Mazo no_mercy (176 cartas)
+
+| Carta | Tipo | Por color | Total |
+|---|---|---|---|
+| Numeros 0-10 | color | 2 de cada numero | 88 |
+| Salto (skip) | color | 3 | 12 |
+| Reversa (reverse) | color | 3 | 12 |
+| +2 (draw2) | color | 2 | 8 |
+| +4 (draw4) | color | 2 | 8 |
+| Salta a todos (skip_all) | color | 2 | 8 |
+| Descartar todo (discard_all) | color | 3 | 12 |
+| Reversa +4 (reverse_draw4) | comodin | - | 8 |
+| +6 (draw6) | comodin | - | 4 |
+| Reversa +8 (reverse_draw8) | comodin | - | 4 |
+| +10 (draw10) | comodin | - | 4 |
+| Ruleta de color (color_roulette) | comodin | - | 8 |
+
+- El **10** es un numero comun (solo en no_mercy): se juega sobre 10 o mismo
+  color, vale 10 puntos, sin efecto. 7 y 0 conservan sus reglas.
+- **Reversa +8** se comporta exactamente como Reversa +4 pero con valor de
+  robo 8 (stacking estricto: entre +6 y +10; sobre ella solo +8 o +10), pasa
+  por choose_color y vale 50 puntos.
+- La carta comodin "de caras" de la referencia queda FUERA del mazo hasta que
+  se defina su regla.
+- classic no cambia (108 cartas, numeros 0-9).
+- 6 y 9 se muestran SIEMPRE subrayados (el 10 no).
+
+### Metadatos de animacion
+
+- El engine limpia `LastPlay` y `LastPenalty` al inicio de cada Apply exitoso
+  y los vuelve a llenar si la accion jugo una carta (Seat, CardID del tope,
+  ExtraIDs de Descartar todo, AtMs = Clock.RefMs) o fue un castigo por precoz
+  (Seat, CardID devuelta, AtMs). `LastDraw` mantiene su semantica (el cliente
+  usa UntilMs). Una mutacion de solo Tick no toca nada de esto.
+- La web construye `view.Anim` con esos datos y `games.version`; el CardID de
+  un castigo solo se expone al propio castigado (`OOTIsMe`).
+- El board lleva `<div id="anim-meta" hidden data-version data-play-seat
+  data-play-me data-play-card data-play-extra data-play-fresh data-oot-seat
+  data-oot-me data-oot-card data-paused-until data-draw-seat data-draw-count
+  data-draw-per-card-ms data-draw-left-ms data-draw-delay-ms>`.
+- Los rivales y el mazo llevan anclas para trayectorias: `data-seat="N"` en
+  cada chip de rival, `data-seat` del propio en la mano, `#deck` en el mazo y
+  `#discard-top` en el tope.
+- Cliente (`web/static/anim.js`, sin dependencias): antes de cada swap de
+  `#board` (POST o SSE) guarda los rectangulos (getBoundingClientRect) de
+  cartas de la mano (`data-card`), del tope y de los chips; despues del swap
+  aplica FLIP: carta jugada desde su origen (mano propia o chip del rival)
+  al tope; cartas nuevas de la mano desde `#deck` con giro 3D (dorso ->
+  cara); dorsos en cascada hacia el chip de un rival que roba; reacomodo
+  suave de la mano; rebote amortiguado y rotacion leve estable (derivada del
+  CardID) en el tope; sacudida + destello rojo en la carta devuelta por
+  precoz. La cascada se reparte dentro de `paused_until` (el reloj no
+  descuenta durante el vuelo). No repite animaciones de una version ya vista.
+  Con `prefers-reduced-motion` no anima. Nunca bloquea el scroll tactil
+  (sin preventDefault, capas con pointer-events: none).
+
+### Notas de implementacion del cliente (v3)
+
+- `anim.js` toma la foto previa en `htmx:beforeSwap` (POST) y en
+  `htmx:sseBeforeMessage` (la extension SSE no dispara beforeSwap); mide y
+  hace FLIP en `htmx:afterSwap` y lanza los vuelos en `htmx:afterSettle`,
+  porque htmx 2 restaura `class`/`style` de los elementos con id al asentar.
+  Por eso el angulo estable del tope (`(id*37 % 13) - 6`) va como `--tilt`
+  en `.discard` y el ocultamiento durante el vuelo con `.discard.top-flying`.
+- Un board de `#board` con la misma `data-version` que el actual no se aplica
+  (el actor recibe la respuesta del POST y el eco SSE identicos).
+- Mientras una carta vuela, su destino en la mano esta oculto y no es
+  clicable (cientos de ms; un 0 que rota manos grandes anima 12 y muestra el
+  resto directo).
+- Los estaticos se sirven con `Cache-Control: max-age=3600`: al cambiar CSS o
+  JS hay que subir el `?v=N` de `home.html` y `room.html`.
