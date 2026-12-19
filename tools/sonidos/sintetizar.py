@@ -210,11 +210,51 @@ def s_fin():
     return at(0.95, (0, bell(note("E5"), 0.6, tau=0.3) * 0.5), (0.22, bell(note("C5"), 0.7, tau=0.35) * 0.5))
 
 
+# --- Menus: cortos y suaves, para no cansar al repetirse ---------------------
+
+
+def s_clic():
+    """Pulsar un boton: tic seco y agudo, casi inaudible."""
+    n = noise(0.03)
+    click = band(n, 2500, 7000) * expdecay(len(n), 0.004)
+    body = tone(1400, 0.03, tau=0.008) * 0.5
+    return at(0.035, (0, click), (0, body))
+
+
+def s_opcion():
+    """Cambiar una opcion: pop redondo que sube."""
+    return at(0.09, (0, tone((520, 880), 0.08, tau=0.03, harm=[(2, 0.25)])))
+
+
+def s_entra():
+    """Entra un jugador o un bot: dos notas que suben."""
+    return at(0.32, (0, bell(note("G5"), 0.2, tau=0.12)), (0.09, bell(note("D6"), 0.23, tau=0.14)))
+
+
+def s_sale():
+    """Sale un jugador: dos notas que bajan, mas apagadas."""
+    a = lowp(bell(note("D5"), 0.2, tau=0.12), 2500)
+    b = lowp(bell(note("A4"), 0.24, tau=0.14), 2500)
+    return at(0.34, (0, a), (0.1, b))
+
+
+def s_empieza():
+    """Empieza la partida: barrido de cartas y acorde mayor brillante."""
+    sw = sweep_band(noise(0.35), 800, 6000) * env(int(0.35 * SR), a=0.05, d=0.3) * 0.5
+    chord = sum(bell(note(n), 0.6, tau=0.3) for n in ("C5", "E5", "G5", "C6"))
+    return at(0.85, (0, sw), (0.22, chord * 0.5))
+
+
+# Pico por efecto en dBFS (por defecto -3): los de menu, mas bajos.
+PICO = {"clic": -14.0, "opcion": -11.0, "entra": -7.0, "sale": -8.0, "empieza": -4.0}
+
 EFECTOS = {
     "jugar": s_jugar, "robar": s_robar, "turno": s_turno, "especial": s_especial,
     "golpe": s_golpe, "acumulado": s_acumulado, "ultima": s_ultima, "tic": s_tic,
     "tiempo": s_tiempo, "precoz": s_precoz, "eliminado": s_eliminado,
     "victoria": s_victoria, "fin": s_fin,
+    "clic": s_clic, "opcion": s_opcion, "entra": s_entra, "sale": s_sale,
+    "empieza": s_empieza,
 }
 
 
@@ -234,7 +274,7 @@ def main():
     os.makedirs(out, exist_ok=True)
     for name, fn in EFECTOS.items():
         x = fn()
-        write(os.path.join(out, name + ".wav"), x)
+        write(os.path.join(out, name + ".wav"), x, PICO.get(name, -3.0))
         print(f"{name}: {len(x) / SR:.2f}s")
 
 

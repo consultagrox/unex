@@ -1,0 +1,50 @@
+# Avalancha en Dokploy (tipo de app "Compose", Compose Path:
+# ./compose.dokploy.yaml). Traefik va delante y pone el HTTPS: aqui no se
+# publica ningun puerto; en la pestana Domains apunta el dominio al puerto
+# 8080 del servicio "avalancha".
+#
+# Variables (pestana Environment; todas opcionales):
+#   SECURE_COOKIE  true por defecto (Dokploy sirve por HTTPS); false solo si
+#                  el dominio no tiene certificado
+#   TRUST_PROXY    true por defecto: la IP real del jugador sale de
+#                  X-Forwarded-For, que Traefik reescribe. Con false todos
+#                  compartirian el cupo por IP de Traefik
+#   BOT_DELAY      pausa entre jugadas de los bots (defecto 700ms)
+#   RETENTION      borrar salas sin actividad tras este tiempo (defecto 168h)
+#   LOG_FORMAT     text o json (defecto json, para el visor de logs)
+#
+# Una sola replica: el estado en vivo (conexiones, bots, relojes) vive en
+# memoria y la base es SQLite en el volumen. No escalar a mas de 1.
+services:
+  avalancha:
+    build: .
+    restart: unless-stopped
+    expose:
+      - "8080"
+    command:
+      - avalancha
+      - -db
+      - /data/avalancha.db
+      - -bot-delay
+      - ${BOT_DELAY:-700ms}
+      - -secure-cookie=${SECURE_COOKIE:-true}
+      - -retention
+      - ${RETENTION:-168h}
+      - -trust-proxy=${TRUST_PROXY:-true}
+      - -log-format
+      - ${LOG_FORMAT:-json}
+      # Metricas solo dentro de la red de Docker (sin puerto publicado):
+      # un Prometheus en la misma red las lee en avalancha:9090/metrics.
+      - -metrics-addr
+      - :9090
+    volumes:
+      - datos:/data
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  datos:

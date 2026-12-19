@@ -8,13 +8,18 @@
 <meta name="theme-color" content="#dfeaf6">
 <meta name="htmx-config" content='{"allowEval":false,"responseHandling":[{"code":"204","swap":false},{"code":"[23]..","swap":true},{"code":"[45]..","swap":true,"error":true,"target":"#flash"}]}'>
 <title>Avalancha</title>
-<link rel="stylesheet" href="/static/app.css?v=11">
+<link rel="stylesheet" href="/static/app.css?v=12">
 <script src="/static/htmx.min.js"></script>
-<script src="/static/app.js?v=11" defer></script>
+<script src="/static/app.js?v=12" defer></script>
+<script src="/static/sound.js?v=15" defer></script>
 </head>
 <body class="page-home">
 <div id="flash" role="alert" aria-live="assertive">{{if .Error}}{{template "flash" .Error}}{{end}}</div>
 <main class="home">
+<span class="topbar-sound home-sound">
+<button type="button" class="snd-btn" data-sound="music" aria-pressed="true" aria-label="Musica de fondo" title="Musica de fondo"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/><path class="snd-off" d="M3 3l18 18"/></svg></button>
+<button type="button" class="snd-btn" data-sound="sfx" aria-pressed="true" aria-label="Efectos de sonido" title="Efectos de sonido"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor"/><path class="snd-on" d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/><path class="snd-off" d="M3 3l18 18"/></svg></button>
+</span>
 <header class="hero">
 <h1 class="logo"><span class="logo-peaks" aria-hidden="true"></span><span class="logo-text">AVALANCHA</span></h1>
 <p class="tagline">Juego de cartas por turnos. Vacia tu mano antes de que la nieve te entierre.</p>

@@ -55,6 +55,10 @@ func newEnvOpts(t *testing.T, opts Options) *env {
 	t.Cleanup(func() { st.Close() })
 	opts.BotDelay = 0
 	opts.Logger = log.New(tlogWriter{t}, "", 0)
+	if opts.Limits == (Limits{}) {
+		// Los tests no prueban el cupo salvo que lo pidan (ratelimit_test.go).
+		opts.Limits = Limits{CreatePerMinute: 1e6, CreateBurst: 1e6, ActionsPerSecond: 1e6, ActionsBurst: 1e6}
+	}
 	srv, err := NewServer(st, opts)
 	if err != nil {
 		t.Fatalf("NewServer: %v", err)

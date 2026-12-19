@@ -21,7 +21,14 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	// Suscribirse antes del primer render para no perder cambios.
 	ch, cancel := s.hub.Subscribe(room.ID)
-	defer cancel()
+	defer func() {
+		cancel()
+		if s.hub.count(room.ID) == 0 {
+			s.snaps.drop(room.ID)
+		}
+	}()
+	s.metrics.sse.Inc()
+	defer s.metrics.sse.Dec()
 
 	rc := http.NewResponseController(w)
 	_ = rc.SetWriteDeadline(time.Time{}) // sin limite de escritura para el stream
@@ -33,14 +40,14 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusOK)
 
 	send := func() bool {
-		cur, err := s.st.GetRoomByCode(ctx, room.Code)
+		sn, err := s.snaps.get(s, room.Code, room.ID, s.hub.generation(room.ID))
 		if err != nil {
 			if ctx.Err() == nil {
 				s.log.Printf("web: sse sala %s: %v", room.Code, err)
 			}
 			return ctx.Err() == nil
 		}
-		board, err := s.buildBoard(ctx, cur, me)
+		board, err := s.boardFrom(sn, me)
 		if err != nil {
 			if ctx.Err() == nil {
 				s.log.Printf("web: sse sala %s: %v", room.Code, err)

@@ -85,6 +85,12 @@ func buildDSN(path string) string {
 }
 
 // Close cierra la BD.
+// Ping hace una consulta trivial: falla si la base esta cerrada o bloqueada.
+func (s *SQLiteStore) Ping(ctx context.Context) error {
+	var one int
+	return s.db.QueryRowContext(ctx, `SELECT 1`).Scan(&one)
+}
+
 func (s *SQLiteStore) Close() error {
 	return s.db.Close()
 }
@@ -885,4 +891,41 @@ func (s *SQLiteStore) ListRecentEvents(ctx context.Context, gameID int64, limit 
 		return nil, fmt.Errorf("store: listar eventos: %w", err)
 	}
 	return out, nil
+}
+
+// ---------------------------------------------------------------------------
+// Limpieza
+// ---------------------------------------------------------------------------
+
+// Purge implementa Store.Purge en una sola transaccion. Las claves foraneas
+// (ON DELETE CASCADE) se llevan jugadores, partidas y eventos de cada sala.
+func (s *SQLiteStore) Purge(ctx context.Context, before time.Time) (PurgeStats, error) {
+	cut := before.UTC().UnixMilli()
+	var st PurgeStats
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return st, fmt.Errorf("store: purgar: %w", err)
+	}
+	defer tx.Rollback()
+	res, err := tx.ExecContext(ctx, `
+		DELETE FROM rooms
+		WHERE updated_at < ?
+		  AND NOT EXISTS (SELECT 1 FROM games g WHERE g.room_id = rooms.id AND g.updated_at >= ?)`,
+		cut, cut)
+	if err != nil {
+		return st, fmt.Errorf("store: purgar salas: %w", err)
+	}
+	st.Rooms, _ = res.RowsAffected()
+	res, err = tx.ExecContext(ctx, `
+		DELETE FROM sessions
+		WHERE created_at < ?
+		  AND NOT EXISTS (SELECT 1 FROM players p WHERE p.session_id = sessions.id)`, cut)
+	if err != nil {
+		return st, fmt.Errorf("store: purgar sesiones: %w", err)
+	}
+	st.Sessions, _ = res.RowsAffected()
+	if err := tx.Commit(); err != nil {
+		return PurgeStats{}, fmt.Errorf("store: purgar: %w", err)
+	}
+	return st, nil
 }

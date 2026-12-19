@@ -22,6 +22,7 @@ import (
 // Mensajes para el usuario (ASCII).
 const (
 	msgInternal      = "Ocurrio un error interno, intenta de nuevo."
+	msgTooFast       = "Demasiadas acciones seguidas: espera unos segundos."
 	msgBadCode       = "El codigo de sala debe tener 4 a 6 caracteres validos."
 	msgNoRoom        = "No existe una sala con ese codigo."
 	msgNotMember     = "No formas parte de esta sala."

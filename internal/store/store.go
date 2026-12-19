@@ -198,7 +198,22 @@ type Store interface {
 	// ListRecentEvents devuelve los ultimos limit eventos en orden ascendente de Seq.
 	ListRecentEvents(ctx context.Context, gameID int64, limit int) ([]GameEvent, error)
 
+	// Ping comprueba que la base responde (para /healthz).
+	Ping(ctx context.Context) error
+
+	// Purge borra las salas sin actividad (ni de la sala ni de su ultima
+	// partida) desde antes de before, en cascada con jugadores, partidas y
+	// eventos, y despues las sesiones creadas antes de before que ya no
+	// tienen asiento en ninguna sala.
+	Purge(ctx context.Context, before time.Time) (PurgeStats, error)
+
 	Close() error
+}
+
+// PurgeStats cuenta lo que borro Purge.
+type PurgeStats struct {
+	Rooms    int64
+	Sessions int64
 }
 
 // Constructor obligatorio (lo implementa db-architect):

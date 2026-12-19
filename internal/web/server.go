@@ -13,6 +13,7 @@ import (
 	"html/template"
 	"io/fs"
 	"log"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"strings"
@@ -28,23 +29,39 @@ type Options struct {
 	BotDelay time.Duration // pausa antes de cada accion de bot (0 en tests)
 	Secure   bool          // marca la cookie de sesion como Secure (HTTPS)
 	Logger   *log.Logger   // nil -> log.Default()
+	// Slog recibe una linea estructurada por peticion. nil -> texto sobre
+	// el mismo destino que Logger.
+	Slog *slog.Logger
 	// Now es el reloj del servidor (unica fuente de verdad del tiempo de
 	// partida). nil -> time.Now. Los tests inyectan un reloj falso.
 	Now func() time.Time
 	// ClockInterval es cada cuanto el vigilante revisa las partidas con
 	// reloj. 0 -> 1 s; negativo -> vigilante apagado.
 	ClockInterval time.Duration
+	// Retention es cuanto se guardan las salas sin actividad y las sesiones
+	// sin asiento. 0 -> 7 dias; negativo -> nunca se borran.
+	Retention time.Duration
+	// PurgeInterval es cada cuanto corre la limpieza. 0 -> 1 h.
+	PurgeInterval time.Duration
+	// Limits es el cupo de peticiones por IP (campos en 0 -> por defecto).
+	Limits Limits
+	// TrustProxy toma la IP del cliente de X-Forwarded-For / X-Real-IP
+	// (solo detras de un proxy propio; si no, cualquiera la falsifica).
+	TrustProxy bool
 }
 
 // Server agrupa dependencias y estado en memoria (hub SSE y runner de bots).
 type Server struct {
-	st     store.Store
-	opts   Options
-	log    *log.Logger
-	tmpl   *template.Template
-	static http.Handler
-	hub    *hub
-	bots   *botRunner
+	st      store.Store
+	opts    Options
+	log     *log.Logger
+	tmpl    *template.Template
+	static  http.Handler
+	hub     *hub
+	bots    *botRunner
+	limits  *limiter
+	metrics *metrics
+	snaps   *snapshots
 
 	ctx       context.Context // se cancela en Close: corta SSE, bots y vigilante
 	cancel    context.CancelFunc
@@ -98,6 +115,9 @@ func NewServer(st store.Store, opts Options) (*Server, error) {
 	if opts.Logger == nil {
 		opts.Logger = log.Default()
 	}
+	if opts.Slog == nil {
+		opts.Slog = slog.New(slog.NewTextHandler(opts.Logger.Writer(), nil))
+	}
 	if opts.BotDelay < 0 {
 		opts.BotDelay = 0
 	}
@@ -106,6 +126,12 @@ func NewServer(st store.Store, opts Options) (*Server, error) {
 	}
 	if opts.ClockInterval == 0 {
 		opts.ClockInterval = time.Second
+	}
+	if opts.Retention == 0 {
+		opts.Retention = 7 * 24 * time.Hour
+	}
+	if opts.PurgeInterval <= 0 {
+		opts.PurgeInterval = time.Hour
 	}
 	tmpl, err := template.New("avalancha").Funcs(templateFuncs()).ParseFS(assets.FS, "templates/*.html")
 	if err != nil {
@@ -131,10 +157,17 @@ func NewServer(st store.Store, opts Options) (*Server, error) {
 		ctx:    ctx,
 		cancel: cancel,
 	}
+	s.limits = newLimiter(opts.Limits.withDefaults())
+	s.metrics = newMetrics(s.hub)
+	s.snaps = newSnapshots()
 	s.bots = newBotRunner(s)
 	if opts.ClockInterval > 0 {
 		s.watchWG.Add(1)
 		go s.watchClocks(opts.ClockInterval)
+	}
+	if opts.Retention > 0 {
+		s.watchWG.Add(1)
+		go s.watchPurge(opts.PurgeInterval)
 	}
 	return s, nil
 }
@@ -159,6 +192,7 @@ func (s *Server) Close() {
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle("GET /static/", s.staticHandler())
+	mux.HandleFunc("GET /healthz", s.handleHealthz)
 
 	page := func(h http.HandlerFunc) http.Handler { return s.withSession(h) }
 	mux.Handle("GET /{$}", page(s.handleHome))
@@ -178,7 +212,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("POST /r/{code}/call", page(s.handleCall))
 	mux.Handle("POST /r/{code}/accuse", page(s.handleAccuse))
 
-	return s.securityHeaders(s.checkOrigin(mux))
+	return s.requestLog(s.securityHeaders(s.checkOrigin(s.rateLimit(mux))))
 }
 
 // staticHandler sirve los archivos embebidos sin listar directorios.

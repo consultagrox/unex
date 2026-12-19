@@ -393,6 +393,13 @@ kbd {
 /* Musica y efectos (sound.js): aria-pressed=false los tacha. */
 .topbar-sound { display: flex; gap: 0.15rem; margin-left: auto; }
 .topbar-sound + .topbar-me { margin-left: 0.25rem; }
+/* Portada: los mismos botones, arriba a la derecha. */
+.home-sound {
+  position: fixed;
+  top: max(0.5rem, env(safe-area-inset-top));
+  right: max(0.5rem, env(safe-area-inset-right));
+  z-index: 5;
+}
 .snd-btn {
   display: inline-grid;
   place-items: center;

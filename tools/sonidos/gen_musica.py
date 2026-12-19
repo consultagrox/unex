@@ -17,15 +17,14 @@ OUT = "/mnt/fast/intercambio/avalancha/out_xl"
 os.makedirs(OUT, exist_ok=True)
 DUR = 100
 
-PIEZAS = [
-    ("mesa_a", "playful upbeat casual card game background music, bouncy pizzicato strings, marimba, light brushed jazz drums, "
-     "warm upright bass, cheerful and focused, steady energy, no big build-ups, loop, 110 bpm, instrumental"),
-    ("mesa_b", "chill lo-fi game background music, mellow electric piano, soft vinyl crackle, laid-back hip hop beat, warm bass, "
-     "relaxed and focused, steady groove, loop, 88 bpm, instrumental"),
-    ("mesa_c", "light funky tabletop game music, clean wah guitar, clavinet, tight drums, slap bass, playful brass stabs, "
-     "fun party mood, steady groove, loop, 104 bpm, instrumental"),
-    ("sala_a", "relaxed lounge waiting music for a game lobby, soft bossa nova nylon guitar, light shaker and rim percussion, "
-     "airy pads, friendly and calm, loop, 94 bpm, instrumental"),
+PIEZAS = [  # las elegidas: mesa_6, sala_2 y urgente_1 (semillas 777+5, 777+7, 901)
+    ("mesa", "extreme sports drum and bass, fast energetic breakbeats, deep rolling bass, playful bright synth hooks, "
+     "adrenaline and fun, constant energy, no quiet intro, loop, 172 bpm, instrumental"),
+    ("sala", "groovy funky waiting music for a crazy party game, wah guitar, clavinet, tight disco drums, "
+     "cheeky horn riffs, upbeat anticipation, loop, 118 bpm, instrumental"),
+    ("urgente", "hurry up final countdown music for a party game, very fast frantic drums, ticking clock percussion, "
+     "rising tense synth arpeggios, aggressive brass stabs, urgent and exciting, maximum intensity from the first second, "
+     "loop, 170 bpm, instrumental"),
 ]
 
 t0 = time.time()

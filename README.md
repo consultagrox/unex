@@ -127,8 +127,10 @@ musica y efectos, que se recuerdan en el navegador. Nada suena hasta el
 primer click o tecla (regla de los navegadores) y todo se pausa con la
 pestana oculta.
 
-- Musica de fondo en bucle sin corte: una pista en la sala de espera y tres
-  que rotan en la mesa (una por partida); se apaga en la pantalla final.
+- Musica de fondo en bucle sin corte: funk en la sala de espera y drum and
+  bass en la mesa. En el ultimo minuto de la partida cambia a una pista de
+  cuenta atras mas frenetica, y en tus ultimos 5 s de turno se acelera un
+  8 %. Se apaga en la pantalla final.
   Generada con ACE-Step 1.5 XL (licencia MIT) en una RTX 3080 Ti
   (`tools/sonidos/gen_musica.py`), recortada en bucle y normalizada a
   -20 LUFS (`tools/sonidos/codificar.sh`).
@@ -136,7 +138,10 @@ pestana oculta.
   (`tools/sonidos/sintetizar.py`): jugar, robar, empieza tu turno, evento
   especial, te afecta, robas el acumulado, ULTIMA, tic en los ultimos 5 s
   del turno, tiempo agotado, castigo por precoz, eliminado, victoria y fin.
-- `web/static/audio/` pesa unos 4,7 MB (MP3); los efectos, pocos KB cada uno.
+- Menus (portada y sala de espera, con sus propios botones de sonido): clic
+  suave al pulsar un boton, pop al cambiar una opcion, aviso cuando entra o
+  sale un jugador y un acorde al empezar la partida.
+- `web/static/audio/` pesa unos 2,6 MB (MP3); los efectos, pocos KB cada uno.
 
 ## Arquitectura
 
@@ -238,6 +243,79 @@ CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -o dist/avalancha.exe ./cmd/ava
 | `-db` | `avalancha.db` | archivo SQLite (en modo WAL crea tambien `-wal` y `-shm`) |
 | `-bot-delay` | `700ms` | pausa entre jugadas de los bots |
 | `-secure-cookie` | `false` | ponlo en `true` detras de HTTPS |
+| `-retention` | `168h` | borra salas sin actividad y sesiones sin asiento pasado este tiempo (`0` = nunca); corre cada hora |
+| `-trust-proxy` | `false` | toma la IP del cliente de `X-Forwarded-For` (solo con un proxy propio delante) |
+| `-metrics-addr` | vacio | sirve `/metrics` de Prometheus en otra direccion, p.ej. `:9090` |
+| `-log-format` | `text` | `text` o `json`; una linea por peticion con metodo, ruta, estado, ms e IP |
+
+Proteccion y observabilidad:
+
+- Cupo por IP en los POST: 5 salas seguidas y luego 6 por minuto; 10
+  acciones por segundo con rafagas de 40. Pasado el cupo, 429 con
+  `Retry-After` y aviso en pantalla.
+- `GET /healthz` responde `ok` si la base contesta (503 si no), sin sesion.
+- Metricas: peticiones por ruta y codigo, duracion, streams SSE abiertos,
+  salas con gente conectada, rechazos por cupo y limpiezas, mas las de Go.
+
+## Desplegar con Docker Compose
+
+`compose.yaml` construye la imagen del `Dockerfile` y guarda la base SQLite
+en el volumen `datos` (sobrevive a reinicios y actualizaciones).
+
+```bash
+docker compose up -d --build
+```
+
+Abre http://IP-DEL-SERVIDOR:8080. Actualizar tras un `git pull`: el mismo
+comando. Parar: `docker compose down` (con `-v` borra tambien los datos).
+Logs: `docker compose logs -f`.
+
+Variables (en el entorno o en un `.env` junto a `compose.yaml`):
+
+| Variable | Defecto | Uso |
+|---|---|---|
+| `PORT` | `8080` | puerto del host |
+| `SECURE_COOKIE` | `false` | `true` solo si hay HTTPS delante (Caddy, Traefik, nginx); con `http://` el navegador no guardaria la sesion |
+| `BOT_DELAY` | `700ms` | pausa entre jugadas de los bots |
+| `RETENTION` | `168h` | limpieza de salas sin actividad |
+| `TRUST_PROXY` | `false` | `true` con un proxy propio delante (cupo por IP real) |
+| `LOG_FORMAT` | `text` | `json` para enviarlos a Loki, Elastic, etc. |
+| `METRICS_PORT` | `9090` | `/metrics`, publicado solo en `127.0.0.1` |
+
+Copia de seguridad de la base (parar antes asegura una copia consistente):
+
+```bash
+docker compose stop && docker compose cp avalancha:/data/avalancha.db ./copia.db && docker compose start
+```
+
+## Desplegar en Dokploy
+
+`compose.dokploy.yaml` es la variante para Dokploy: no publica puertos
+(Traefik va delante y pone el HTTPS), confia en `X-Forwarded-For` para el
+cupo por IP, marca la cookie como `Secure` y saca los logs en JSON.
+
+1. En tu proyecto de Dokploy: **Create Service > Compose**.
+2. **Provider**: GitHub (o Git) con este repositorio y la rama a desplegar.
+   **Compose Path**: `./compose.dokploy.yaml`.
+3. **Domains**: agrega tu dominio, servicio `avalancha`, puerto `8080`,
+   HTTPS activado con Let's Encrypt.
+4. **Environment** (opcional): `BOT_DELAY`, `RETENTION`, `LOG_FORMAT`; ver
+   el comentario del archivo.
+5. **Deploy**. Comprueba `https://tu-dominio/healthz` (debe responder `ok`).
+
+Notas:
+
+- **Una sola replica.** Conexiones en vivo, bots y relojes viven en memoria
+  y la base es SQLite en el volumen `datos`: con 2 replicas cada una tendria
+  su propia base.
+- La base sobrevive a los redespliegues (volumen con nombre). Para copias,
+  usa las copias de volumenes de Dokploy si las tienes configuradas, o el
+  comando de copia de la seccion de Docker Compose desde el servidor.
+- Las metricas (`:9090/metrics`) quedan solo dentro de la red de Docker:
+  un Prometheus en la misma red las lee en `avalancha:9090`.
+- Si pones Cloudflare con proxy (nube naranja) delante, la IP que llega es
+  la de Cloudflare y el cupo por IP la compartiria entre todos; en ese caso
+  hay que tomar la IP de `CF-Connecting-IP` (no implementado).
 
 ## Desplegar en Render (gratis)
 

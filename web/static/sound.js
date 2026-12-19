@@ -17,7 +17,6 @@
   var KEY = 'avalancha-sonido';
   var MUSIC_VOL = 0.3;
   var SFX_VOL = 0.7;
-  var MESA = ['mesa_a', 'mesa_b', 'mesa_c'];
 
   var prefs = { music: true, sfx: true };
   try {
@@ -31,7 +30,6 @@
   var sfxGain = null;
   var buffers = {};
   var music = { want: '', name: '', src: null, gain: null };
-  var mesaIdx = Math.floor(Math.random() * MESA.length);
 
   function save() {
     try { localStorage.setItem(KEY, JSON.stringify(prefs)); } catch (e) { /* ignorar */ }
@@ -49,7 +47,7 @@
       sfxGain.gain.value = SFX_VOL;
       sfxGain.connect(ctx.destination);
       // Precarga de los efectos (pesan pocos KB).
-      ['jugar', 'robar', 'turno', 'especial', 'golpe', 'tic'].forEach(load);
+      ['jugar', 'robar', 'turno', 'especial', 'golpe', 'tic', 'clic', 'opcion'].forEach(load);
     }
     if (ctx.state === 'suspended' && !document.hidden) {
       ctx.resume();
@@ -75,7 +73,14 @@
   var played = []; // ultimos efectos (para pruebas desde la consola)
 
   function play(name) {
-    if (!prefs.sfx || !ctx || ctx.state !== 'running') {
+    if (!prefs.sfx || !ctx) {
+      return;
+    }
+    if (ctx.state !== 'running') {
+      // Recien creado en este mismo gesto: suena en cuanto arranque.
+      if (!document.hidden) {
+        ctx.resume().then(function () { if (ctx.state === 'running') { play(name); } });
+      }
       return;
     }
     played.push(name);
@@ -124,6 +129,7 @@
       s.start();
       music.src = s;
       music.gain = g;
+      music.rate = 1;
     }, function () { music.name = ''; });
   }
 
@@ -138,7 +144,11 @@
     var board = document.getElementById('board');
     var table = board && board.querySelector('.table');
     if (!table) {
-      return { table: false };
+      // Portada (sin #board) o sala de espera: cuantos jugadores hay.
+      return {
+        table: false,
+        players: board ? board.querySelectorAll('.players .player:not(.is-empty)').length : 0
+      };
     }
     var n = table.querySelector('[data-notice]');
     var m = document.getElementById('anim-meta');
@@ -154,6 +164,7 @@
       oot: attr(m, 'data-oot-card'),
       draw: Number(attr(m, 'data-draw-count')) || 0,
       mine: !!table.querySelector('.turn.is-mine'),
+      low: clockLow(),
       hand: table.querySelectorAll('[data-keep="hand"] .card').length,
       won: !!board.querySelector('.backdrop-end.is-win')
     };
@@ -173,6 +184,18 @@
 
   var prev = null;
 
+  // Ultimo minuto de la partida (app.js marca .clock.is-low cada segundo).
+  function clockLow() {
+    return !!document.querySelector('#board .clock.is-low');
+  }
+
+  // Ritmo de la musica: un poco mas rapida en tus ultimos 5 s de turno.
+  function setRate(rate) {
+    if (!music.src || music.rate === rate) { return; }
+    music.rate = rate;
+    music.src.playbackRate.setTargetAtTime(rate, ctx.currentTime, 0.15);
+  }
+
   function onBoard() {
     var cur = snapshot();
     var last = prev;
@@ -184,12 +207,17 @@
     } else if (cur.phase === 'finished') {
       setMusic('');
     } else {
-      if (!last || !last.table || last.phase === 'finished') {
-        mesaIdx = (mesaIdx + 1) % MESA.length;
-      }
-      setMusic(MESA[mesaIdx]);
+      setMusic(cur.low ? 'urgente' : 'mesa');
     }
 
+    if (last && !cur.table && !last.table && cur.players !== last.players) {
+      play(cur.players > last.players ? 'entra' : 'sale');
+      return;
+    }
+    if (last && cur.table && !last.table && cur.phase !== 'finished') {
+      play('empieza');
+      return;
+    }
     if (!last || !cur.table || !last.table) {
       return; // primera vista o cambio de pantalla: sin efectos
     }
@@ -221,10 +249,17 @@
     var el = document.querySelector('#board .turn.is-mine .turn-secs');
     var s = el ? parseInt(el.textContent, 10) : NaN;
     var key = el ? s + ':' + (prev && prev.anim) : '';
-    if (s > 0 && s <= 5 && key !== lastTic) {
+    var hurry = s > 0 && s <= 5;
+    if (hurry && key !== lastTic) {
       play('tic');
     }
     lastTic = key;
+    setRate(hurry ? 1.08 : 1);
+    // El reloj de partida entra en su ultimo minuto entre redibujados.
+    if (prev && prev.table && prev.phase !== 'finished' && clockLow() !== prev.low) {
+      prev.low = clockLow();
+      setMusic(prev.low ? 'urgente' : 'mesa');
+    }
   }, 200);
 
   // --- Controles -------------------------------------------------------------
@@ -247,6 +282,25 @@
     applyMusic();
   });
 
+  // Menus: clic en botones y enlaces-boton, pop al cambiar una opcion. En la
+  // mesa no: las jugadas ya suenan por lo que cambia en el tablero.
+  function inMenu(el) {
+    return !el.closest('#board .table');
+  }
+  document.addEventListener('click', function (ev) {
+    var b = ev.target.closest && ev.target.closest('button, a.btn');
+    if (!b || b.disabled || b.hasAttribute('data-sound') || !inMenu(b)) { return; }
+    unlock();
+    play('clic');
+  }, true); // captura: antes de que htmx deshabilite el boton
+  document.addEventListener('change', function (ev) {
+    var t = ev.target;
+    if (t && t.matches && t.matches('input[type=radio], input[type=checkbox], select') && inMenu(t)) {
+      unlock();
+      play('opcion');
+    }
+  });
+
   ['pointerdown', 'keydown'].forEach(function (t) {
     document.addEventListener(t, unlock, { capture: true, passive: true });
   });
@@ -266,6 +320,6 @@
     play: play,
     prefs: prefs,
     played: played,
-    state: function () { return { ctx: ctx && ctx.state, music: music.name, want: music.want }; }
+    state: function () { return { ctx: ctx && ctx.state, music: music.name, want: music.want, rate: music.src ? music.rate : 0 }; }
   };
 }());

@@ -458,9 +458,36 @@ Diseno: `docs/superpowers/specs/2026-12-18-limite-turno-design.md`.
   (`.turn-secs`).
 - Musica: `AudioBufferSourceNode` con `loop` (sin hueco del decodificador),
   fundidos de 0,8 s al salir y 1,5 s al entrar; sala -> `sala`, mesa ->
-  `mesa_a|b|c` rotando por partida, final -> silencio.
+  `mesa`, ultimo minuto de partida (`.clock.is-low`, que app.js recalcula
+  cada segundo) -> `urgente`, final -> silencio. En los ultimos 5 s del
+  turno propio `playbackRate` sube a 1,08 (rampa de 0,15 s).
+- Menus: la portada tambien carga `sound.js` (botones fijos arriba a la
+  derecha; musica `sala`). Clic en `button`/`a.btn` (en captura, antes de
+  que htmx los deshabilite) y `change` de radios/casillas -> `clic` /
+  `opcion`, salvo dentro de `#board .table`. En la sala de espera, el
+  numero de jugadores que sube o baja -> `entra` / `sale`; pasar de la sala
+  a la mesa -> `empieza`. Un efecto pedido en el mismo gesto que crea el
+  `AudioContext` espera a `resume()` en vez de perderse.
 - Servidor: `.mp3` se sirve con `Content-Type: audio/mpeg` explicito (Go no
   lo trae en su tabla). CSP sin cambios (`default-src 'self'` cubre fetch).
 - Generacion (fuera del build): `tools/sonidos/` (`sintetizar.py`,
   `gen_musica.py`, `codificar.sh`).
+
+## v8: operacion
+
+- Limpieza (`internal/web/purge.go`, `Store.Purge`): al arrancar y cada hora
+  borra, en una transaccion, las salas sin actividad de sala ni de partida
+  desde hace `-retention` (cascada a jugadores, partidas y eventos) y las
+  sesiones viejas sin asiento. Una cookie de sesion borrada solo hace que el
+  visitante reciba otra.
+- Cupo por IP (`ratelimit.go`, `golang.org/x/time/rate`): dos token buckets
+  por IP (crear salas y el resto de POST), descartados tras 10 min sin uso.
+  La IP es `RemoteAddr` salvo con `-trust-proxy`.
+- Lecturas compartidas en SSE (`snapshot.go`): el hub numera los avisos por
+  sala; el primer stream que atiende un aviso lee sala, partida y eventos y
+  los demas reutilizan esa lectura (cada uno arma su tablero sobre un
+  `Clone` del estado). Una lectura vale como mucho 1 s aunque no haya aviso.
+- Observabilidad (`observe.go`, `metrics.go`): log estructurado con
+  `log/slog`, `/healthz` con ping a la base y metricas Prometheus en un
+  registro propio, servidas en otro puerto (`-metrics-addr`).
 

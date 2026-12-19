@@ -12,7 +12,7 @@ func TestSoundAssetsAndControls(t *testing.T) {
 	e := newEnv(t)
 	a := e.newClient()
 	for _, n := range []string{"jugar", "robar", "turno", "especial", "golpe", "acumulado", "ultima", "tic",
-		"tiempo", "precoz", "eliminado", "victoria", "fin", "sala", "mesa_a", "mesa_b", "mesa_c"} {
+		"tiempo", "precoz", "eliminado", "victoria", "fin", "sala", "mesa", "urgente", "clic", "opcion", "entra", "sale", "empieza"} {
 		r := a.get("/static/audio/" + n + ".mp3")
 		if r.status != 200 || r.header.Get("Content-Type") != "audio/mpeg" || len(r.body) < 1000 {
 			t.Errorf("%s: status %d tipo %q %d bytes", n, r.status, r.header.Get("Content-Type"), len(r.body))
@@ -27,5 +27,11 @@ func TestSoundAssetsAndControls(t *testing.T) {
 	}
 	if i, j := strings.Index(page, `data-sound="music"`), strings.Index(page, `id="board"`); i < 0 || i > j {
 		t.Error("los controles de sonido deben ir fuera de #board")
+	}
+	home := a.get("/").body
+	for _, want := range []string{`src="/static/sound.js?v=`, `data-sound="music"`, `data-sound="sfx"`} {
+		if !strings.Contains(home, want) {
+			t.Errorf("la portada no tiene %q", want)
+		}
 	}
 }

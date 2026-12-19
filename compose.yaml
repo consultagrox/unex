@@ -1,0 +1,50 @@
+# Avalancha con Docker Compose: un servicio y un volumen para la base SQLite.
+#
+#   docker compose up -d --build     construir y arrancar en segundo plano
+#   docker compose logs -f           ver los logs
+#   docker compose down              parar (los datos quedan en el volumen)
+#
+# Variables (en el entorno o en un archivo .env junto a este):
+#   PORT           puerto del host (defecto 8080)
+#   SECURE_COOKIE  true solo si se sirve por HTTPS (proxy delante); con
+#                  http:// el navegador no guardaria la cookie de sesion
+#   BOT_DELAY      pausa entre jugadas de los bots (defecto 700ms)
+#   RETENTION      borrar salas sin actividad tras este tiempo (defecto 168h)
+#   TRUST_PROXY    true si hay un proxy propio delante: la IP del cupo por
+#                  IP sale de X-Forwarded-For (defecto false)
+#   LOG_FORMAT     text o json (defecto text)
+#   METRICS_PORT   puerto del host para /metrics de Prometheus (defecto
+#                  9090, solo en 127.0.0.1: no se expone a la red)
+services:
+  avalancha:
+    build: .
+    image: avalancha:latest
+    restart: unless-stopped
+    ports:
+      - "${PORT:-8080}:8080"
+      - "127.0.0.1:${METRICS_PORT:-9090}:9090"
+    command:
+      - avalancha
+      - -db
+      - /data/avalancha.db
+      - -bot-delay
+      - ${BOT_DELAY:-700ms}
+      - -secure-cookie=${SECURE_COOKIE:-false}
+      - -retention
+      - ${RETENTION:-168h}
+      - -trust-proxy=${TRUST_PROXY:-false}
+      - -log-format
+      - ${LOG_FORMAT:-text}
+      - -metrics-addr
+      - :9090
+    volumes:
+      - datos:/data
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  datos:
