@@ -8,11 +8,11 @@
 <meta name="theme-color" content="#1a0f45">
 <meta name="htmx-config" content='{"allowEval":false,"responseHandling":[{"code":"204","swap":false},{"code":"[23]..","swap":true},{"code":"[45]..","swap":true,"error":true,"target":"#flash"}]}'>
 <title>Avalancha</title>
-<link rel="stylesheet" href="/static/app.css?v=11">
+<link rel="stylesheet" href="/static/app.css?v=13">
 <script src="/static/htmx.min.js"></script>
-<script src="/static/app.js?v=11" defer></script>
-<script src="/static/sound.js?v=11" defer></script>
-<script src="/static/help.js?v=11" defer></script>
+<script src="/static/app.js?v=13" defer></script>
+<script src="/static/sound.js?v=13" defer></script>
+<script src="/static/help.js?v=13" defer></script>
 </head>
 <body class="page-home">
 <div class="sky" aria-hidden="true"><span class="planet"></span><span class="shoot s1"></span><span class="shoot s2"></span><span class="shoot s3"></span><span class="twinkle t1"></span><span class="twinkle t2"></span><span class="twinkle t3"></span><span class="twinkle t4"></span></div>
@@ -65,7 +65,7 @@
 </main>
 
 <dialog id="join-dlg" class="dlg dlg-join" aria-labelledby="h-join"{{if .Code}} data-autoopen{{end}}>
-<div class="dlg-head"><h2 id="h-join" class="dlg-title">Unirme con codigo</h2><button type="button" class="btn btn-ghost btn-small" data-dlg-close>Cerrar</button></div>
+<div class="dlg-head"><h2 id="h-join" class="dlg-title">Unirme con codigo</h2>{{template "dlgclose"}}</div>
 <div class="dlg-body">
 <form method="post" action="/join" hx-post="/join" hx-disabled-elt="find button">
 <label class="field"><span>Tu nombre</span>

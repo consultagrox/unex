@@ -8,7 +8,7 @@
 <span class="tag-mode tag-mode-{{.Mode}}" title="Modo de juego">{{.ModeLabel}}</span>
 {{if .Rule7Swap}}<span class="badge badge-rule" title="Regla opcional: 7 intercambia mano">7 intercambia</span>{{end}}{{if .Rule0Rotate}}<span class="badge badge-rule" title="Regla opcional: 0 rota manos">0 rota</span>{{end}}{{if .SpecialWin}}<span class="badge badge-rule" title="Regla opcional: se puede ganar con una carta especial">Gana con especial</span>{{end}}
 {{if .TimerEnabled}}<span class="clock-box"><svg class="clock-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="13" r="8.5"/><path d="M12 8.5V13l3 2M9.5 2h5"/></svg><span class="clock{{if .Paused}} is-paused{{end}}{{if .ClockLow}} is-low{{end}}" role="timer" aria-label="Tiempo restante" data-remaining-ms="{{.RemainingMs}}" data-paused-until="{{.PausedUntilMs}}" data-server-now="{{.ServerNowMs}}">{{.ClockText}}</span><span class="clock-pause"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 2v20M3.3 7l17.4 10M3.3 17 20.7 7M9.5 3.5 12 6l2.5-2.5M9.5 20.5 12 18l2.5 2.5"/></svg>pausa</span></span>{{else}}<span class="clock-off">Sin limite de tiempo</span>{{end}}
-<span class="mercy-rule{{if eq .MercyLimit 0}} is-off{{end}}">{{if gt .MercyLimit 0}}Limite: {{.MercyLimit}} cartas{{else}}Sin eliminacion{{end}}</span>
+<span class="mercy-rule{{if eq .MercyLimit 0}} is-off{{end}}" title="{{if gt .MercyLimit 0}}Quien llega a {{.MercyLimit}} cartas queda eliminado{{else}}Nadie queda eliminado{{end}}">{{if gt .MercyLimit 0}}<span class="mr-long">Limite:&nbsp;</span>{{.MercyLimit}} cartas{{else}}Sin eliminacion{{end}}</span>
 {{template "themepick" .}}
 {{if .OutOfTurnPenalty}}<span class="oot-rule" title="Tirar fuera de turno: carta devuelta y +2"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M13.5 1.5 4 13.5h6.5L9 22.5l10-12.5h-6.5z" fill="currentColor"/></svg><span class="oot-txt">Precoz </span>+2</span>{{end}}
 </div>
@@ -60,7 +60,7 @@
 <details class="log-drawer" data-keep="log">
 <summary class="log-toggle"><svg class="log-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1.2" fill="currentColor"/><circle cx="3.5" cy="12" r="1.2" fill="currentColor"/><circle cx="3.5" cy="18" r="1.2" fill="currentColor"/></svg><span class="log-word">Historial</span><span class="log-n">{{len .Log}}<span class="sr-only"> eventos</span></span>{{with .Log}}<span class="log-last">{{range $i, $e := $.Log}}{{if eq (add $i 1) (len $.Log)}}{{$e.Text}}{{end}}{{end}}</span>{{end}}</summary>
 <div class="log-panel" role="region" aria-label="Historial de la partida">
-<div class="log-head"><h2 class="log-title">Historial</h2><button type="button" class="btn btn-ghost btn-small log-close" data-close="log">Cerrar</button></div>
+<div class="log-head"><h2 class="log-title">Historial</h2><button type="button" class="dlg-x log-close" data-close="log" aria-label="Cerrar el historial" title="Cerrar"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
 <ol class="log-list">{{range .Log}}<li>{{.Text}}</li>{{end}}</ol>
 </div>
 </details>

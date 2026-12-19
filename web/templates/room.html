@@ -8,35 +8,58 @@
 <meta name="theme-color" content="#1a0f45">
 <meta name="htmx-config" content='{"allowEval":false,"responseHandling":[{"code":"204","swap":false},{"code":"[23]..","swap":true},{"code":"[45]..","swap":true,"error":true,"target":"#flash"}]}'>
 <title>Avalancha - Sala {{.RoomCode}}</title>
-<link rel="stylesheet" href="/static/app.css?v=11">
+<link rel="stylesheet" href="/static/app.css?v=13">
 <script src="/static/htmx.min.js"></script>
 <script src="/static/sse.js"></script>
-<script src="/static/app.js?v=11" defer></script>
-<script src="/static/anim.js?v=11" defer></script>
-<script src="/static/sound.js?v=11" defer></script>
-<script src="/static/live.js?v=11" defer></script>
-<script src="/static/help.js?v=11" defer></script>
+<script src="/static/app.js?v=13" defer></script>
+<script src="/static/anim.js?v=13" defer></script>
+<script src="/static/sound.js?v=13" defer></script>
+<script src="/static/live.js?v=13" defer></script>
+<script src="/static/help.js?v=13" defer></script>
 </head>
 <body class="page-room" hx-ext="sse" sse-connect="/r/{{.RoomCode}}/events">
 <header class="topbar">
 <a class="brand" href="/" aria-label="Avalancha, volver al inicio"><span class="brand-peak" aria-hidden="true"></span><span class="brand-word">AVALAN<em>CHA</em></span></a>
-<span class="topbar-room">Sala <strong>{{.RoomCode}}</strong></span>
+<button type="button" class="topbar-room" data-copy="/?code={{.RoomCode}}" data-share title="Copiar el enlace de invitacion" aria-label="Sala {{.RoomCode}}: copiar el enlace de invitacion"><span class="topbar-room-lbl">Sala</span> <strong>{{.RoomCode}}</strong><svg class="room-copy-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="8.5" y="8.5" width="12" height="12" rx="2.5"/><path d="M15.5 8.5V6a2.5 2.5 0 0 0-2.5-2.5H6A2.5 2.5 0 0 0 3.5 6v7A2.5 2.5 0 0 0 6 15.5h2.5"/></svg><span class="copy-done" data-copy-label aria-hidden="true">Copiado</span></button>
+<span class="topbar-spacer"></span>
 {{if .Spectator}}<span class="topbar-me topbar-spect" title="Estas mirando la sala sin jugar"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 12S5.5 5 12 5s10.5 7 10.5 7-4 7-10.5 7S1.5 12 1.5 12z"/><circle cx="12" cy="12" r="3.2"/></svg><span class="topbar-name">Espectador</span></span>{{else}}{{with .Avatar}}<button type="button" class="topbar-me" data-dlg-open="avatar-dlg" aria-haspopup="dialog" title="Personalizar tu avatar"><span class="seat-av me-av av-{{.Seat}}{{with .Av.Color}} avc-{{.}}{{end}}" data-my-av data-initial="{{if .Name}}{{slice .Name 0 1}}{{end}}" data-seat="{{.Seat}}" aria-hidden="true">{{template "avtxt" .}}</span><span class="topbar-name">{{.Name}}</span><span class="sr-only">: personalizar avatar</span></button>{{end}}{{end}}
-{{template "soundtools"}}
-{{template "helpbtn"}}
 <button type="button" class="tool-btn chat-toggle" data-chat-toggle aria-expanded="false" aria-controls="chat" title="Chat de la sala" aria-label="Abrir el chat"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M4 4.5h16a1.5 1.5 0 0 1 1.5 1.5v10a1.5 1.5 0 0 1-1.5 1.5H10l-5 4v-4H4A1.5 1.5 0 0 1 2.5 16V6A1.5 1.5 0 0 1 4 4.5z"/><path d="M7 9.5h10M7 13h6" stroke-linecap="round"/></svg><span class="chat-unread" hidden>0</span></button>
+<button type="button" class="tool-btn menu-btn" data-dlg-open="menu-dlg" aria-haspopup="dialog" title="Menu: sonido, ayuda, invitar y salir" aria-label="Abrir el menu"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
 </header>
 <div id="flash" role="alert" aria-live="assertive"></div>
 <main id="board" sse-swap="board">
 {{template "board" .Board}}
 </main>
 {{template "chat" .}}
+{{template "roommenu" .}}
 {{template "help" .Help}}
 {{if not .Spectator}}{{template "avatarpick" .Avatar}}{{end}}
 <div id="card-tip" class="card-tip" role="tooltip" hidden></div>
 </body>
 </html>
 {{end}}
+
+{{/* roommenu (v13): menu de la sala en un <dialog> (hoja inferior en el
+     movil, desplegable arriba a la derecha en PC). Sonido, diseno de la
+     mesa (live.js copia ahi el selector del tablero si el jugador puede
+     cambiarlo), avatar, ayuda, invitar y salir. */}}
+{{define "roommenu"}}<dialog id="menu-dlg" class="dlg dlg-menu" aria-labelledby="h-menu">
+<div class="dlg-head"><h2 id="h-menu" class="dlg-title">Menu</h2>{{template "dlgclose"}}</div>
+<div class="dlg-body menu-body">
+<p class="menu-sec">Sonido</p>
+<button type="button" class="menu-item menu-switch" data-sound="music" aria-pressed="true"><span class="mi-ico" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5.5l11-2V16"/><circle cx="6.5" cy="18" r="2.5" fill="currentColor"/><circle cx="17.5" cy="16" r="2.5" fill="currentColor"/></svg></span><span class="mi-txt">Musica ambiente<small>Tecla M</small></span><span class="mi-sw" aria-hidden="true"></span></button>
+<button type="button" class="menu-item menu-switch" data-sound="sfx" aria-pressed="true"><span class="mi-ico" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L13 5v14l-5.5-4.5H4z" fill="currentColor"/><path d="M16.5 9a4.5 4.5 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/></svg></span><span class="mi-txt">Efectos de sonido<small>Turno, chat y barajado</small></span><span class="mi-sw" aria-hidden="true"></span></button>
+<div class="menu-theme" data-menu-theme hidden><p class="menu-sec">Diseno de la mesa</p><div class="menu-theme-slot" data-menu-theme-slot></div></div>
+<p class="menu-sec">Sala</p>
+{{if not .Spectator}}<button type="button" class="menu-item" data-dlg-open="avatar-dlg"><span class="mi-ico" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span><span class="mi-txt">Tu avatar<small>Icono y color</small></span><span class="mi-go" aria-hidden="true"></span></button>{{end}}
+<button type="button" class="menu-item" data-copy="/?code={{.RoomCode}}" data-share><span class="mi-ico" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5.5" r="2.8"/><circle cx="6" cy="12" r="2.8"/><circle cx="18" cy="18.5" r="2.8"/><path d="m8.5 10.7 7-3.9M8.5 13.3l7 3.9"/></svg></span><span class="mi-txt">Invitar amigos<small data-copy-label>Copiar el enlace de la sala {{.RoomCode}}</small></span><span class="mi-go" aria-hidden="true"></span></button>
+<button type="button" class="menu-item" data-dlg-open="help-dlg"><span class="mi-ico" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M9.2 9.3a2.9 2.9 0 0 1 5.6 1c0 1.9-2.8 2.4-2.8 4.2"/><circle cx="12" cy="17.6" r=".6" fill="currentColor"/></svg></span><span class="mi-txt">Ayuda y cartas<small>Tecla ?</small></span><span class="mi-go" aria-hidden="true"></span></button>
+<a class="menu-item menu-exit" href="/"><span class="mi-ico" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h4.5A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5H14"/><path d="M10 8l-4 4 4 4M6 12h10"/></svg></span><span class="mi-txt">Salir al inicio<small>Puedes volver con el codigo</small></span></a>
+</div>
+</dialog>{{end}}
+
+{{/* dlgclose: boton X para cerrar un <dialog> (v13). */}}
+{{define "dlgclose"}}<button type="button" class="dlg-x" data-dlg-close aria-label="Cerrar" title="Cerrar"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>{{end}}
 
 {{/* soundtools: botones de musica ambiente y efectos (sound.js guarda la
      preferencia en localStorage y actualiza aria-pressed). */}}
@@ -47,14 +70,17 @@
      llena por SSE (evento "chat", plantilla chatmsgs); live.js la abre y
      cierra, cuenta no leidos y descarta repetidos. */}}
 {{define "chat"}}<aside id="chat" class="chat" aria-labelledby="h-chat" hidden>
-<div class="chat-head"><h2 class="chat-title" id="h-chat">Chat de la sala</h2><button type="button" class="btn btn-ghost btn-small" data-chat-close>Cerrar</button></div>
+<div class="chat-head"><div class="chat-head-txt"><h2 class="chat-title" id="h-chat">Chat</h2><span class="chat-sub">Sala {{.RoomCode}}</span></div><button type="button" class="dlg-x" data-chat-close aria-label="Cerrar el chat" title="Cerrar"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
 <ol id="chat-list" class="chat-list" sse-swap="chat" hx-swap="beforeend" aria-live="polite"></ol>
 {{if .Spectator}}<p class="chat-spect">Estas mirando: el chat es solo de lectura para espectadores.</p>{{else}}<form class="chat-quick" hx-post="/r/{{.RoomCode}}/chat" hx-swap="none" aria-label="Reacciones rapidas">{{range .Quick}}<button type="submit" class="quick-btn" name="text" value="{{.}}">{{.}}</button>{{end}}</form>
-<div id="emoji-pick" class="emoji-pick" role="group" aria-label="Emojis" hidden>{{range .Emojis}}<button type="button" class="emoji-btn" data-emoji="{{.}}">{{.}}</button>{{end}}</div>
+<div id="emoji-pick" class="emoji-pick" role="group" aria-label="Emojis" hidden>
+<div class="emoji-tabs" role="tablist" aria-label="Grupos de emojis">{{range $i, $g := .Emojis}}<button type="button" class="emoji-tab" role="tab" data-emoji-tab="emo-{{$g.Key}}" aria-selected="{{if eq $i 0}}true{{else}}false{{end}}" title="{{$g.Label}}"><span aria-hidden="true">{{index $g.Emojis 0}}</span><span class="emoji-tab-lbl">{{$g.Label}}</span></button>{{end}}</div>
+<div class="emoji-scroll" data-emoji-scroll>{{range .Emojis}}<section class="emoji-sec" id="emo-{{.Key}}" aria-label="{{.Label}}"><h3 class="emoji-sec-t">{{.Label}}</h3><div class="emoji-grid">{{range .Emojis}}<button type="button" class="emoji-btn" data-emoji="{{.}}">{{.}}</button>{{end}}</div></section>{{end}}</div>
+</div>
 <form id="chat-form" class="chat-form" hx-post="/r/{{.RoomCode}}/chat" hx-swap="none" autocomplete="off">
-<button type="button" class="emoji-toggle" data-emoji-toggle aria-expanded="false" aria-controls="emoji-pick" title="Emojis" aria-label="Emojis">&#x1F60A;</button>
-<input id="chat-input" class="chat-input" name="text" maxlength="200" placeholder="Escribe un mensaje" enterkeyhint="send" autocomplete="off" aria-label="Mensaje" required>
-<button type="submit" class="btn btn-accent chat-send">Enviar</button>
+<button type="button" class="emoji-toggle" data-emoji-toggle aria-expanded="false" aria-controls="emoji-pick" title="Emojis" aria-label="Emojis"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M8 14.5s1.5 2.5 4 2.5 4-2.5 4-2.5"/><circle cx="9" cy="9.5" r="1.1" fill="currentColor"/><circle cx="15" cy="9.5" r="1.1" fill="currentColor"/></svg></button>
+<input id="chat-input" class="chat-input" name="text" maxlength="200" placeholder="Escribe un mensaje..." enterkeyhint="send" autocomplete="off" aria-label="Mensaje" required>
+<button type="submit" class="chat-send" aria-label="Enviar" title="Enviar"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="currentColor"><path d="M3.4 20.6 21.8 12.9a1 1 0 0 0 0-1.8L3.4 3.4a.9.9 0 0 0-1.2 1.1L4.6 11 14 12l-9.4 1-2.4 6.5a.9.9 0 0 0 1.2 1.1z"/></svg></button>
 </form>{{end}}
 </aside>{{end}}
 

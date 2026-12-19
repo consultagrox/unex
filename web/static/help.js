@@ -25,6 +25,15 @@
       return;
     }
     hideTip();
+    // v13: desde un dialogo abierto (el menu) se pasa al otro: se cierra
+    // primero, asi nunca quedan dos modales apilados.
+    var cur = document.querySelector('dialog[open]');
+    if (cur && cur !== d) {
+      closeDialog(cur);
+    }
+    if (id === 'menu-dlg') {
+      fillMenuTheme(d);
+    }
     if (id === 'help-dlg') {
       var t = document.querySelector('#board .table');
       var mode = t ? t.getAttribute('data-mode') : '';
@@ -40,6 +49,41 @@
       body.scrollTop = 0;
     }
   }
+
+  // v13: el menu muestra el selector de diseno de mesa del tablero (solo
+  // existe si el jugador puede cambiarlo). Se copia al abrir, asi refleja
+  // el diseno actual, y htmx enlaza la copia.
+  function fillMenuTheme(d) {
+    var box = d.querySelector('[data-menu-theme]');
+    var slot = d.querySelector('[data-menu-theme-slot]');
+    if (!box || !slot) {
+      return;
+    }
+    slot.textContent = '';
+    var src = document.querySelector('#board .theme-pick');
+    box.hidden = !src;
+    if (!src) {
+      return;
+    }
+    var copy = src.cloneNode(true);
+    slot.appendChild(copy);
+    if (window.htmx && typeof window.htmx.process === 'function') {
+      window.htmx.process(copy);
+    }
+  }
+
+  // Elegir un diseno desde el menu: marcarlo al instante (el tablero llega
+  // despues por la respuesta y por SSE).
+  document.addEventListener('click', function (ev) {
+    var sw = closest(ev.target, '[data-menu-theme-slot] .theme-sw');
+    if (!sw) {
+      return;
+    }
+    var all = sw.parentNode.querySelectorAll('.theme-sw');
+    for (var i = 0; i < all.length; i++) {
+      all[i].setAttribute('aria-pressed', String(all[i] === sw));
+    }
+  });
 
   function closeDialog(d) {
     if (!d) {

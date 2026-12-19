@@ -6,8 +6,16 @@
 <span class="code-label">Codigo de sala</span>
 <span class="code-big">{{.RoomCode}}</span>
 </div>
-<p class="share">Invita con el enlace <a href="/?code={{.RoomCode}}">/?code={{.RoomCode}}</a>
-<button type="button" class="btn btn-ghost btn-small" data-copy="/?code={{.RoomCode}}">Copiar enlace</button></p>
+<div class="share">
+<p class="share-txt">Comparte el codigo o el enlace <a href="/?code={{.RoomCode}}">/?code={{.RoomCode}}</a></p>
+<button type="button" class="btn btn-accent share-btn" data-copy="/?code={{.RoomCode}}" data-share><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5.5" r="2.8"/><circle cx="6" cy="12" r="2.8"/><circle cx="18" cy="18.5" r="2.8"/><path d="m8.5 10.7 7-3.9M8.5 13.3l7 3.9"/></svg><span data-copy-label>Invitar amigos</span></button>
+</div>
+
+<h2 class="players-title">Jugadores <span class="count">{{len .Players}} / {{.MaxPlayers}}</span></h2>
+<ul class="players">
+{{range .Players}}<li class="player{{if .IsMe}} is-me{{end}}"><span class="avatar av-{{.Seat}}{{if .IsBot}} avatar-bot{{end}}{{with .Av.Color}} avc-{{.}}{{end}}" aria-hidden="true">{{template "avtxt" .}}</span><span class="player-name">{{.Name}}</span>{{if .IsHost}}<span class="tag tag-host">anfitrion</span>{{end}}{{if .IsBot}}<span class="tag tag-bot">bot</span>{{end}}{{if .IsMe}}<span class="tag tag-me">tu</span>{{end}}</li>
+{{end}}{{range seq (sub .MaxPlayers (len .Players))}}<li class="player is-empty" aria-hidden="true"><span class="avatar"></span><span class="player-name">Libre</span></li>
+{{end}}</ul>
 
 <section class="cfg-box" aria-labelledby="h-cfg">
 <h2 class="cfg-title" id="h-cfg">Configuracion</h2>
@@ -22,18 +30,12 @@
 <p class="hint">Solo el anfitrion puede cambiar la configuracion.</p>
 {{end}}</section>
 
-<h2 class="players-title">Jugadores <span class="count">{{len .Players}} / {{.MaxPlayers}}</span></h2>
-<ul class="players">
-{{range .Players}}<li class="player{{if .IsMe}} is-me{{end}}"><span class="avatar av-{{.Seat}}{{if .IsBot}} avatar-bot{{end}}{{with .Av.Color}} avc-{{.}}{{end}}" aria-hidden="true">{{template "avtxt" .}}</span><span class="player-name">{{.Name}}</span>{{if .IsHost}}<span class="tag tag-host">anfitrion</span>{{end}}{{if .IsBot}}<span class="tag tag-bot">bot</span>{{end}}{{if .IsMe}}<span class="tag tag-me">tu</span>{{end}}</li>
-{{end}}{{range seq (sub .MaxPlayers (len .Players))}}<li class="player is-empty" aria-hidden="true"><span class="avatar"></span><span class="player-name">Libre</span></li>
-{{end}}</ul>
-
 {{if .IsHost}}
-<div class="lobby-actions">
-<button type="button" class="btn btn-ghost" hx-post="/r/{{.RoomCode}}/bots" hx-target="#board" hx-swap="innerHTML" hx-disabled-elt="this"{{if not .CanAddBot}} disabled{{end}}>Agregar bot</button>
-<button type="button" class="btn btn-accent" hx-post="/r/{{.RoomCode}}/start" hx-target="#board" hx-swap="innerHTML" hx-disabled-elt="this"{{if not .CanStart}} disabled{{end}}>Iniciar partida</button>
-</div>
 {{if not .CanStart}}<p class="hint">Se necesitan al menos {{.MinPlayers}} jugadores. Agrega bots para probar en solitario.</p>{{end}}
+<div class="lobby-actions">
+<button type="button" class="btn btn-ghost" hx-post="/r/{{.RoomCode}}/bots" hx-target="#board" hx-swap="innerHTML" hx-disabled-elt="this"{{if not .CanAddBot}} disabled{{end}}><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><rect x="4" y="7" width="16" height="12" rx="3"/><path d="M12 7V4M9.5 4h5" stroke-linecap="round"/><circle cx="9" cy="13" r="1.4" fill="currentColor"/><circle cx="15" cy="13" r="1.4" fill="currentColor"/></svg>Agregar bot</button>
+<button type="button" class="btn btn-accent btn-start" hx-post="/r/{{.RoomCode}}/start" hx-target="#board" hx-swap="innerHTML" hx-disabled-elt="this"{{if not .CanStart}} disabled{{end}}><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="currentColor"><path d="M7 4.5v15a1 1 0 0 0 1.5.9l12-7.5a1 1 0 0 0 0-1.8l-12-7.5A1 1 0 0 0 7 4.5z"/></svg>Iniciar partida</button>
+</div>
 {{else}}
 <p class="waiting"><span class="dots" aria-hidden="true"><span></span><span></span><span></span></span> Esperando a que el anfitrion inicie la partida.</p>
 {{if .Spectator}}<p class="spect-note">{{if .CanJoin}}Se libero un lugar: <a class="btn btn-accent btn-small" href="/?code={{.RoomCode}}">Unirme</a>{{else}}La sala esta llena: estas mirando. Cuando empiece la partida la veras en vivo.{{end}}</p>{{end}}
