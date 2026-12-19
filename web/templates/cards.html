@@ -1,48 +1,10 @@
-{{/* Piezas compartidas de cartas. Dato: view.Card. Sin data-card: ese
-     atributo solo lo pone la mano propia en table.html.
-
-     UNOX: indices dobles, marcas de color por forma y simbolo central;
-     todas las especiales llevan debajo una cinta con su nombre corto
-     (engine.Card.Short: SALTA, TOMA 2, REVERSA +4, COMODIN +4...).
-     6 y 9 van siempre subrayados (esquinas y centro); el 10 no. */}}
-
-{{/* icon: emblemas SVG propios por tipo de carta (string engine.Kind).
-     viewBox 24x24, trazo 2.2 en currentColor, geometria recta; los de
-     comodin usan los 4 colores por clase (ic-red, ic-yellow, ...). Los
-     robos y la ruleta (v11) son montones de minicartas (.mc, canto blanco):
-     del color de la carta (.mc-k) en las de accion y de los 4 colores en
-     los comodines; las de la ruleta giran como un molinete con carita. */}}
-{{define "icon"}}<svg class="ic ic-{{.}}" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-{{- if eq . "skip"}}<circle cx="12" cy="12" r="8.6" stroke-width="2.8"/><path d="M6 18 18 6" stroke-width="2.8"/>
-{{- else if eq . "reverse"}}<path d="M4.5 13.5 13 5" stroke-width="2.6"/><path d="M7.5 5H13v5.5" stroke-width="2.6"/><path d="M19.5 10.5 11 19" stroke-width="2.6"/><path d="M16.5 19H11v-5.5" stroke-width="2.6"/>
-{{- else if eq . "skip_all"}}<path d="M19.6 13.2A7.7 7.7 0 1 1 17 6.3" stroke-width="2.6"/><path d="M18.6 2.6 17.4 6.8l-4.3-.6" stroke-width="2.6"/>
-{{- else if eq . "discard_all"}}<g stroke-width="1.7"><rect x="8.6" y="3.5" width="6.8" height="10" rx="1.1" transform="rotate(-28 12 20)"/><rect x="8.6" y="3.5" width="6.8" height="10" rx="1.1" transform="rotate(-9 12 20)" fill="currentColor" fill-opacity=".35"/><rect x="8.6" y="3.5" width="6.8" height="10" rx="1.1" transform="rotate(10 12 20)" fill="currentColor" fill-opacity=".65"/><rect x="8.6" y="3.5" width="6.8" height="10" rx="1.1" transform="rotate(29 12 20)" fill="currentColor"/></g><path d="M1.8 17.5h4M2.8 21h5" stroke-width="1.8"/>
-{{- else if eq . "draw2"}}<g><rect class="mc mc-k" x="3.5" y="7.5" width="8.6" height="12.4" rx=".9" transform="rotate(-12 7.8 13.7)"/><rect class="mc mc-k" x="11.5" y="3.8" width="8.6" height="12.4" rx=".9" transform="rotate(10 15.8 10)"/></g>
-{{- else if eq . "draw4"}}<g><rect class="mc mc-k" x="8.9" y="4.2" width="6.2" height="9.2" rx=".9" transform="rotate(-24 12 20)"/><rect class="mc mc-k" x="8.9" y="4.2" width="6.2" height="9.2" rx=".9" transform="rotate(-8 12 20)"/><rect class="mc mc-k" x="8.9" y="4.2" width="6.2" height="9.2" rx=".9" transform="rotate(8 12 20)"/><rect class="mc mc-k" x="8.9" y="4.2" width="6.2" height="9.2" rx=".9" transform="rotate(24 12 20)"/></g>
-{{- else if eq . "draw6"}}<g><rect class="mc ic-red" x="1.8" y="2.6" width="5.8" height="8.4" rx=".9" transform="rotate(-10 4.7 6.8)"/><rect class="mc ic-yellow" x="8.9" y="1.6" width="5.8" height="8.4" rx=".9" transform="rotate(4 11.8 5.8)"/><rect class="mc ic-green" x="16" y="2.6" width="5.8" height="8.4" rx=".9" transform="rotate(12 18.9 6.8)"/><rect class="mc ic-blue" x="2.6" y="12.6" width="5.8" height="8.4" rx=".9" transform="rotate(8 5.5 16.8)"/><rect class="mc ic-red" x="9.4" y="13.4" width="5.8" height="8.4" rx=".9" transform="rotate(-6 12.3 17.6)"/><rect class="mc ic-yellow" x="16.2" y="12.4" width="5.8" height="8.4" rx=".9" transform="rotate(-12 19.1 16.6)"/></g>
-{{- else if eq . "draw10"}}<g><rect class="mc ic-blue" x="2.4" y="1.2" width="5" height="7" rx=".9" transform="rotate(-10 4.9 4.7)"/><rect class="mc ic-yellow" x="9.6" y="1.2" width="5" height="7" rx=".9" transform="rotate(6 12.1 4.7)"/><rect class="mc ic-green" x="16.8" y="1.2" width="5" height="7" rx=".9" transform="rotate(-4 19.3 4.7)"/><rect class="mc ic-red" x="2.4" y="8.6" width="5" height="7" rx=".9" transform="rotate(12 4.9 12.1)"/><rect class="mc ic-green" x="9.6" y="8.6" width="5" height="7" rx=".9" transform="rotate(-8 12.1 12.1)"/><rect class="mc ic-blue" x="16.8" y="8.6" width="5" height="7" rx=".9" transform="rotate(5 19.3 12.1)"/><rect class="mc ic-yellow" x="2.4" y="16" width="5" height="7" rx=".9" transform="rotate(-12 4.9 19.5)"/><rect class="mc ic-red" x="9.6" y="16" width="5" height="7" rx=".9" transform="rotate(4 12.1 19.5)"/><rect class="mc ic-green" x="16.8" y="16" width="5" height="7" rx=".9" transform="rotate(10 19.3 19.5)"/></g>
-{{- else if eq . "reverse_draw4"}}<path d="M3.5 4.5h12.5" stroke-width="2"/><path d="M13.4 1.8l2.9 2.7-2.9 2.7" stroke-width="2"/><path d="M20.5 19.5H8" stroke-width="2"/><path d="M10.6 16.8l-2.9 2.7 2.9 2.7" stroke-width="2"/><g><rect class="mc ic-red" x="6.2" y="8" width="5.2" height="7.4" rx=".9" transform="rotate(-10 8.8 11.7)"/><rect class="mc ic-blue" x="12.6" y="8" width="5.2" height="7.4" rx=".9" transform="rotate(10 15.2 11.7)"/></g>
-{{- else if eq . "reverse_draw8"}}<path d="M3.5 4.5h12.5" stroke-width="2"/><path d="M13.4 1.8l2.9 2.7-2.9 2.7" stroke-width="2"/><path d="M20.5 19.5H8" stroke-width="2"/><path d="M10.6 16.8l-2.9 2.7 2.9 2.7" stroke-width="2"/><g><rect class="mc ic-yellow" x="3.2" y="8.2" width="5" height="7.2" rx=".9" transform="rotate(-12 5.7 11.8)"/><rect class="mc ic-green" x="9.5" y="7.8" width="5" height="7.2" rx=".9"/><rect class="mc ic-red" x="15.8" y="8.2" width="5" height="7.2" rx=".9" transform="rotate(12 18.3 11.8)"/></g>
-{{- else if eq . "color_roulette"}}<g><g transform="rotate(12 12 12)"><rect class="mc ic-red" x="9" y="1.2" width="6" height="8.4" rx=".9"/><g class="mc-face"><circle cx="10.9" cy="4.4" r=".55"/><circle cx="13.1" cy="4.4" r=".55"/><path d="M10.7 6.3q1.3 1.2 2.6 0"/></g></g><g transform="rotate(102 12 12)"><rect class="mc ic-yellow" x="9" y="1.2" width="6" height="8.4" rx=".9"/><g class="mc-face"><circle cx="10.9" cy="4.4" r=".55"/><circle cx="13.1" cy="4.4" r=".55"/><path d="M10.7 6.3q1.3 1.2 2.6 0"/></g></g><g transform="rotate(192 12 12)"><rect class="mc ic-green" x="9" y="1.2" width="6" height="8.4" rx=".9"/><g class="mc-face"><circle cx="10.9" cy="4.4" r=".55"/><circle cx="13.1" cy="4.4" r=".55"/><path d="M10.7 6.3q1.3 1.2 2.6 0"/></g></g><g transform="rotate(282 12 12)"><rect class="mc ic-blue" x="9" y="1.2" width="6" height="8.4" rx=".9"/><g class="mc-face"><circle cx="10.9" cy="4.4" r=".55"/><circle cx="13.1" cy="4.4" r=".55"/><path d="M10.7 6.3q1.3 1.2 2.6 0"/></g></g></g><circle cx="12" cy="12" r="1.9" fill="currentColor" stroke="none"/>
-{{- else if eq . "wild"}}<g stroke-width="1.2"><path class="ic-red" d="M12 1.5l2.6 8-2.6 2.5-2.6-2.5z"/><path class="ic-yellow" d="M22.5 12l-8 2.6-2.5-2.6 2.5-2.6z"/><path class="ic-green" d="M12 22.5l-2.6-8 2.6-2.5 2.6 2.5z"/><path class="ic-blue" d="M1.5 12l8-2.6 2.5 2.6-2.5 2.6z"/></g>
-{{- else if eq . "wild_draw4"}}<g><rect class="mc ic-blue" x="8.9" y="4.2" width="6.2" height="9.2" rx=".9" transform="rotate(-24 12 20)"/><rect class="mc ic-green" x="8.9" y="4.2" width="6.2" height="9.2" rx=".9" transform="rotate(-8 12 20)"/><rect class="mc ic-yellow" x="8.9" y="4.2" width="6.2" height="9.2" rx=".9" transform="rotate(8 12 20)"/><rect class="mc ic-red" x="8.9" y="4.2" width="6.2" height="9.2" rx=".9" transform="rotate(24 12 20)"/></g>
-{{- else}}<path d="M12 3l7.8 4.5v9L12 21l-7.8-4.5v-9z"/>
-{{- end}}</svg>{{end}}
-
-{{/* cardidx: indice de las esquinas. Numeros y robos con texto; el resto
-     con el emblema en chico (R+4 / R+8 = flechas + "+4" / "+8"). */}}
-{{define "cardidx"}}{{if eq .Kind "number"}}<b class="cf-idx{{if or (eq .Label "6") (eq .Label "9")}} is-u{{end}}{{if eq .Label "10"}} is-2d{{end}}">{{.Label}}</b>
-{{- else if or (eq .Kind "draw2") (eq .Kind "draw4") (eq .Kind "draw6") (eq .Kind "draw10") (eq .Kind "wild_draw4")}}<b class="cf-idx{{if eq .Kind "draw10"}} is-2d{{end}}">{{.Label}}</b>
-{{- else if eq .Kind "reverse_draw4"}}<span class="cf-mini">{{template "icon" "reverse"}}</span><b class="cf-idx cf-idx-s">+4</b>
-{{- else if eq .Kind "reverse_draw8"}}<span class="cf-mini">{{template "icon" "reverse"}}</span><b class="cf-idx cf-idx-s">+8</b>
-{{- else}}<span class="cf-mini">{{template "icon" .Kind}}</span>{{end}}{{end}}
-
-{{/* cardface: contenido de una carta. Centro: numero (cf-num), +N de
-     robo con su emblema chico (cf-draw) o emblema grande (cf-emb). */}}
-{{define "cardface"}}<span class="cf-corner cf-tl" aria-hidden="true">{{template "cardidx" .}}<span class="cf-mark mark-{{.Color}}"></span></span>
-{{- if eq .Kind "number"}}<span class="cf-mid cf-num" aria-hidden="true"><span class="cf-main{{if or (eq .Label "6") (eq .Label "9")}} is-u{{end}}{{if eq .Label "10"}} is-2d{{end}}">{{.Label}}</span></span>
-{{- else if or (eq .Kind "draw2") (eq .Kind "draw4") (eq .Kind "draw6") (eq .Kind "draw10") (eq .Kind "wild_draw4")}}<span class="cf-mid cf-draw" aria-hidden="true"><span class="cf-ico">{{template "icon" .Kind}}</span><span class="cf-main{{if eq .Kind "draw10"}} is-2d{{end}}">{{.Label}}</span></span><span class="cf-lbl" aria-hidden="true">{{.Short}}</span>
-{{- else if eq .Kind "reverse_draw4"}}<span class="cf-mid cf-draw" aria-hidden="true"><span class="cf-ico">{{template "icon" "reverse_draw4"}}</span><span class="cf-main">+4</span></span><span class="cf-lbl" aria-hidden="true">{{.Short}}</span>
-{{- else if eq .Kind "reverse_draw8"}}<span class="cf-mid cf-draw" aria-hidden="true"><span class="cf-ico">{{template "icon" "reverse_draw8"}}</span><span class="cf-main">+8</span></span><span class="cf-lbl" aria-hidden="true">{{.Short}}</span>
-{{- else}}<span class="cf-mid cf-emb" aria-hidden="true"><span class="cf-ico">{{template "icon" .Kind}}</span></span><span class="cf-lbl" aria-hidden="true">{{.Short}}</span>{{end -}}
-<span class="cf-corner cf-br" aria-hidden="true">{{template "cardidx" .}}<span class="cf-mark mark-{{.Color}}"></span></span>{{end}}
+{{/* Arte de UNOX: dos mazos SVG, sin tocar IDs ni acciones de las cartas.
+     Las variantes son explícitas para que las cartas clonadas por anim.js y
+     ruleta.js conserven el arte al moverse fuera de la mesa. */}}
+{{define "card-art-key"}}{{.Color}}-{{.Kind}}{{if eq .Kind "number"}}-{{.Label}}{{end}}{{end}}
+{{define "card-svg-classic"}}<svg class="unox-face unox-face-classic" viewBox="0 0 104 152" aria-hidden="true" focusable="false"><use href="/static/unox-decks.svg?v=1#classic-{{template "card-art-key" .}}" width="104" height="152"/></svg>{{end}}
+{{define "card-svg-extreme"}}<svg class="unox-face unox-face-extreme" viewBox="0 0 104 152" aria-hidden="true" focusable="false"><use href="/static/unox-decks.svg?v=1#extreme-{{template "card-art-key" .}}" width="104" height="152"/></svg>{{end}}
+{{define "card-art-name"}}{{if .Short}}<span class="cf-lbl" aria-hidden="true">{{.Short}}</span>{{end}}{{end}}
+{{define "cardface"}}{{template "card-svg-classic" .}}{{template "card-art-name" .}}{{end}}
+{{define "cardface-extreme"}}{{template "card-svg-extreme" .}}{{template "card-art-name" .}}{{end}}
+{{define "cardface-both"}}{{template "card-svg-classic" .}}{{template "card-svg-extreme" .}}{{template "card-art-name" .}}{{end}}

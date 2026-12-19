@@ -544,7 +544,6 @@ kbd {
 .cf-draw .cf-main { transform: translateX(-.12em) skewX(-8deg); font-size: calc(var(--w) * .29); letter-spacing: -.055em; }
 .cf-draw .cf-main.is-2d { font-size: calc(var(--w) * .25); }
 .cf-draw .ic .mc { stroke: var(--ol); stroke-width: 1; }
-.cf-mid .ic-wild { stroke: var(--ol); stroke-width: .9; }
 /* Especiales: el dibujo sube un poco y debajo va la cinta con el nombre
    corto de la carta (SALTA, TOMA 2, REVERSA +4...), para saber que es. */
 .cf-emb .cf-ico { width: calc(var(--w) * .5); margin-top: calc(var(--w) * -.16); }
@@ -623,6 +622,26 @@ kbd {
       transparent 11% 89%, var(--green-k) 89% 91%, var(--blue-k) 91% 93%, transparent 93%),
     radial-gradient(ellipse, #494067, var(--kc) 70%);
 }
+/* Los dos comodines exclusivos de Clásico no comparten arte con Extremo. */
+.c-wild:is(.k-wild, .k-wild_draw4) {
+  --kc: #191721;
+  --ink: #201b2c;
+  background: radial-gradient(ellipse at 42% 28%, #383240, var(--kc) 72%);
+}
+.k-wild .cf-mark, .k-wild_draw4 .cf-mark { display: none; }
+.k-wild .cf-mini { width: calc(var(--w) * .24); height: calc(var(--w) * .24); }
+.cf-wild-color .cf-ico { width: calc(var(--w) * .82); margin-top: calc(var(--w) * -.12); }
+.k-wild .cf-lbl, .k-wild_draw4 .cf-lbl { top: 74%; }
+.cf-wild-four { gap: calc(var(--w) * .015); padding-bottom: calc(var(--w) * .15); }
+.cf-wild-four .cf-ico { width: calc(var(--w) * .59); }
+.cf-wild-four .cf-main {
+  font-size: calc(var(--w) * .36);
+  letter-spacing: -.045em;
+  text-shadow: none;
+  -webkit-text-stroke: 0;
+}
+.cf-wild-four .ic .mc { stroke: #201b2c; stroke-width: 1; }
+
 /* El dorso comparte el logotipo con el inicio y la sala. */
 .card-back {
   --w: var(--back-w);
@@ -3680,3 +3699,29 @@ html { background-color: #120a35; }
   13% { opacity: .92; stroke-dashoffset: 0; }
   32% { opacity: .46; stroke-dashoffset: 0; }
 }
+
+/* Caras SVG originales de UNOX. La caja, sombra y acciones siguen siendo
+   las mismas de UNEX; el SVG pinta el borde y no intercepta los toques. */
+@font-face {
+  font-family: Outfit;
+  src: url("outfit-latin-800-normal.woff2") format("woff2");
+  font-weight: 800;
+  font-display: swap;
+}
+.card:has(> .unox-face),
+.deck-dark .card:not(.card-back):has(> .unox-face) {
+  border: 0;
+  background: none;
+}
+.unox-face {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+.unox-face ~ .cf-lbl { display: none; } /* el nombre sigue en el botón, la guía y el tooltip */
+.help-card[data-modes="all"] .unox-face-extreme { display: none; }
+#help-dlg:has([data-help-filter="no_mercy"][aria-pressed="true"]) .help-card[data-modes="all"] .unox-face-extreme { display: block; }
+#help-dlg:has([data-help-filter="no_mercy"][aria-pressed="true"]) .help-card[data-modes="all"] .unox-face-classic { display: none; }
