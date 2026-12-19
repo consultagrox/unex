@@ -678,6 +678,19 @@ juego comercial) y sin cambiar el stack.
     pestana. Si un muneco queda 3 s levantado sin noticias, cae solo.
   - En la pagina, `#muneco-feed` (sse-swap="muneco") recibe los mensajes;
     el script los toma en `htmx:sseBeforeMessage` y cancela el swap.
+- Nombre siempre visible (`.mn-tag`, debajo de los pies; el propio en
+  amarillo). Al empezar la partida cada muneco se presenta (tambien si la
+  pagina se abre con la partida recien empezada).
+- Culpables: `track()` recuerda quien jugo por ultimo y quien sumo al
+  acumulado, para que el culpable de un salto o de un +N se burle con nombre
+  y la victima se enoje con el (estado `angry`: cara roja, cejas, vapor,
+  pataleo).
+- Eliminacion (lo detecta `sync()` al ver el asiento `is-out`): el muneco va
+  al pano libre junto a su asiento (phi = k + .5), hace un berrinche
+  (`rage`), salta y cae (`smash`): grietas SVG en la capa `.munecos`
+  (semilla del asiento), astillas, temblor del `.felt` y sonido
+  `estallido`. A los ~4 s otro muneco la "arregla" (`fix`) y a los 5,2 s las
+  grietas se cierran con brillitos. Recien despues queda como fantasma.
 - Profundidad por la altura: arriba mas chicos y detras.
 - Datos que lee (solo publicos): nombre, `.opp-count` / `.me-count`, clases
   is-actor, is-out, is-winner, is-danger, `.bot-ico`, color de `.seat-av`,

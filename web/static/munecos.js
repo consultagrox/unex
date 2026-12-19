@@ -125,8 +125,8 @@
 <g class="armB"><path d="M${bx} ${fy} q-8 4 -8 12" stroke="${SK}" stroke-width="3.5" fill="none" stroke-linecap="round"/></g>
 <g class="bellyG"><ellipse cx="${X}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${c}"/><ellipse cx="${X - rx * .38}" cy="${cy - ry * .45}" rx="${rx * .22}" ry="${ry * .16}" fill="#fff" opacity=".25"/>${belly}${rolls}${btn}</g>
 <g class="armF"><path d="M${fx} ${fy} q5 -1 7 -5" stroke="${SK}" stroke-width="3.5" fill="none" stroke-linecap="round"/><g class="held" opacity="0" transform="translate(${fx + 8} ${fy - 8}) rotate(-15)">${BACK}</g></g>
-<g class="head"><circle cx="${X}" cy="${hy}" r="${hr}" fill="${SK}"/>${chin}${h}
-${eyes(look.eyes, g, SK)}${acc}${cheeks}${mouth}${sweat}${halo}</g>
+<g class="head"><circle cx="${X}" cy="${hy}" r="${hr}" fill="${SK}"/><circle class="rage" cx="${X}" cy="${hy}" r="${hr}" fill="#ff2d2d" opacity="0"/>${chin}${h}
+${eyes(look.eyes, g, SK)}<g class="brows" opacity="0" stroke="#222" stroke-width="2.4" stroke-linecap="round"><path d="M${X - 10} ${g.ey - 9} L${X - 2} ${g.ey - 5}"/><path d="M${X + 10} ${g.ey - 9} L${X + 2} ${g.ey - 5}"/></g>${acc}${cheeks}${mouth}${sweat}${halo}</g>
 </g>${moons}</svg>`;
   }
 
@@ -178,6 +178,36 @@ ${eyes(look.eyes, g, SK)}${acc}${cheeks}${mouth}${sweat}${halo}</g>
   };
   // Tocar a un muneco ajeno: a veces se la agarra con quien le tiro la carta.
   const NAMED = [n => '\u00a1Ey, ' + n + '!', n => n + ', \u00bfqu\u00e9 te hice?', n => '\u00a1Ya vas a ver, ' + n + '!', n => '\u00a1Te vi, ' + n + '!', n => '\u00a1' + n + ' me tir\u00f3 una carta!'];
+  // Presentacion: cada muneco dice su nombre al empezar la partida.
+  const INTRO = [n => `\u00a1Hola, soy ${n}!`, n => `${n}, presente`, n => `\u00a1Lleg\u00f3 ${n}!`, n => `Soy ${n} y vengo a ganar`, n => `${n} en la mesa, tiemblen`];
+  const SELFNAME = [n => `\u00a1Soy ${n}, no me toques!`, n => `\u00a1Respeten a ${n}!`, n => `${n} no se toca`];
+  // Burlas y enojo entre munecos (el nombre es el del otro).
+  const TAUNT = [n => `\u00a1Tom\u00e1, ${n}!`, n => `\u00a1Jajaja, ${n}!`, n => `\u00a1And\u00e1 juntando, ${n}!`, n => `Saludos, ${n}`, n => `\u00a1Eso te pasa, ${n}!`, n => `\u00bfTe ayudo con esas cartas, ${n}?`, n => `\u00a1Que lo disfrutes, ${n}!`];
+  const ANGRY = [n => `\u00a1${n}, me las vas a pagar!`, n => `\u00a1Esto no queda as\u00ed, ${n}!`, n => `\u00a1${n}, sos lo peor!`, n => `\u00a1Grrr, ${n}!`, n => `\u00a1${n}, te estoy mirando!`, n => `\u00a1Vas a ver, ${n}!`];
+  const SKIPT = [n => `\u00a1Saltado, ${n}!`, n => `\u00a1Chau turno, ${n}!`, n => `Esper\u00e1 sentado, ${n}`, n => `\u00a1Otra vez ser\u00e1, ${n}!`];
+  const LASTCALL = [n => `\u00a1Que alguien pare a ${n}!`, n => `\u00a1${n} se escapa!`, n => `\u00a1Atrapen a ${n}!`];
+  const DANGERO = [n => `\u00a1${n} est\u00e1 por explotar!`, n => `\u00a1Cuidado, ${n} revienta!`, n => `${n}, respir\u00e1 hondo`];
+  const FATO = [n => `\u00a1${n}, est\u00e1s redondo!`, n => `${n} ya parece un planeta`, n => `\u00a1${n}, dej\u00e1 algo para el resto!`];
+  const FATA = ['\u00a1Es todo m\u00fasculo!', '\u00a1Callate!', 'Son cartas de reserva', '\u00a1No me mires la panza!'];
+  const LITTLE = [n => `\u00a1Ojo con ${n}, le quedan poquitas!`, n => `${n} est\u00e1 por ganar, \u00a1hagan algo!`];
+  const LITTLEA = ['Shh, no digas nada', '\u00a1No me delates!', 'Je je je'];
+  // Eliminado: se enoja, rompe la mesa y despues alguien la arregla.
+  const RAGE = ['\u00a1ESTO EST\u00c1 ARREGLADO!', '\u00a1Me voy, mesa tramposa!', '\u00a1ROMPO TODO!', '\u00a1No es justo!', '\u00a1A la porra esta mesa!'];
+  const GLOAT = [n => `\u00a1Uno menos! Chau, ${n}`, n => `\u00a1${n} rompi\u00f3 la mesa!`, n => `Tranqui, ${n}...`, n => `\u00a1${n}, eso no se hace!`];
+  const REPAIR = ['Yo lo arreglo', 'Cinta y listo', '\u00a1Como nueva!', 'Nadie vio nada', 'Clavo por ac\u00e1, clavo por all\u00e1'];
+  const LOSER = [n => `\u00a1Revancha, ${n}!`, n => `\u00a1Hiciste trampa, ${n}!`, n => `Suerte de principiante, ${n}`];
+  // Charlas de a dos con nombres: [pregunta, respuesta]; a veces terminan a los cartazos.
+  const BANTER = [
+    (a, b) => [`${b}, \u00bfcu\u00e1ntas ten\u00e9s?`, `M\u00e1s que vos no, ${a}`],
+    (a, b) => [`${b}, te veo con miedo`, '\u00bfYo? Para nada'],
+    (a, b) => [`\u00a1${b}, devolveme mi carta!`, `Nunca fue tuya, ${a}`],
+    (a, b) => [`${b}, \u00bfhacemos equipo?`, `Ni loco, ${a}`],
+    (a, b) => [`Te voy a ganar, ${b}`, 'Eso dijiste la \u00faltima vez'],
+    (a, b) => [`${b}, \u00bfme prest\u00e1s una carta?`, '\u00a1Pedile al mazo!'],
+    (a, b) => [`${b}, jug\u00e1s como mi abuela`, `\u00a1Tu abuela me ense\u00f1\u00f3, ${a}!`],
+    (a, b) => [`\u00a1${b}, dej\u00e1 de mirarme!`, `\u00bfQui\u00e9n te mira, ${a}?`]
+  ];
+  const FIGHT = ['\u00a1Ahora vas a ver!', '\u00a1Tom\u00e1 esta!', '\u00a1Basta!', '\u00a1Ya me cansaste!'];
   const CHATS = [
     ['\u00bfCu\u00e1ntas ten\u00e9s?', 'Secreto profesional'], ['\u00bfMe pas\u00e1s una carta?', 'Ni en sue\u00f1os'],
     ['\u00bfViste esa jugada?', 'La vi y me doli\u00f3'], ['\u00bfQui\u00e9n va ganando?', 'Yo, obvio'],
@@ -356,11 +386,10 @@ ${eyes(look.eyes, g, SK)}${acc}${cheeks}${mouth}${sweat}${halo}</g>
       rot: 0, rv: 0, state: 'walk', st: 0, dur: 0, next: null, talkT: 0, blink: rnd(60, 240), lids: 0,
       count: -1, s: -1, key: '', tickleT: 0, tickleAt: 0, anc: null
     };
-    w.tag.textContent = p.me ? 'vos' : p.name;
+    w.tag.textContent = p.name;
+    if (p.me) w.tag.title = 'Tu muneco';
     el.addEventListener('pointerdown', e => grab(w, e));
     el.addEventListener('pointermove', e => tickle(w, e));
-    el.addEventListener('pointerenter', () => el.classList.add('is-hover'));
-    el.addEventListener('pointerleave', () => el.classList.remove('is-hover'));
     return w;
   }
 
@@ -369,7 +398,7 @@ ${eyes(look.eyes, g, SK)}${acc}${cheeks}${mouth}${sweat}${halo}</g>
     w.g = geo(w.s);
     w.fig.innerHTML = draw(look, w.s, crown);
     const q = k => w.fig.querySelector('.' + k);
-    w.r = { body: q('bodyG'), lL: q('lgL'), lR: q('lgR'), belly: q('bellyG'), head: q('head'), hairBack: q('hairBack'), aB: q('armB'), aF: q('armF'), lids: q('lids'), held: q('held'), halo: q('halo'), mN: q('mN'), mO: q('mO'), shadow: q('shadow') };
+    w.r = { body: q('bodyG'), lL: q('lgL'), lR: q('lgR'), belly: q('bellyG'), head: q('head'), hairBack: q('hairBack'), aB: q('armB'), aF: q('armF'), lids: q('lids'), held: q('held'), halo: q('halo'), mN: q('mN'), mO: q('mO'), shadow: q('shadow'), rage: q('rage'), brows: q('brows') };
     w.fig.querySelectorAll('.orbit').forEach(o => { const k = +o.dataset.k; Object.assign(o.style, { transformOrigin: `${X}px ${w.g.cy}px`, animationDuration: `${3.5 + k * 1.7}s`, animationDelay: `-${k}s` }); });
     w.fig.querySelectorAll('.hit').forEach(n => n.addEventListener('click', e => e.stopPropagation()));
     size(w);
@@ -400,7 +429,12 @@ ${eyes(look.eyes, g, SK)}${acc}${cheeks}${mouth}${sweat}${halo}</g>
       if (p.out && !w.out) { w.out = true; if (!fresh) die(w); else set(w, 'ghost'); }
       if (!p.out && w.out) { w.out = false; set(w, 'walk'); }
       if (p.actor && !w.actor && !fresh && !p.out) { const r = seeded('turn', p.seat, seq); if (r() < .12) say(w, pick(J.turn, r)); }
-      if (p.danger && !w.dangerSaid && !fresh) { w.dangerSaid = true; say(w, pick(J.danger, seeded('danger', p.seat, p.count))); }
+      if (p.danger && !w.dangerSaid && !fresh) {
+        w.dangerSaid = true;
+        const r = seeded('danger', p.seat, p.count), o = pick(alive().filter(x => x !== w), r), line = pick(DANGERO, r)(w.name);
+        say(w, pick(J.danger, r));
+        if (o) setTimeout(() => taunt(o, w, line), 1400);
+      }
       if (!p.danger) w.dangerSaid = false;
       w.actor = p.actor;
       w.mark.classList.toggle('on', p.actor && !finished && !p.out);
@@ -416,9 +450,10 @@ ${eyes(look.eyes, g, SK)}${acc}${cheeks}${mouth}${sweat}${halo}</g>
   function drop(w) { w.el.remove(); w.bub.remove(); w.mark.remove(); }
 
   // Estados que frenan el paseo mientras duran.
-  const PIN = new Set(['idle', 'cower', 'flat', 'trip', 'dizzy', 'sleep', 'laugh', 'clap', 'dance', 'cheer', 'shout', 'catch']);
+  const PIN = new Set(['idle', 'cower', 'flat', 'trip', 'dizzy', 'sleep', 'laugh', 'clap', 'dance', 'cheer', 'shout', 'catch', 'angry', 'rage', 'smash', 'fix']);
+  const MAD = new Set(['angry', 'rage', 'smash']);
   function set(w, state, dur = 0, next = null) {
-    if (w.out && !['ghost', 'drag', 'fall', 'goto'].includes(state)) state = 'ghost';
+    if (w.out && !w.dying && !['ghost', 'drag', 'fall', 'goto'].includes(state)) state = 'ghost';
     if (w.state === 'drag' && state !== 'drag' && state !== 'fall') return; // en el aire no se distrae
     w.state = state; w.st = 0; w.dur = dur; w.next = next; w.kick = true;
     if (PIN.has(state) && dur) pin(w, dur >= 99999 ? Infinity : dur * 1000 / 60);
@@ -440,12 +475,107 @@ ${eyes(look.eyes, g, SK)}${acc}${cheeks}${mouth}${sweat}${halo}</g>
     const r = seeded('grow', w.seat, w.count);
     if (r() < .18) say(w, pick(fatter ? J.fatter : J.thinner, r));
   }
+  // Eliminado: rabieta, salta y rompe la mesa de un golpe; queda como
+  // fantasma y a los pocos segundos otro muneco la arregla. Todo sale de la
+  // semilla del asiento: igual en todas las pantallas.
   function die(w) {
     const r = seeded('die', w.seat);
-    say(w, pick(J.elim, r), 2600);
-    set(w, 'ghost');
-    w.rise = 1;
-    setTimeout(() => { const o = alive().filter(x => x !== w); if (o.length) say(pick(o, r), pick(J.mourn, r)); }, 1200);
+    if (reduce || !geom) { say(w, pick(J.elim, r), 2600); set(w, 'ghost'); return; }
+    if (drag && drag.w === w) drag = null;
+    if (w.state === 'drag') { w.state = 'walk'; w.remote = false; }
+    w.dying = true;
+    set(w, 'rage', 80, 'smash');
+    // Sale al pano libre junto a su asiento, asi el berrinche se ve.
+    travel(w, w.k + .5, .9, 900);
+    say(w, pick(RAGE, r), 2200, true);
+  }
+  function impact(w) {
+    const r = seeded('smash', w.seat);
+    w.dying = false; w.squash = 12;
+    set(w, 'ghost'); w.rise = 1;
+    const x = w.x, y = w.y;
+    crack(x, y, r);
+    if (window.AvSound) window.AvSound.play('estallido', { rate: .8, gain: .5 });
+    if (felt) felt.animate([{ translate: '0 0' }, { translate: '-7px 4px' }, { translate: '6px -3px' }, { translate: '-4px 2px' }, { translate: '2px -1px' }, { translate: '0 0' }], { duration: 480, easing: 'ease-out' });
+    // La mesa salta: todos rebotan y alguien comenta.
+    const o = alive().filter(x => x !== w);
+    o.forEach(x => { x.jv += 4; x.squash = 8; });
+    const a = pick(o, r), line = r() < .5 ? pick(GLOAT, r)(w.name) : pick(J.mourn, r);
+    if (a) setTimeout(() => { set(a, r() < .5 ? 'laugh' : 'cower', 60, 'walk'); say(a, line); }, 700);
+    const fixer = pick(o, r), fixLine = pick(REPAIR, r);
+    setTimeout(() => { if (fixer && !fixer.out) { set(fixer, 'fix', 110, 'hop'); say(fixer, fixLine); } }, 4200);
+  }
+  // Grietas en el pano donde cayo el golpe; a los 5 s se cierran solas.
+  function crack(x, y, r) {
+    if (!stage) return;
+    const R0 = 95, el = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    const size = Math.round(300 * K * 2);
+    el.setAttribute('viewBox', `${-R0} ${-R0} ${R0 * 2} ${R0 * 2}`);
+    el.setAttribute('class', 'mn-crack');
+    Object.assign(el.style, { width: size + 'px', height: size + 'px', transform: `translate(${x - size / 2}px, ${y - size / 2}px) scale(1, .55)` });
+    let hole = '', lines = '';
+    const H = 9;
+    for (let i = 0; i < H; i++) { const a = i / H * 2 * Math.PI, rr = 9 + r() * 9; hole += (i ? 'L' : 'M') + (Math.cos(a) * rr).toFixed(1) + ' ' + (Math.sin(a) * rr).toFixed(1); }
+    const n = 7 + Math.floor(r() * 3);
+    for (let i = 0; i < n; i++) {
+      let a = i / n * 2 * Math.PI + r() * .5, px = Math.cos(a) * 12, py = Math.sin(a) * 12, d = `M${px.toFixed(1)} ${py.toFixed(1)}`;
+      const len = 45 + r() * 45, segs = 4;
+      for (let k = 1; k <= segs; k++) {
+        a += (r() - .5) * .7;
+        const rr = 12 + len * k / segs; px = Math.cos(a) * rr; py = Math.sin(a) * rr;
+        d += `L${px.toFixed(1)} ${py.toFixed(1)}`;
+        if (k === 2 && r() < .6) { const b = a + (r() < .5 ? -1 : 1) * (.5 + r() * .4), l2 = 14 + r() * 16; lines += `<path d="M${px.toFixed(1)} ${py.toFixed(1)}L${(px + Math.cos(b) * l2).toFixed(1)} ${(py + Math.sin(b) * l2).toFixed(1)}" pathLength="1"/>`; }
+      }
+      lines = `<path d="${d}" pathLength="1"/>` + lines;
+    }
+    el.innerHTML = `<path class="mn-hole" d="${hole}Z"/><g class="mn-lines">${lines}</g><g class="mn-shine" transform="translate(1 1.5)">${lines}</g>`;
+    stage.appendChild(el);
+    const paths = [...el.querySelectorAll('[pathLength]')], hl = el.querySelector('.mn-hole');
+    paths.forEach(p => p.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { duration: 220, easing: 'ease-out', fill: 'both' }));
+    hl.animate([{ transform: 'scale(0)' }, { transform: 'scale(1.15)' }, { transform: 'scale(1)' }], { duration: 260, fill: 'both' });
+    chips(x, y);
+    setTimeout(() => {
+      paths.forEach(p => p.animate([{ strokeDashoffset: 0 }, { strokeDashoffset: 1 }], { duration: 900, easing: 'ease-in', fill: 'both' }));
+      hl.animate([{ transform: 'scale(1)' }, { transform: 'scale(0)' }], { duration: 900, easing: 'ease-in', fill: 'both' }).onfinish = () => el.remove();
+      sparks(x, y);
+    }, 5200);
+  }
+  // Astillas que vuelan al romperse la mesa.
+  function chips(x, y) {
+    for (let i = 0; i < 12; i++) {
+      const c = document.createElement('span');
+      c.className = 'mn-chip' + (i % 3 ? '' : ' is-wood');
+      stage.appendChild(c);
+      const dx = rnd(-120, 120) * K * 2, up = rnd(40, 130) * K * 2;
+      c.animate([
+        { transform: `translate(${x}px, ${y}px) rotate(0)`, opacity: 1 },
+        { transform: `translate(${x + dx * .6}px, ${y - up}px) rotate(${rnd(-400, 400)}deg)`, opacity: 1, offset: .45 },
+        { transform: `translate(${x + dx}px, ${y + rnd(5, 25)}px) rotate(${rnd(-800, 800)}deg)`, opacity: 0 }
+      ], { duration: rnd(700, 1100), easing: 'ease-out' }).onfinish = () => c.remove();
+    }
+  }
+  // Brillitos cuando la mesa queda arreglada.
+  function sparks(x, y) {
+    for (let i = 0; i < 8; i++) {
+      const c = document.createElement('span');
+      c.className = 'mn-spark'; c.textContent = '\u2726';
+      stage.appendChild(c);
+      const a = i / 8 * 2 * Math.PI, d = rnd(30, 70) * K * 2, sx = x + Math.cos(a) * d, sy = y + Math.sin(a) * d * .55;
+      c.animate([{ transform: `translate(${sx}px, ${sy}px) scale(0)`, opacity: 0 }, { transform: `translate(${sx}px, ${sy - 10}px) scale(1.2)`, opacity: 1, offset: .4 }, { transform: `translate(${sx}px, ${sy - 22}px) scale(.4)`, opacity: 0 }], { duration: 1000, delay: i * 60, fill: 'both' }).onfinish = () => c.remove();
+    }
+  }
+  // Enojarse con alguien: mira hacia el, patalea y lo nombra.
+  function angryAt(w, o, line, ms = 2400) {
+    if (!w || w.out) return;
+    if (o && isFinite(o.x)) w.face = o.x > w.x ? 1 : -1;
+    set(w, 'angry', 90, 'walk');
+    say(w, line, ms);
+  }
+  function taunt(w, o, line) {
+    if (!w || w.out) return;
+    if (o && isFinite(o.x)) w.face = o.x > w.x ? 1 : -1;
+    set(w, 'laugh', 70, 'walk');
+    say(w, line);
   }
   // Orden por asiento: igual en todas las pantallas.
   const alive = () => [...ws.values()].filter(w => !w.out).sort((x, y) => x.seat - y.seat);
@@ -555,6 +685,7 @@ ${eyes(look.eyes, g, SK)}${acc}${cheeks}${mouth}${sweat}${halo}</g>
       let txt;
       if (w.out) txt = pick(J.ghost, r);
       else if (m.b === m.s) txt = pick(J.self, r);
+      else if (r() < .2) txt = pick(SELFNAME, r)(w.name);
       else if (who && r() < .45) txt = pick(NAMED, r)(who);
       else txt = r() < .3 ? (w.bot ? pick(J.bot, r) : pick(IDLE[idleTier(w.s)], r)) : pick(J.bonk, r);
       say(w, txt);
@@ -618,16 +749,29 @@ ${eyes(look.eyes, g, SK)}${acc}${cheeks}${mouth}${sweat}${halo}</g>
   // Cada evento tiene su semilla (partida + numero de evento): todas las
   // pantallas eligen la misma reaccion y la misma frase.
   const nameIn = (txt, re) => { const m = re.exec(txt || ''); return m ? byName(m[1].trim()) : null; };
+  // Quien jugo por ultimo y quien sumo al acumulado: los culpables de saltos
+  // y de los +N, para burlarse o enojarse con nombre.
+  let lastPlay = -1, lastStack = -1;
+  function track(ev) {
+    if (ev.type === 'play') { lastPlay = ev.seat; if (/acumulo \+/.test(ev.text)) lastStack = ev.seat; }
+    if (ev.type === 'stack_taken') lastStack = -1;
+  }
   function react(ev) {
     const w = bySeat(ev.seat), txt = ev.text, r = seeded('ev', ev.seq);
+    const byPlay = lastPlay !== ev.seat ? bySeat(lastPlay) : null, byStack = lastStack !== ev.seat ? bySeat(lastStack) : null;
+    track(ev);
     switch (ev.type) {
       case 'start':
-        alive().forEach((o, i) => { const talkIt = i === 0 || r() < .3, line = pick(J.start, r); setTimeout(() => { set(o, 'hop', 26, 'walk'); if (talkIt) say(o, line); }, i * 160); });
+        alive().forEach((o, i) => { const line = pick(INTRO, r)(o.name); setTimeout(() => { set(o, 'hop', 26, 'walk'); say(o, line, 2600); }, 200 + i * 700); });
         break;
       case 'play':
         if (!w) break;
         set(w, 'throw', 30, 'walk');
-        if (/acumulo \+/.test(txt)) { if (r() < .6) say(w, pick(J.stack, r)); } else if (r() < .15) say(w, pick(J.play, r));
+        if (/acumulo \+/.test(txt)) {
+          if (r() < .6) say(w, pick(J.stack, r));
+          // Quien venia sumando se la devuelve: se enoja con nombre.
+          else if (byStack && r() < .7) angryAt(byStack, w, pick(ANGRY, r)(w.name));
+        } else if (r() < .15) say(w, pick(J.play, r));
         break;
       case 'draw':
         if (w) { set(w, 'catch', 34, 'walk'); if (r() < .25) say(w, pick(J.draw, r)); }
@@ -636,17 +780,32 @@ ${eyes(look.eyes, g, SK)}${acc}${cheeks}${mouth}${sweat}${halo}</g>
         if (!w) break;
         const n = clamp(parseInt((/robo (\d+)|\+(\d+)/.exec(txt) || []).slice(1).find(Boolean), 10) || 4, 2, 10);
         const buried = pick(J.buried, r);
-        const o = alive().filter(x => x !== w).map(x => [r(), x]).sort((a, b) => a[0] - b[0]).map(a => a[1]).slice(0, 2);
-        const laugh = pick(J.laugh, r);
+        // El culpable se burla con nombre; la victima, al levantarse, se enoja con el.
+        const culprit = byStack && !byStack.out ? byStack : null;
+        const o = alive().filter(x => x !== w && x !== culprit).map(x => [r(), x]).sort((a, b) => a[0] - b[0]).map(a => a[1]).slice(0, culprit ? 1 : 2);
+        const laugh = pick(J.laugh, r), mock = pick(TAUNT, r)(w.name), mad = culprit ? pick(ANGRY, r)(culprit.name) : '', payback = culprit && r() < .5;
         set(w, 'cower', 999);
         rain(w, n, () => { set(w, 'flat', 110, 'dizzy'); say(w, buried); });
-        setTimeout(() => o.forEach((x, i) => setTimeout(() => { set(x, 'laugh', 80, 'walk'); if (i === 0) say(x, laugh); }, i * 300)), n * 110 + 500);
+        setTimeout(() => {
+          if (culprit) taunt(culprit, w, mock);
+          o.forEach((x, i) => setTimeout(() => { set(x, 'laugh', 80, 'walk'); if (i === 0 && !culprit) say(x, laugh); }, i * 300));
+        }, n * 110 + 500);
+        if (culprit) setTimeout(() => { angryAt(w, culprit, mad); if (payback) setTimeout(() => throwAt(w, culprit, () => { culprit.jv += 4; culprit.squash = 10; set(culprit, 'dizzy', 50, 'walk'); }), 900); }, n * 110 + 2700);
         break;
       }
       case 'skip':
         if (!w) break;
         if (/salta a todos/.test(txt)) { set(w, 'cheer', 60, 'walk'); say(w, pick(J.skipAll, r)); alive().filter(x => x !== w).forEach(x => set(x, 'dizzy', 60, 'walk')); }
-        else { set(w, 'trip', 80, 'dizzy'); say(w, pick(J.skipped, r)); }
+        else {
+          set(w, 'trip', 80, 'dizzy');
+          const who = byPlay && !byPlay.out ? byPlay : null;
+          if (who && r() < .65) {
+            const mock = pick(SKIPT, r)(w.name), mad = pick(ANGRY, r)(who.name);
+            say(w, pick(J.skipped, r));
+            setTimeout(() => taunt(who, w, mock), 500);
+            setTimeout(() => angryAt(w, who, mad), 2600);
+          } else say(w, pick(J.skipped, r));
+        }
         break;
       case 'reverse':
         alive().forEach((o, i) => setTimeout(() => set(o, 'spin', 40, 'walk'), i * 70));
@@ -655,7 +814,7 @@ ${eyes(look.eyes, g, SK)}${acc}${cheeks}${mouth}${sweat}${halo}</g>
       case 'swap': {
         const o = nameIn(txt, /intercambia mano con (.+)$/);
         if (!w || !o) break;
-        const a = pick(J.swap, r), b = pick(J.swapped, r);
+        const a = r() < .5 ? pick(J.swap, r) : `\u00a1Dame eso, ${o.name}!`, b = r() < .5 ? pick(J.swapped, r) : pick(ANGRY, r)(w.name);
         say(w, a);
         throwAt(w, o);
         setTimeout(() => { say(o, b); throwAt(o, w); }, 500);
@@ -672,14 +831,19 @@ ${eyes(look.eyes, g, SK)}${acc}${cheeks}${mouth}${sweat}${halo}</g>
         if (w) { set(w, 'cheer', 70, 'walk'); say(w, pick(J.discardAll, r)); for (let i = 0; i < 5; i++) setTimeout(() => confettiCard(w), i * 90); }
         break;
       case 'call_last':
-        if (w) { set(w, 'shout', 80, 'walk'); say(w, '\u00a1\u00daLTIMA!', 2200, true); }
+        if (w) {
+          set(w, 'shout', 80, 'walk'); say(w, '\u00a1\u00daLTIMA!', 2200, true);
+          const o = pick(alive().filter(x => x !== w), r), line = pick(LASTCALL, r)(w.name);
+          if (o) setTimeout(() => { set(o, 'cower', 50, 'walk'); say(o, line); }, 1500);
+        }
         break;
       case 'accuse': {
         const o = nameIn(txt, /acuso a (.+?):/);
         if (!w) break;
         say(w, pick(J.accuse, r));
         const b = pick(J.accused, r);
-        if (o) throwAt(w, o, () => { set(o, 'trip', 70, 'dizzy'); say(o, b); });
+        const mad = pick(ANGRY, r)(w.name);
+        if (o) throwAt(w, o, () => { set(o, 'trip', 70, 'dizzy'); say(o, b); setTimeout(() => angryAt(o, w, mad), 2300); });
         break;
       }
       case 'out_of_turn_penalty':
@@ -694,6 +858,8 @@ ${eyes(look.eyes, g, SK)}${acc}${cheeks}${mouth}${sweat}${halo}</g>
       case 'win':
         if (w) celebrate(w);
         break;
+      case 'eliminated':
+        break; // lo maneja sync() al ver el asiento is-out
     }
   }
   // Fin de partida: el ganador va a bailar al pano libre junto a su asiento
@@ -707,6 +873,8 @@ ${eyes(look.eyes, g, SK)}${acc}${cheeks}${mouth}${sweat}${halo}</g>
     const spot = w.k + .5;
     goTo(w, spot, 1, 1600, 'dance');
     say(w, pick(J.win, r), 3200, true);
+    const sore = pick(alive().filter(o => o !== w), r), soreLine = pick(LOSER, r)(w.name);
+    if (sore) setTimeout(() => angryAt(sore, w, soreLine, 2600), 4200);
     alive().filter(o => o !== w).forEach((o, i) => {
       const line = pick(J.clap, r);
       setTimeout(() => { goTo(o, spot + (i % 2 ? 1 : -1) * (.34 + .16 * Math.floor(i / 2)) * u, 1, 1600, 'clap'); if (i < 2) setTimeout(() => say(o, line), 900); }, 300 + i * 150);
@@ -754,8 +922,9 @@ ${eyes(look.eyes, g, SK)}${acc}${cheeks}${mouth}${sweat}${halo}</g>
     if (w.state === 'fall' && (!w.anc || T >= w.anc.t1)) { land(w); return; }
     if (w.state === 'goto' && (!w.anc || T >= w.anc.t1)) { set(w, w.after || 'walk', 99999); return; }
     if (w.dur && w.st >= w.dur && !['goto', 'fall', 'drag'].includes(w.state)) {
+      if (w.state === 'smash') { impact(w); return; } // por si nunca llego a caer
       const n = w.next || 'walk';
-      set(w, n, n === 'dizzy' ? 60 : n === 'hop' ? 26 : 0, 'walk');
+      set(w, n, n === 'dizzy' ? 60 : n === 'hop' ? 26 : n === 'smash' ? 400 : 0, 'walk');
     }
   }
 
@@ -766,15 +935,24 @@ ${eyes(look.eyes, g, SK)}${acc}${cheeks}${mouth}${sweat}${halo}</g>
     const sp = Math.sin(w.p), a = moving ? 1 : 0;
     const lift = Math.abs(sp) * Math.max(1, 5 - s * .45) * a;
     // Salto: resorte simple; los estados de salto lo empujan.
-    if (w.kick) { w.kick = false; if (st === 'hop') w.jv += 6; if (st === 'throw') w.jv += 2.5; }
+    if (w.kick) { w.kick = false; if (st === 'hop') w.jv += 6; if (st === 'throw') w.jv += 2.5; if (st === 'smash') { w.jv += 10; w.air = false; } }
     if ((st === 'cheer' || st === 'dance' || st === 'shout') && w.jump <= 0 && w.st % 34 < f) w.jv += st === 'dance' ? 5 : 4;
+    if ((st === 'angry' || st === 'rage') && w.jump <= 0 && w.st % (st === 'rage' ? 16 : 24) < f) w.jv += st === 'rage' ? 3 : 2.2;
     w.jump += w.jv * f; w.jv -= .55 * f;
-    if (w.jump <= 0) { if (w.jv < -2) w.squash = Math.max(w.squash || 0, Math.min(12, -w.jv * 1.6)); w.jump = 0; w.jv = 0; }
+    if (st === 'smash' && w.jump > 0) w.air = true;
+    if (w.jump <= 0) {
+      if (w.jv < -2) w.squash = Math.max(w.squash || 0, Math.min(12, -w.jv * 1.6));
+      w.jump = 0; w.jv = 0;
+      if (st === 'smash' && w.air) { w.air = false; impact(w); return render(w, 0); }
+    }
+    const ghost = w.out && !w.dying, mad = MAD.has(st);
     // Giro del cuerpo: caidas y mareos.
     let rot = 0;
     if (st === 'flat') rot = -84 * w.face * Math.min(1, w.st / 8);
     if (st === 'trip') rot = 80 * w.face * Math.min(1, w.st / 6);
     if (st === 'dizzy') rot = Math.sin(w.st * .25) * 10;
+    if (st === 'rage') rot = Math.sin(w.st * 1.3) * 7;
+    if (st === 'smash') rot = -20 * w.face;
     if (st === 'laugh') rot = Math.sin(w.st * .9) * 6;
     if (st === 'drag') rot = Math.sin(w.st * .2) * 14;
     w.rv += (rot - w.rot) * .25 * f; w.rv *= .7; w.rot += w.rv;
@@ -786,11 +964,13 @@ ${eyes(look.eyes, g, SK)}${acc}${cheeks}${mouth}${sweat}${halo}</g>
     if (st === 'sleep') sq = .12;
     const sx = 1 + sq, sy = 1 - sq;
     let ghostY = 0, op = 1;
-    if (w.out) { ghostY = 14 + Math.sin(w.st * .06) * 6; op = .55; if (w.rise > 0) { w.rise = Math.max(0, w.rise - f / 90); ghostY += w.rise * 60; } }
+    if (ghost) { ghostY = 14 + Math.sin(w.st * .06) * 6; op = .55; if (w.rise > 0) { w.rise = Math.max(0, w.rise - f / 90); ghostY += w.rise * 60; } }
     // Profundidad: lo de arriba queda mas lejos (mas chico y detras).
     w.depth = .78 + .22 * clamp(((w.y - geom.cy) / geom.b + 1) / 2, 0, 1);
     const d = w.depth * (st === 'drag' ? 1.12 : 1);
-    w.el.style.transform = `translate(${w.x.toFixed(1)}px, ${(w.y - (w.jump + ghostY) * K * 2).toFixed(1)}px)`;
+    const shake = st === 'rage' ? Math.sin(w.st * 2.1) * 2.5 : st === 'angry' ? Math.sin(w.st * 1.7) * 1.2 : 0;
+    w.el.style.transform = `translate(${(w.x + shake).toFixed(1)}px, ${(w.y - (w.jump + ghostY) * K * 2).toFixed(1)}px)`;
+    w.el.classList.toggle('is-ghost', ghost);
     w.el.style.zIndex = String(Math.round(w.y) + (st === 'drag' ? 5000 : 0));
     w.fig.style.transform = `scale(${(d * face).toFixed(3)}, ${d.toFixed(3)}) rotate(${(w.rot * face).toFixed(1)}deg)`;
     w.fig.style.opacity = op;
@@ -801,9 +981,9 @@ ${eyes(look.eyes, g, SK)}${acc}${cheeks}${mouth}${sweat}${halo}</g>
     let legA = sp * (run ? 38 : 26) * a;
     if (st === 'drag' || st === 'fall' || st === 'flat' || st === 'trip' || st === 'cower') legA = Math.sin(w.st * .7) * 22;
     if (st === 'dance') legA = Math.sin(w.st * .35) * 24;
-    const legs = w.out ? 0 : 1;
+    const legs = ghost ? 0 : 1;
     r.lL.setAttribute('transform', `rotate(${legA} 145 ${g.ly})`); r.lR.setAttribute('transform', `rotate(${-legA} 155 ${g.ly})`);
-    r.lL.setAttribute('opacity', legs); r.lR.setAttribute('opacity', legs); r.shadow.setAttribute('opacity', w.out ? .3 : 1);
+    r.lL.setAttribute('opacity', legs); r.lR.setAttribute('opacity', legs); r.shadow.setAttribute('opacity', ghost ? .3 : 1);
     const idle = st === 'idle' || (st === 'walk' && !moving);
     const headT = `rotate(${Math.sin(w.p + 1) * 4 * a + (st === 'dizzy' ? Math.sin(w.st * .3) * 10 : 0) + (idle ? Math.sin(w.st * .04) * 7 : 0)} ${X} ${g.hy + g.hr})`;
     r.head.setAttribute('transform', headT); r.hairBack.setAttribute('transform', headT);
@@ -818,19 +998,34 @@ ${eyes(look.eyes, g, SK)}${acc}${cheeks}${mouth}${sweat}${halo}</g>
     if (st === 'cower') { armF = -160; armB = 160; }
     if (st === 'flat' || st === 'trip') { armF = -120 + Math.sin(w.st * .6) * 30; armB = 120; }
     if (st === 'sleep') { armF = 25; armB = -25; }
-    if (w.out) { armF = -40 + Math.sin(w.st * .08) * 30; armB = 40 - Math.sin(w.st * .08) * 30; }
+    if (st === 'angry' || st === 'rage') { const u = Math.sin(w.st * (st === 'rage' ? .9 : .6)); armF = -110 + u * 45; armB = 110 - u * 45; }
+    if (st === 'smash') { armF = -170; armB = 170; }
+    if (st === 'fix') { armF = -110 + Math.abs(Math.sin(w.st * .35)) * 120; armB = 30; }
+    if (ghost) { armF = -40 + Math.sin(w.st * .08) * 30; armB = 40 - Math.sin(w.st * .08) * 30; }
     r.aF.setAttribute('transform', `rotate(${armF} ${g.fx} ${g.fy})`);
     r.aB.setAttribute('transform', `rotate(${armB} ${g.bx} ${g.fy})`);
     r.held.setAttribute('opacity', st === 'throw' && w.st < 14 ? 1 : 0);
-    r.halo.setAttribute('opacity', w.out ? 1 : 0);
+    r.halo.setAttribute('opacity', ghost ? 1 : 0);
+    r.rage.setAttribute('opacity', mad ? (.38 + Math.sin(w.st * .4) * .12).toFixed(2) : 0);
+    r.brows.setAttribute('opacity', mad || st === 'fix' ? 1 : 0);
+    if (mad && w.st % 18 < f) puff(w);
     // Parpadeo, siesta y boca abierta al hablar o gritar.
     w.blink -= f;
     if (w.blink < 0) { w.lids = 7; w.blink = rnd(120, 320); }
     const shut = st === 'sleep' || st === 'flat' || (w.lids -= f) > 0;
     r.lids.setAttribute('opacity', shut ? 1 : 0);
-    const open = st === 'shout' || st === 'laugh' || st === 'cower' || (w.talkT -= f) > 0 && Math.sin(w.st * .9) > 0;
+    const open = st === 'shout' || st === 'laugh' || st === 'cower' || st === 'rage' || st === 'smash' || (w.talkT -= f) > 0 && Math.sin(w.st * .9) > 0;
     r.mO.setAttribute('opacity', open ? 1 : 0); r.mN.setAttribute('opacity', open ? 0 : 1);
     if (st === 'sleep' && w.st % 50 < f) zzz(w);
+  }
+  // Vapor de enojo que sale de la cabeza.
+  function puff(w) {
+    if (!stage) return;
+    const z = document.createElement('span');
+    z.className = 'mn-puff';
+    stage.appendChild(z);
+    const side = Math.random() < .5 ? -1 : 1, x = w.x + side * 12 * K * 2, y = w.y - w.top * w.depth;
+    z.animate([{ transform: `translate(${x}px, ${y}px) scale(.4)`, opacity: .9 }, { transform: `translate(${x + side * 14}px, ${y - 26}px) scale(1.4)`, opacity: 0 }], { duration: 900, easing: 'ease-out' }).onfinish = () => z.remove();
   }
   function zzz(w) {
     if (!stage) return;
@@ -847,16 +1042,33 @@ ${eyes(look.eyes, g, SK)}${acc}${cheeks}${mouth}${sweat}${halo}</g>
   const CHAT_MS = 9000;
   function chat(slot) {
     const r = rng(mixi(hash(game), slot)), a = alive();
-    if (r() < .62 || !a.length) return;
-    if (a.length < 2 || r() < .35) { const w = pick(a, r); say(w, w.bot && r() < .5 ? pick(J.bot, r) : pick(IDLE[idleTier(w.s)], r)); return; }
+    if (r() < .45 || !a.length) return;
+    if (a.length < 2 || r() < .25) { const w = pick(a, r); say(w, w.bot && r() < .5 ? pick(J.bot, r) : pick(IDLE[idleTier(w.s)], r)); return; }
+    // Burla por tamano: solo con la cantidad de cartas, que todos ven.
+    if (r() < .3) {
+      const bySize = [...a].sort((x, y) => y.count - x.count || x.seat - y.seat), fat = bySize[0], thin = bySize[bySize.length - 1];
+      if (fat.count >= 10 && fat.count > bySize[1].count) {
+        const o = pick(a.filter(x => x !== fat), r), q = pick(FATO, r)(fat.name), ans = pick(FATA, r);
+        taunt(o, fat, q); setTimeout(() => angryAt(fat, o, ans), 1700);
+        return;
+      }
+      if (thin.count > 0 && thin.count <= 2) {
+        const o = pick(a.filter(x => x !== thin), r), q = pick(LITTLE, r)(thin.name), ans = pick(LITTLEA, r);
+        set(o, 'shout', 60, 'walk'); say(o, q); setTimeout(() => say(thin, ans, 2200), 1700);
+        return;
+      }
+    }
     const T = now(), w = pick(a, r), wp = pos(w, T).phi, n = N();
     const dist = x => { const d = mod(pos(x, T).phi - wp, n); return Math.min(d, n - d); };
     const o = a.filter(x => x !== w).sort((x, y) => dist(x) - dist(y) || x.seat - y.seat)[0];
-    const [q, ans] = pick(CHATS, r);
+    const [q, ans] = r() < .6 ? pick(BANTER, r)(w.name, o.name) : pick(CHATS, r);
+    const fight = r() < .3, fl = pick(FIGHT, r);
     set(w, 'idle', 240, 'walk'); set(o, 'idle', 240, 'walk');
     w.face = o.x > w.x ? 1 : -1; o.face = -w.face;
     say(w, q, 2200);
     setTimeout(() => say(o, ans, 2400), 1700);
+    // A veces terminan a los cartazos.
+    if (fight) setTimeout(() => { angryAt(w, o, fl, 2000); setTimeout(() => throwAt(w, o, () => { o.jv += 4; o.squash = 10; set(o, 'dizzy', 50, 'walk'); }), 700); }, 3600);
   }
 
   function loop(t) {
@@ -898,14 +1110,20 @@ ${eyes(look.eyes, g, SK)}${acc}${cheeks}${mouth}${sweat}${halo}</g>
     const g = table.dataset.game || '';
     finished = table.dataset.phase === 'finished';
     canTouch = !!table.querySelector('#me-seat');
-    if (g !== game) { game = g; lastSeq = -1; ws.forEach(drop); ws.clear(); drops.clear(); }
+    if (g !== game) { game = g; lastSeq = -1; lastPlay = -1; lastStack = -1; ws.forEach(drop); ws.clear(); drops.clear(); }
     // Historial: solo lo nuevo; al entrar a la sala no se repite lo viejo.
     const items = [...table.querySelectorAll('.log-list li[data-seq]')].map(li => ({ seq: +li.dataset.seq, type: li.dataset.event, seat: +li.dataset.player, text: li.textContent }));
     const top = items.reduce((m, i) => Math.max(m, i.seq), lastSeq);
     sync(table, top);
     const fresh = items.filter(i => i.seq > lastSeq).sort((x, y) => x.seq - y.seq);
     const live = lastSeq >= 0 && !reduce;
-    if (live) fresh.forEach((ev, i) => setTimeout(() => { if (on) react(ev); }, 120 + i * 320));
+    if (live) fresh.forEach((ev, i) => setTimeout(() => { if (on) react(ev); else track(ev); }, 120 + i * 320));
+    else {
+      fresh.forEach(track);
+      // Partida recien empezada (p. ej. contra bots): igual se presentan.
+      const st = fresh.find(e => e.type === 'start');
+      if (st && top <= st.seq + 2 && !reduce) setTimeout(() => { if (on) react(st); }, 600);
+    }
     lastSeq = top;
     if (finished) { const w = [...ws.values()].find(x => x.win); if (w) celebrate(w); }
     if (reduce) still(); else start();
