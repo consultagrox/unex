@@ -131,8 +131,8 @@ Cookie `avs` HttpOnly, SameSite=Lax, Path=/, token aleatorio 32 bytes
 | Metodo y ruta | Form | Quien | Respuesta |
 |---|---|---|---|
 | GET `/` | `?code=` | todos | pagina `home` |
-| POST `/rooms` | `name` | todos | HX-Redirect `/r/{code}` |
-| POST `/join` | `name`, `code` | todos | HX-Redirect `/r/{code}` |
+| POST `/rooms` | `name` | todos | HX-Location `/r/{code}` (solo `#app`) |
+| POST `/join` | `name`, `code` | todos | HX-Location `/r/{code}` (solo `#app`) |
 | GET `/r/{code}` | | miembro | pagina `room` (no miembro -> 303 a `/?code=`) |
 | GET `/r/{code}/events` | | miembro | SSE |
 | POST `/r/{code}/bots` | | host, lobby | fragmento `board` |

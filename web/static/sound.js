@@ -331,7 +331,18 @@
   });
   document.addEventListener('htmx:afterSwap', function (ev) {
     if (ev.target && ev.target.id === 'board') { onBoard(); }
+    // Cambio de pagina sin recargar (portada <-> sala): pantalla nueva, sin
+    // efectos de "lo que cambio"; solo la musica que toque y los botones.
+    if (ev.target && ev.target.id === 'app') {
+      freshPage();
+    }
   });
+  document.addEventListener('htmx:historyRestore', freshPage);
+  function freshPage() {
+    prev = null;
+    syncButtons();
+    onBoard();
+  }
 
   syncButtons();
   onBoard();

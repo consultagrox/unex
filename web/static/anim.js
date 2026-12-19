@@ -1588,8 +1588,9 @@
     }
   });
 
-  // Estado inicial (pagina completa): no se anima, solo la pila.
-  (function init() {
+  // Estado inicial (pagina completa o cambio de pagina sin recargar): no se
+  // anima, solo la pila.
+  function init() {
     var b = board();
     if (!b || !b.querySelector('.table')) {
       return;
@@ -1601,5 +1602,25 @@
     }
     updatePile(document.getElementById('discard-top'));
     keepTop();
-  })();
+  }
+  init();
+
+  // Portada <-> sala sin recargar: se cortan los vuelos de la pagina que se
+  // va y se empieza de cero con la nueva (como una carga completa).
+  function freshPage() {
+    cancelAll();
+    st.pending = null;
+    st.version = -1;
+    st.topId = '';
+    st.topNode = null;
+    st.ghosts = [];
+    init();
+  }
+  document.addEventListener('htmx:afterSwap', function (ev) {
+    if (ev.target && ev.target.id === 'app') {
+      freshPage();
+    }
+  });
+  // Atras/adelante: htmx pide la pagina y cambia #app (sin recargar).
+  document.addEventListener('htmx:historyRestore', freshPage);
 })();

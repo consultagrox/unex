@@ -153,7 +153,7 @@ func TestCreateRoomConfig(t *testing.T) {
 		{"name": {"Dani"}, "penalty_present": {"0"}},
 	} {
 		r := a.post("/rooms", form)
-		if r.header.Get("HX-Redirect") != "" {
+		if r.header.Get("HX-Location") != "" {
 			t.Fatalf("config invalida aceptada: %v", form)
 		}
 		expectFlash(t, r, "Configuracion de sala invalida")

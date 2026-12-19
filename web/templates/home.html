@@ -6,16 +6,19 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#033621">
-<meta name="htmx-config" content='{"allowEval":false,"responseHandling":[{"code":"204","swap":false},{"code":"[23]..","swap":true},{"code":"[45]..","swap":true,"error":true,"target":"#flash"}]}'>
+<meta name="htmx-config" content='{"allowEval":false,"historyCacheSize":0,"refreshOnHistoryMiss":false,"responseHandling":[{"code":"204","swap":false},{"code":"[23]..","swap":true},{"code":"[45]..","swap":true,"error":true,"target":"#flash"}]}'>
 <title>Avalancha</title>
-<link rel="stylesheet" href="/static/app.css?v=27">
+<link rel="stylesheet" href="/static/app.css?v=28">
 <script src="/static/htmx.min.js"></script>
-<script src="/static/app.js?v=14" defer></script>
-<script src="/static/sound.js?v=19" defer></script>
-<script src="/static/fx.js?v=6" defer></script>
-<script src="/static/home.js?v=1" defer></script>
+<script src="/static/sse.js"></script>
+<script src="/static/app.js?v=15" defer></script>
+<script src="/static/fx.js?v=7" defer></script>
+<script src="/static/anim.js?v=31" defer></script>
+<script src="/static/sound.js?v=21" defer></script>
+<script src="/static/home.js?v=3" defer></script>
 </head>
-<body class="page-home">
+<body>
+<div id="app" hx-history-elt><div class="page page-home">
 <div id="flash" role="alert" aria-live="assertive">{{if .Error}}{{template "flash" .Error}}{{end}}</div>
 <main class="home">
 <span class="topbar-sound home-sound">
@@ -78,6 +81,7 @@
 </ul>
 </details>
 </main>
+</div></div>
 </body>
 </html>
 {{end}}

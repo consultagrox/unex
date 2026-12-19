@@ -140,9 +140,9 @@ func (c *client) createRoom(name string) string {
 func (c *client) createRoomWith(form url.Values) string {
 	c.e.t.Helper()
 	r := c.post("/rooms", form)
-	loc := r.header.Get("HX-Redirect")
+	loc := hxLocation(c.e.t, r)
 	if r.status != 200 || !strings.HasPrefix(loc, "/r/") {
-		c.e.t.Fatalf("crear sala: status %d HX-Redirect %q body %q", r.status, loc, r.body)
+		c.e.t.Fatalf("crear sala: status %d HX-Location %q body %q", r.status, loc, r.body)
 	}
 	return strings.TrimPrefix(loc, "/r/")
 }
@@ -150,9 +150,33 @@ func (c *client) createRoomWith(form url.Values) string {
 func (c *client) join(name, code string) {
 	c.e.t.Helper()
 	r := c.post("/join", url.Values{"name": {name}, "code": {code}})
-	if r.header.Get("HX-Redirect") != "/r/"+code {
-		c.e.t.Fatalf("unirse: status %d HX-Redirect %q body %q", r.status, r.header.Get("HX-Redirect"), r.body)
+	if loc := hxLocation(c.e.t, r); loc != "/r/"+code {
+		c.e.t.Fatalf("unirse: status %d HX-Location %q body %q", r.status, loc, r.body)
 	}
+}
+
+// hxLocation devuelve el path de HX-Location ("" si no viene) y verifica que
+// el cambio de pagina sea dentro del documento: solo se reemplaza #app (el
+// remolino y las particulas, fuera de #app, siguen vivos).
+func hxLocation(t *testing.T, r resp) string {
+	t.Helper()
+	raw := r.header.Get("HX-Location")
+	if raw == "" {
+		return ""
+	}
+	var loc struct {
+		Path, Target, Select, Swap string
+	}
+	if err := json.Unmarshal([]byte(raw), &loc); err != nil {
+		t.Fatalf("HX-Location no es JSON: %q", raw)
+	}
+	if loc.Target != "#app" || loc.Select != "#app > .page" || loc.Swap != "innerHTML" {
+		t.Fatalf("HX-Location debe reemplazar solo #app: %q", raw)
+	}
+	if r.header.Get("HX-Redirect") != "" {
+		t.Fatalf("no debe recargar la pagina (HX-Redirect %q)", r.header.Get("HX-Redirect"))
+	}
+	return loc.Path
 }
 
 // expectFlash verifica que la respuesta sea un flash con el texto dado.
@@ -311,7 +335,7 @@ func TestInvalidNames(t *testing.T) {
 	}
 	for name, want := range cases {
 		r := a.post("/rooms", url.Values{"name": {name}})
-		if r.header.Get("HX-Redirect") != "" {
+		if r.header.Get("HX-Location") != "" {
 			t.Fatalf("nombre %q aceptado", name)
 		}
 		expectFlash(t, r, want)
@@ -762,4 +786,32 @@ func equalInts(a, b []int) bool {
 		}
 	}
 	return true
+}
+
+// TestPagesShareShell: portada y sala tienen el mismo armazon (#app con la
+// pagina en .page y los mismos scripts), para cambiar de una a otra sin
+// recargar el documento.
+func TestPagesShareShell(t *testing.T) {
+	e := newEnv(t)
+	a := e.newClient()
+	home := a.get("/").body
+	code := a.createRoom("Ana")
+	room := a.get("/r/" + code).body
+	for name, page := range map[string]string{"portada": home, "sala": room} {
+		if !strings.Contains(page, `<div id="app" hx-history-elt>`) || !strings.Contains(page, `class="page page-`) {
+			t.Errorf("%s sin #app > .page como zona de historial", name)
+		}
+		// Atras/adelante tampoco recargan: htmx pide la pagina y cambia #app.
+		if !strings.Contains(page, `"refreshOnHistoryMiss":false`) || !strings.Contains(page, `"historyCacheSize":0`) {
+			t.Errorf("%s: atras/adelante deben cambiar #app sin recargar ni usar cache", name)
+		}
+		for _, js := range []string{"/static/htmx.min.js", "/static/sse.js", "/static/app.js", "/static/fx.js", "/static/anim.js", "/static/sound.js", "/static/home.js"} {
+			if !strings.Contains(page, `src="`+js) {
+				t.Errorf("%s no carga %s", name, js)
+			}
+		}
+	}
+	if !strings.Contains(room, `hx-target="#app"`) {
+		t.Error("el logo de la sala debe volver a la portada sin recargar")
+	}
 }

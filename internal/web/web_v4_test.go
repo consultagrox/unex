@@ -114,7 +114,7 @@ func TestCreateRoomRules(t *testing.T) {
 		{"name": {"Eva"}, "rules_present": {"0"}},
 	} {
 		r := a.post("/rooms", form)
-		if r.header.Get("HX-Redirect") != "" {
+		if r.header.Get("HX-Location") != "" {
 			t.Fatalf("reglas invalidas aceptadas: %v", form)
 		}
 		expectFlash(t, r, "las reglas 7 y 0")

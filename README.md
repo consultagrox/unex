@@ -467,3 +467,14 @@ nombre y dos puertas: **Me invitaron**, donde el codigo se escribe en
 cartas que se dan vuelta al teclear, y **Crear sala**, con un resumen de los
 ajustes (modo, partida, turno, castigo) y todos los ajustes en "Cambiar
 ajustes". La logica de la portada esta en `web/static/home.js`.
+
+Portada y sala comparten armazon (`<div id="app"><div class="page ...">`
+y los mismos scripts). Crear sala, entrar con codigo y volver con el logo
+no recargan el documento: el servidor responde `HX-Location` y htmx solo
+reemplaza el contenido de `#app`, asi el remolino y las particulas (fuera
+de `#app`) siguen vivos; la conexion en vivo de la sala se abre y se
+cierra con su contenido. Atras/adelante tampoco recargan: `#app` es la
+zona de historial (`hx-history-elt`) y, sin cache, htmx pide la pagina al
+servidor (nunca se muestra una mesa vieja). Solo una carga completa
+(recargar o abrir un enlace) arranca el remolino de nuevo; entonces se
+retoma desde una foto del ultimo cuadro.

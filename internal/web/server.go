@@ -8,6 +8,7 @@ package web
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"html/template"
@@ -322,10 +323,18 @@ func isHTMX(r *http.Request) bool {
 	return r.Header.Get("HX-Request") == "true"
 }
 
-// redirect redirige con HX-Redirect (htmx) o 303 (navegador sin htmx).
+// redirect cambia de pagina. Con htmx, sin recargar el documento
+// (HX-Location): solo se reemplaza el contenido de #app y el remolino y las
+// particulas, fuera de #app, siguen vivos. Sin htmx, 303.
 func redirect(w http.ResponseWriter, r *http.Request, url string) {
 	if isHTMX(r) {
-		w.Header().Set("HX-Redirect", url)
+		loc, _ := json.Marshal(struct {
+			Path   string `json:"path"`
+			Target string `json:"target"`
+			Select string `json:"select"`
+			Swap   string `json:"swap"`
+		}{url, "#app", "#app > .page", "innerHTML"})
+		w.Header().Set("HX-Location", string(loc))
 		w.WriteHeader(http.StatusOK)
 		return
 	}

@@ -271,8 +271,8 @@ kbd {
   min-height: 100vh;
   min-height: 100dvh;
   color: var(--felt-ink);
-  background:
-    radial-gradient(110% 85% at 50% 40%, var(--felt-1) 0%, var(--felt-2) 38%, var(--felt-3) 70%, var(--felt-4) 100%) fixed;
+  /* Sin fondo propio: el tapete lo pone html.felt-bg y el remolino va
+     detras de todo (fuera de #app, sobrevive al cambiar de pagina). */
   caret-color: var(--turn);
 }
 .page-home ::selection { background: var(--turn); color: #14181f; }
@@ -503,7 +503,7 @@ kbd {
 .rules strong { color: var(--ink); }
 
 /* El remolino aparece fundido sobre el degradado de respaldo. */
-.page-home .fx-swirl { animation: swirl-in 1.2s ease-out both; }
+.fx-swirl { animation: swirl-in 1.2s ease-out both; }
 html.swirl-resume .fx-swirl { animation: none; }
 @keyframes swirl-in { from { opacity: 0; } }
 
