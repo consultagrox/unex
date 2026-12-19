@@ -503,6 +503,7 @@ func buildTable(code string, version int64, g *engine.Game, mySeat int, isHost b
 		for _, w := range winners(g) {
 			if w >= 0 && w < n {
 				t.WinnerNames = append(t.WinnerNames, g.Players[w].Name)
+				t.WinnerSeats = append(t.WinnerSeats, viewSeat(g, w, mySeat))
 				t.IWon = t.IWon || w == mySeat
 			}
 		}

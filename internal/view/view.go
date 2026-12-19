@@ -191,6 +191,7 @@ type Table struct {
 	EndReason     string   // "empty_hand" | "last_alive" | "time_up"
 	WinnerNames   []string // varios si hubo empate por tiempo
 	WinnerName    string
+	WinnerSeats   []Seat
 	IWon          bool
 	IAmEliminated bool
 	IsHost        bool // puede iniciar revancha

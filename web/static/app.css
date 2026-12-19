@@ -1349,50 +1349,6 @@ kbd {
 .swap-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .swap-count { font-weight: 600; color: var(--ink-soft); }
 
-.modal-end { padding-top: 0.5rem; }
-.end-actions { display: grid; gap: 0.6rem; }
-/* Paisaje: picos con nieve sobre un cielo. Para centrar un pico de ancho w
-   en la fraccion q del ancho: background-position calc(q + (q - 0.5) * w). */
-.end-art {
-  --sky-1: #b9d5f5;
-  --sky-2: #e8f1fc;
-  --peak-1: #3b6fb6;
-  --peak-2: #5d8fd3;
-  height: 96px;
-  margin: -0.5rem -1.25rem 0.8rem;
-  border-radius: 20px 20px 0 0;
-  background:
-    conic-gradient(from 135deg at 50% 0, #ffffff 0 90deg, transparent 0) 50% 14px / 60px 30px no-repeat,
-    conic-gradient(from 135deg at 50% 0, #ffffff 0 90deg, transparent 0) calc(24% - 10.4px) 40px / 40px 20px no-repeat,
-    conic-gradient(from 135deg at 50% 0, #ffffff 0 90deg, transparent 0) calc(76% + 10.4px) 40px / 40px 20px no-repeat,
-    conic-gradient(from 135deg at 50% 0, var(--peak-1) 0 90deg, transparent 0) 50% 14px / 164px 82px no-repeat,
-    conic-gradient(from 135deg at 50% 0, var(--peak-2) 0 90deg, transparent 0) calc(24% - 29.12px) 40px / 112px 56px no-repeat,
-    conic-gradient(from 135deg at 50% 0, var(--peak-2) 0 90deg, transparent 0) calc(76% + 29.12px) 40px / 112px 56px no-repeat,
-    linear-gradient(180deg, var(--sky-1), var(--sky-2));
-}
-.is-win .end-art {
-  --sky-1: #ffe8a3;
-  --sky-2: #fff8e1;
-  --peak-1: #2b8a3e;
-  --peak-2: #40a35a;
-  background:
-    radial-gradient(circle at 50% 26px, #ffb700 0 16px, transparent 17px),
-    conic-gradient(from 135deg at 50% 0, #ffffff 0 90deg, transparent 0) calc(24% - 10.4px) 40px / 40px 20px no-repeat,
-    conic-gradient(from 135deg at 50% 0, #ffffff 0 90deg, transparent 0) calc(76% + 10.4px) 40px / 40px 20px no-repeat,
-    conic-gradient(from 135deg at 50% 0, var(--peak-2) 0 90deg, transparent 0) calc(24% - 29.12px) 40px / 112px 56px no-repeat,
-    conic-gradient(from 135deg at 50% 0, var(--peak-2) 0 90deg, transparent 0) calc(76% + 29.12px) 40px / 112px 56px no-repeat,
-    linear-gradient(180deg, var(--sky-1), var(--sky-2));
-}
-.is-win .modal-end h2 { color: var(--ok); font-size: 2rem; }
-/* Nevada de celebracion. */
-.backdrop-end.is-win {
-  background:
-    radial-gradient(circle, rgb(255 255 255 / 0.9) 0 2px, transparent 3px) 0 0 / 60px 60px,
-    radial-gradient(circle, rgb(255 255 255 / 0.7) 0 1.5px, transparent 2.5px) 30px 20px / 45px 45px,
-    rgb(10 22 44 / 0.55);
-  animation: fade 0.2s ease-out, snow 6s linear infinite;
-}
-@keyframes snow { to { background-position: 0 60px, 30px 65px, 0 0; } }
 
 /* ---------- 9b. Barra de partida, reloj, avisos y robo multiple ---------- */
 .match-bar {

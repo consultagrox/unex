@@ -1399,6 +1399,7 @@
     if (!bd) {
       return;
     }
+    bd.style.setProperty('--victory-delay', (wait + 80) + 'ms');
     bd.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, delay: wait, easing: 'ease-out', fill: 'backwards' });
     var m = bd.querySelector('.modal');
     if (m) {

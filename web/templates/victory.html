@@ -1,0 +1,32 @@
+{{define "victory-stage"}}
+<div class="victory-stage" data-victory-stage aria-hidden="true">
+  <div class="victory-eyebrow"><span></span>{{if gt (len .WinnerNames) 1}}Victoria compartida{{else}}Sal&oacute;n de la victoria{{end}}<span></span></div>
+  <div class="victory-floor"></div>
+  <div class="victory-sparks"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  <div class="victory-cast">
+    <div class="victory-crowd victory-crowd-left" data-victory-left></div>
+    <div class="victory-royals" data-victory-royals>
+      {{range .WinnerSeats}}<div class="victory-royal" data-victory-seat="{{.Seat}}">
+        {{template "victory-throne"}}
+        <div class="victory-puppet" data-victory-puppet><svg class="victory-crown" viewBox="0 0 48 34"><path d="m3 8 11 7L24 2l10 13 11-7-5 22H8Z" fill="#ffda74" stroke="#9a532c" stroke-width="2"/><path d="M9 26h30" stroke="#fff2bb" stroke-width="2"/><circle cx="24" cy="20" r="3" fill="#e4529d"/></svg></div>
+        <span class="victory-name">{{.Name}}</span>
+      </div>{{end}}
+    </div>
+    <div class="victory-crowd victory-crowd-right" data-victory-right></div>
+  </div>
+</div>
+{{end}}
+
+{{define "victory-throne"}}
+<svg class="victory-throne" viewBox="0 0 160 178" focusable="false">
+  <ellipse cx="80" cy="167" rx="73" ry="9" fill="#120b22" opacity=".65"/>
+  <path d="M25 111V57C25 31 52 27 80 6c28 21 55 25 55 51v54" fill="#612452" stroke="#b76b43" stroke-width="9" stroke-linejoin="round"/>
+  <path d="M25 111V57C25 31 52 27 80 6c28 21 55 25 55 51v54" fill="none" stroke="#ffe091" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M37 107V57c0-15 18-23 43-40 24 17 43 25 43 40v50z" fill="#a73970" stroke="#e26799" stroke-width="2"/>
+  <path d="m45 56 65 48m-65-24 49 37m20-61-65 48m65-24-49 37M80 26v78" fill="none" stroke="#d35d90" stroke-width="1.7" opacity=".72"/>
+  <path d="m80 2 5 7-5 7-5-7z" fill="#fff3b7"/>
+  <path d="M25 122h110v25H25z" fill="#7d2957" stroke="#d48c52" stroke-width="4"/>
+  <path d="M29 141h13l-3 19H24zm90 0h13l5 19h-15z" fill="#f0b665" stroke="#a65e3e" stroke-width="2.5"/>
+  <path d="M20 118q0-11 12-11h96q12 0 12 11v9H20z" fill="#d95389" stroke="#ffe08e" stroke-width="3"/>
+</svg>
+{{end}}

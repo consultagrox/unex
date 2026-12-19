@@ -1090,9 +1090,74 @@ ${eyes(look.eyes, g, SK)}<g class="brows" opacity="0" stroke="#222" stroke-width
   // Movimiento reducido: quietos frente a su asiento, sin bucle.
   function still() { if (!reduce || !geom || !N()) return; ws.forEach(w => { w.vel = 0; [w.x, w.y] = scr(w.k, 1); render(w, 0); }); }
 
+  // Usa las mismas caras y colores que la mesa. Esta escena no tiene
+  // interacciones, temporizadores ni estado propio de la partida.
+  function victoryFigure(p, royal) {
+    const s = clamp(stageOf(p.count), 2, royal ? 3 : 2);
+    const template = document.createElement('template');
+    template.innerHTML = draw(lookOf(p.name, p.color, p.bot), s, royal).trim();
+    const svg = template.content.firstElementChild;
+    const g = geo(s), half = g.rx + 16, top = topOf(s) - (royal ? 3 : 9);
+    svg.setAttribute('viewBox', `${X - half} ${top} ${2 * half} ${196 - top}`);
+    svg.setAttribute('preserveAspectRatio', 'xMidYMax meet');
+    if (royal) {
+      svg.querySelector('.lgL').setAttribute('transform', 'rotate(24 145 180)');
+      svg.querySelector('.lgR').setAttribute('transform', 'rotate(-24 155 180)');
+    } else {
+      svg.querySelector('.armB path').setAttribute('d', `M${g.bx} ${g.fy} q-10 -7 -10 -16`);
+      svg.querySelector('.armF path').setAttribute('d', `M${g.fx} ${g.fy} q10 -7 10 -16`);
+    }
+    return svg;
+  }
+
+  function paintVictory(table) {
+    const stage = table && table.querySelector('[data-victory-stage]');
+    if (!stage || stage.dataset.mascots === String(on)) return;
+    stage.dataset.mascots = String(on);
+    const royals = stage.querySelector('[data-victory-royals]');
+    const seats = readSeats(table).sort((a, b) => a.seat - b.seat);
+    const bySeat = new Map(seats.map(p => [p.seat, p]));
+    const places = [...royals.querySelectorAll('[data-victory-seat]')];
+    const winners = new Set(places.map(place => +place.dataset.victorySeat));
+    royals.style.setProperty('--thrones', Math.min(4, places.length));
+    places.forEach(place => {
+      const puppet = place.querySelector('[data-victory-puppet]');
+      const crown = puppet.querySelector('.victory-crown');
+      const previous = puppet.querySelector('.victory-figure');
+      if (previous) previous.remove();
+      const seat = bySeat.get(+place.dataset.victorySeat);
+      crown.toggleAttribute('hidden', !!(on && seat));
+      if (on && seat) {
+        const fig = victoryFigure(seat, true);
+        fig.classList.add('victory-figure');
+        puppet.appendChild(fig);
+      }
+    });
+    const side = [stage.querySelector('[data-victory-left]'), stage.querySelector('[data-victory-right]')];
+    side.forEach(el => el.replaceChildren());
+    if (on) seats.filter(p => !winners.has(p.seat)).forEach((p, i) => {
+      const el = document.createElement('div');
+      el.className = 'victory-fan';
+      el.style.setProperty('--cheer-delay', `${(i % 6) * .115}s`);
+      const dancer = document.createElement('div');
+      dancer.className = 'victory-dancer';
+      dancer.appendChild(victoryFigure(p, false));
+      const name = document.createElement('span');
+      name.textContent = p.name;
+      el.append(dancer, name);
+      side[i % 2].appendChild(el);
+    });
+    side.forEach(el => {
+      const count = el.children.length;
+      el.style.setProperty('--crowd', Math.max(1, count < 3 ? count : Math.ceil(count / 2)));
+      el.style.setProperty('--crowd-narrow', Math.max(1, Math.min(2, count)));
+    });
+  }
+
   // ---------- Montaje sobre la mesa ----------
   function attach() {
     const table = document.querySelector('#board .table');
+    paintVictory(table);
     const f = table && table.querySelector('.felt');
     if (!f || !on) { hide(); return; }
     if (!stage) {
@@ -1143,7 +1208,8 @@ ${eyes(look.eyes, g, SK)}<g class="brows" opacity="0" stroke="#222" stroke-width
     on = !on;
     try { localStorage.setItem(KEY, on ? '1' : '0'); } catch (_) { /* modo privado */ }
     paint();
-    if (on) { game = ''; attach(); } else hide();
+    if (on) game = '';
+    attach();
   });
   document.addEventListener('pointermove', onMove, { passive: true });
   document.addEventListener('pointerup', onUp);

@@ -152,15 +152,17 @@
 {{end}}
 
 {{if .Finished}}
-<div class="backdrop backdrop-end{{if .IWon}} is-win{{end}}">
-<div class="modal modal-end" role="dialog" aria-modal="true" aria-labelledby="m-end">
-<div class="end-art" aria-hidden="true"></div>
-<h2 id="m-end">{{if and .IWon (gt (len .WinnerNames) 1)}}Empate!{{else if .IWon}}Ganaste!{{else if .IAmEliminated}}Quedaste fuera{{else}}Fin de la partida{{end}}</h2>
+<div class="backdrop backdrop-end">
+<div class="modal modal-end" role="dialog" aria-modal="true" aria-labelledby="m-end" aria-describedby="end-summary">
+{{if .WinnerSeats}}{{template "victory-stage" .}}{{end}}
+<div class="victory-copy">
+<h2 id="m-end">{{if and .IWon (gt (len .WinnerNames) 1)}}&iexcl;Empate!{{else if .IWon}}&iexcl;Ganaste!{{else if .IAmEliminated}}Quedaste fuera{{else}}Fin de la partida{{end}}</h2>
 {{if eq .EndReason "time_up"}}<p class="end-reason"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="13" r="8.5"/><path d="M12 8.5V13l3 2M9.5 2h5"/></svg>Se acabo el tiempo. Gana la mano mas chica.</p>{{end}}
-<p class="modal-text">{{if gt (len .WinnerNames) 1}}Empate entre <strong>{{.WinnerName}}</strong>{{if .IWon}}: compartes la victoria{{end}}.{{else if and .IWon (eq .EndReason "time_up")}}Ganaste con la mano mas chica.{{else if .IWon}}{{if eq .EndReason "last_alive"}}Eres el ultimo en pie.{{else}}Vaciaste tu mano antes que nadie.{{end}}{{else if .WinnerName}}Gano <strong>{{.WinnerName}}</strong>.{{else}}La partida termino.{{end}}{{if and .IAmEliminated (not .IWon)}} {{if .Exit}}{{if .Expelled}}Te expulsaron por mayoría.{{else}}Te rendiste.{{end}}{{else}}Quedaste eliminado por la regla de Piedad.{{end}}{{end}}</p>
+<p class="modal-text" id="end-summary">{{if gt (len .WinnerNames) 1}}Empate entre <strong>{{.WinnerName}}</strong>{{if .IWon}}: compartes la victoria{{end}}.{{else if and .IWon (eq .EndReason "time_up")}}Ganaste con la mano mas chica.{{else if .IWon}}{{if eq .EndReason "last_alive"}}Sos el &uacute;ltimo en pie.{{else}}Vac&iacute;aste tu mano antes que nadie.{{end}}{{else if .WinnerName}}Gan&oacute; <strong>{{.WinnerName}}</strong>.{{else}}La partida termin&oacute;.{{end}}{{if and .IAmEliminated (not .IWon)}} {{if .Exit}}{{if .Expelled}}Te expulsaron por mayoría.{{else}}Te rendiste.{{end}}{{else}}Quedaste eliminado por la regla de Piedad.{{end}}{{end}}</p>
 <div class="end-actions">
 {{if .Spectator}}<p class="hint">Si el anfitrion pide revancha, la veras en vivo.</p>{{else if .IsHost}}<button type="button" class="btn btn-accent btn-block" hx-post="/r/{{.RoomCode}}/rematch" hx-vals='{"game":{{.GameID}}}' hx-target="#board" hx-swap="innerHTML" hx-disabled-elt="this" autofocus>Jugar otra vez</button>{{else}}<p class="hint">Esperando revancha del anfitrion.</p>{{end}}
 <a class="btn btn-ghost btn-block" href="/">Volver al inicio</a>
+</div>
 </div>
 </div>
 </div>
