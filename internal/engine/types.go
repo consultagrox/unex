@@ -28,6 +28,7 @@ const (
 	// Pausa del reloj de partida durante animaciones de robo.
 	DrawPauseMsPerCard = 350  // ms de pausa por carta robada en una accion
 	MaxDrawPauseMs     = 6000 // tope de pausa por accion
+	ElimPauseMs        = 1400 // pausa extra si el robo elimina (temblor + sello en el cliente)
 )
 
 // Mode es el modo de juego de la partida.

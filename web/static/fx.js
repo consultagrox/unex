@@ -65,10 +65,12 @@
     backend: function () { return api ? api.backend : (failed ? 'none' : 'loading'); }
   };
 
-  // Precarga tranquila: que el primer efecto no espere a la descarga.
+  // Precarga tranquila: que el primer efecto no espere a la descarga. En la
+  // portada, antes: el remolino es el fondo.
+  var home = document.body && document.body.classList.contains('page-home');
   setTimeout(function () {
     if (!off()) {
       load();
     }
-  }, 1500);
+  }, home ? 300 : 1500);
 })();

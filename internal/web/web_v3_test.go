@@ -179,7 +179,9 @@ func TestAnimMetaOutOfTurn(t *testing.T) {
 	}
 	expectNoForeignIDs(t, e, code, 0, html)
 
-	// La siguiente accion valida limpia el castigo.
+	// La siguiente accion valida (ya terminada la animacion del +2 del
+	// castigo) limpia el castigo.
+	e.mutate(code, func(g *engine.Game) { g.Clock.PausedUntilMs = 0 })
 	r = a.post("/r/"+code+"/draw", nil)
 	expectBoard(t, r)
 	expectMeta(t, "Alice tras robar", animMeta(t, r.body), "data-oot-seat", "-1", "data-oot-card", "0")

@@ -69,7 +69,10 @@ por que no. En tu turno, una linea sobre la mano resume que puedes hacer.
   suma de puntos (numero = su valor, accion = 20, comodin = 50); si persiste,
   empate entre ellos.
 - **Pausa por animacion**: cuando alguien roba varias cartas, el reloj se
-  congela 350 ms por carta (maximo 6 s) mientras se anima el robo.
+  congela 350 ms por carta (maximo 6 s) mientras se anima el robo; si
+  ese robo elimina a alguien, 1.4 s mas para el sello. Durante la pausa
+  nadie puede jugar (ni el siguiente en turno, ni fuera de turno, ni
+  acusar): el servidor lo rechaza y la mesa no deja pulsar.
 
 ### Modo Clasico (mazo de 108)
 
@@ -456,3 +459,11 @@ circulo, rombo, cruz) ademas del color, pensando en el daltonismo. Paleta:
 carmin, ambar, esmeralda y cobalto. Los comodines son casi negros con brillos
 de cuatro colores, y los robos altos (+6, +8, +10) llevan un anillo de
 peligro creciente.
+
+La portada usa el mismo tapete que la partida: el remolino verde de
+`fx3d.js` de fondo (con el degradado del tapete como respaldo) y paneles
+oscuros translucidos como las fichas de la mesa. Tiene un solo campo de
+nombre y dos puertas: **Me invitaron**, donde el codigo se escribe en
+cartas que se dan vuelta al teclear, y **Crear sala**, con un resumen de los
+ajustes (modo, partida, turno, castigo) y todos los ajustes en "Cambiar
+ajustes". La logica de la portada esta en `web/static/home.js`.

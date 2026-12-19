@@ -496,6 +496,37 @@ func TestBotsWaitForDrawPause(t *testing.T) {
 	})
 }
 
+// TestHumanWaitsForDrawPause: mientras se anima un robo multiple nadie
+// puede actuar (ni el siguiente en turno); al terminar la pausa, si.
+func TestHumanWaitsForDrawPause(t *testing.T) {
+	e, fc := newFakeEnv(t)
+	a, b := e.newClient(), e.newClient()
+	code := a.createRoomWith(url.Values{"name": {"Alice"}, "mode": {"classic"}, "timer": {"5"}})
+	b.join("Bea", code)
+	expectBoard(t, a.post("/r/"+code+"/start", nil))
+
+	e.mutate(code, func(g *engine.Game) {
+		g.Turn, g.Phase, g.PendingDraw, g.StackMin = 0, engine.PhasePlay, 10, 0
+	})
+	expectBoard(t, a.post("/r/"+code+"/draw", nil))
+	_, game, g := e.state(code)
+	if g.Actor() != 1 || !g.Paused(fc.ms()) {
+		t.Fatalf("actor %d pausado %v", g.Actor(), g.Paused(fc.ms()))
+	}
+	v := game.Version
+
+	expectFlash(t, b.post("/r/"+code+"/draw", nil), msgAnimating)
+	if _, game, _ := e.state(code); game.Version != v {
+		t.Fatalf("Bea actuo durante la pausa (version %d -> %d)", v, game.Version)
+	}
+
+	fc.Advance(time.Duration(10*engine.DrawPauseMsPerCard+1) * time.Millisecond)
+	expectBoard(t, b.post("/r/"+code+"/draw", nil))
+	if _, game, _ := e.state(code); game.Version == v {
+		t.Fatalf("Bea no pudo robar pasada la pausa")
+	}
+}
+
 // ---------- unidades ----------
 
 func TestClockText(t *testing.T) {
@@ -517,7 +548,9 @@ func TestNoticeSurvivesNextPlay(t *testing.T) {
 	card := g.Players[1].Hand[0].ID
 
 	expectBoard(t, b.post("/r/"+code+"/play", url.Values{"card": {strconv.Itoa(card)}}))
-	// Alice (la del turno) roba: el ultimo evento ya no es el castigo.
+	// Alice (la del turno) roba cuando termina la animacion del castigo (+2):
+	// el ultimo evento ya no es el castigo.
+	fc.Advance(time.Second)
 	expectBoard(t, a.post("/r/"+code+"/draw", nil))
 	if _, game, _ := e.state(code); game.Version != 3 {
 		t.Fatalf("version %d", game.Version)

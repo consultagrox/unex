@@ -542,6 +542,11 @@ func playFullGame(t *testing.T, e *env, a *client, code string, mode engine.Mode
 			// Carrera aceptable: un bot pudo terminar la partida o acusar antes.
 			continue
 		}
+		if r.header.Get("HX-Retarget") != "" && strings.Contains(r.body, msgAnimating) {
+			// Robo multiple animandose: nadie juega hasta que termine.
+			time.Sleep(10 * time.Millisecond)
+			continue
+		}
 		if r.header.Get("HX-Retarget") != "" {
 			t.Fatalf("accion %s %v rechazada: %q", path, form, r.body)
 		}

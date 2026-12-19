@@ -638,3 +638,20 @@ func TestComodinUltimaCartaGanaSinColor(t *testing.T) {
 		t.Fatalf("phase=%s winner=%d", g.Phase, g.Winner)
 	}
 }
+
+// TestPiedadAlargaLaPausa: si el robo elimina, la pausa cubre tambien la
+// animacion de eliminacion (sello); la cascada (LastDraw) dura lo mismo.
+func TestPiedadAlargaLaPausa(t *testing.T) {
+	b := newCB()
+	g := mkGame([][]Card{b.many(25, Blue, 3), {b.num(Red, 1)}, {b.num(Red, 2)}}, b.wild(KindDraw10), b.many(10, Green, 9))
+	g.Direction = -1
+	g.PendingDraw, g.StackMin = 10, 10
+	mustApply(t, g, 0, Action{Type: ActDraw})
+	cascade := int64(5 * DrawPauseMsPerCard)
+	if g.LastDraw == nil || g.LastDraw.UntilMs != cascade {
+		t.Fatalf("cascada: %+v", g.LastDraw)
+	}
+	if g.Clock.PausedUntilMs != cascade+ElimPauseMs {
+		t.Fatalf("pausa %d, quiero %d", g.Clock.PausedUntilMs, cascade+ElimPauseMs)
+	}
+}

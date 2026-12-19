@@ -4,14 +4,16 @@
 <meta charset="utf-8">
 <link rel="icon" href="data:,">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="color-scheme" content="light dark">
-<meta name="theme-color" content="#dfeaf6">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#033621">
 <meta name="htmx-config" content='{"allowEval":false,"responseHandling":[{"code":"204","swap":false},{"code":"[23]..","swap":true},{"code":"[45]..","swap":true,"error":true,"target":"#flash"}]}'>
 <title>Avalancha</title>
-<link rel="stylesheet" href="/static/app.css?v=23">
+<link rel="stylesheet" href="/static/app.css?v=26">
 <script src="/static/htmx.min.js"></script>
-<script src="/static/app.js?v=12" defer></script>
+<script src="/static/app.js?v=14" defer></script>
 <script src="/static/sound.js?v=19" defer></script>
+<script src="/static/fx.js?v=5" defer></script>
+<script src="/static/home.js?v=1" defer></script>
 </head>
 <body class="page-home">
 <div id="flash" role="alert" aria-live="assertive">{{if .Error}}{{template "flash" .Error}}{{end}}</div>
@@ -25,31 +27,41 @@
 <p class="tagline">Juego de cartas por turnos. Vacia tu mano antes de que la nieve te entierre.</p>
 </header>
 
-<div class="home-grid">
-<section class="panel{{if .Code}} panel-focus{{end}}" aria-labelledby="h-join">
-<h2 id="h-join">Unirse a una sala</h2>
-<form method="post" action="/join" hx-post="/join" hx-disabled-elt="find button">
-<label class="field"><span>Tu nombre</span>
-<input name="name" value="{{.Name}}" maxlength="16" required autocomplete="nickname" spellcheck="false"{{if .Code}} autofocus{{end}}></label>
-<label class="field"><span>Codigo de sala</span>
+<label class="field home-name plate"><span>Tu nombre</span>
+<input id="home-name" name="name" value="{{.Name}}" maxlength="16" required autocomplete="nickname" spellcheck="false"{{if .Code}} autofocus{{end}}></label>
+
+<div class="doors">
+<section class="door door-join plate{{if .Code}} is-invited{{end}}" aria-labelledby="h-join">
+<h2 id="h-join">Me invitaron</h2>
+<p class="door-sub">Escribe el codigo que te pasaron.</p>
+<form method="post" action="/join" hx-post="/join" hx-include="#home-name" hx-disabled-elt="find button" class="door-form">
+<label class="code-field"><span class="sr-only">Codigo de sala</span>
+<span class="code-cards" aria-hidden="true"></span>
 <input class="code-input" name="code" value="{{.Code}}" minlength="4" maxlength="6" required inputmode="text" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="ABCD"></label>
-<button type="submit" class="btn btn-primary btn-block">Unirse</button>
+<button type="submit" class="btn btn-door-join btn-block">Entrar</button>
 </form>
 </section>
 
-<section class="panel" aria-labelledby="h-create">
+<section class="door door-create plate" aria-labelledby="h-create">
 <h2 id="h-create">Crear sala</h2>
-<form method="post" action="/rooms" hx-post="/rooms" hx-disabled-elt="find button">
-<label class="field"><span>Tu nombre</span>
-<input name="name" value="{{.Name}}" maxlength="16" required autocomplete="nickname" spellcheck="false"></label>
+<p class="door-sub">Te damos un codigo para compartir; completa la mesa con bots.</p>
+<form method="post" action="/rooms" hx-post="/rooms" hx-include="#home-name" hx-disabled-elt="find button" class="door-form">
+<dl class="cfg-sum" aria-label="Ajustes de la sala">
+<div><dt>Modo</dt><dd data-sum="mode">{{range .ModeOptions}}{{if .Selected}}{{.Label}}{{end}}{{end}}</dd></div>
+<div><dt>Partida</dt><dd data-sum="timer">{{range .TimerOptions}}{{if .Selected}}{{.Label}}{{end}}{{end}}</dd></div>
+<div><dt>Turno</dt><dd data-sum="turn">{{range .TurnOptions}}{{if .Selected}}{{.Label}}{{end}}{{end}}</dd></div>
+<div><dt>Precoz</dt><dd data-sum="penalty">{{if .OutOfTurnPenalty}}+2{{else}}No{{end}}</dd></div>
+</dl>
+<details class="cfg-more">
+<summary>Cambiar ajustes</summary>
 {{template "configfields" .}}
-<p class="hint">Recibiras un codigo para compartir. Puedes completar la mesa con bots.</p>
-<button type="submit" class="btn btn-accent btn-block">Crear sala</button>
+</details>
+<button type="submit" class="btn btn-door-create btn-block">Crear sala</button>
 </form>
 </section>
 </div>
 
-<details class="panel rules">
+<details class="plate rules">
 <summary>Reglas en breve</summary>
 <ul>
 <li>De 2 a 6 jugadores, 7 cartas cada uno. Juega una carta del mismo color, del mismo numero o del mismo tipo; los comodines van sobre cualquier carta.</li>

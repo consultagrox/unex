@@ -44,6 +44,7 @@ const (
 	msgBadConfig     = "Configuracion de sala invalida: elige un modo y un tiempo de la lista."
 	msgBadRules      = "Configuracion de sala invalida: las reglas 7 y 0 solo se activan con el valor 1."
 	msgTimeUp        = "Se acabo el tiempo."
+	msgAnimating     = "Espera a que terminen de repartirse las cartas."
 	maxNameLen       = 16
 	roomCodeLen      = 5
 	roomCodeAlphabet = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
@@ -751,9 +752,18 @@ func (s *Server) act(w http.ResponseWriter, r *http.Request, a engine.Action) {
 	}
 	rng := newRNG()
 	m := &mutation{nowMs: s.nowMs(), step: func(g *engine.Game) ([]engine.Event, error) {
+		// Mientras se anima un robo multiple nadie actua: el siguiente turno
+		// empieza cuando las cartas terminan de llegar (igual que los bots).
+		if g.Paused(g.Clock.RefMs) {
+			return nil, errAnimating
+		}
 		return g.Apply(me.Seat, a, rng)
 	}}
 	if _, err = s.st.UpdateGame(ctx, game.ID, m.mutateFunc()); err != nil {
+		if errors.Is(err, errAnimating) {
+			s.flash(w, r, http.StatusOK, msgAnimating)
+			return
+		}
 		s.actionError(w, r, err)
 		return
 	}
@@ -765,6 +775,9 @@ func (s *Server) act(w http.ResponseWriter, r *http.Request, a engine.Action) {
 	s.bots.Kick(room.ID)
 	s.respondBoard(w, r, room.Code, me)
 }
+
+// errAnimating: accion rechazada durante la pausa de un robo multiple.
+var errAnimating = errors.New("web: accion durante la animacion de robo")
 
 // actionError traduce errores de accion a un flash.
 func (s *Server) actionError(w http.ResponseWriter, r *http.Request, err error) {

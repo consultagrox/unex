@@ -225,7 +225,8 @@ func (t *tx) drawOne(seat int) (Card, bool) {
 
 // pauseForDraws congela el reloj mientras se animan los robos multiples de
 // la accion: por cada asiento que robo n >= 2 cartas suma min(n*350, 6000)
-// ms a partir de max(PausedUntilMs, RefMs). LastDraw apunta al ultimo.
+// ms a partir de max(PausedUntilMs, RefMs), mas ElimPauseMs si ese robo lo
+// elimino. LastDraw apunta al ultimo (sin la cola de eliminacion).
 func (t *tx) pauseForDraws() {
 	c := &t.g.Clock
 	for _, seat := range t.drawOrder {
@@ -239,6 +240,11 @@ func (t *tx) pauseForDraws() {
 		}
 		c.PausedUntilMs = start + drawPauseMs(n)
 		t.g.LastDraw = &DrawInfo{Seat: seat, Count: n, StartMs: start, UntilMs: c.PausedUntilMs}
+		if t.g.Players[seat].Eliminated {
+			// La cascada dura lo mismo; despues el cliente anima la eliminacion
+			// y nadie juega hasta que termina.
+			c.PausedUntilMs += ElimPauseMs
+		}
 	}
 }
 

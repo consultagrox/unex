@@ -376,8 +376,8 @@ func TestNoMercyRuletaLlegaATreinta(t *testing.T) {
 	if g.Turn != 2 || g.Phase != PhasePlay || len(g.DrawPile) != 7+30 {
 		t.Fatalf("turn=%d phase=%s draw=%d", g.Turn, g.Phase, len(g.DrawPile))
 	}
-	// La animacion se pausa por las 3 cartas reveladas.
-	if g.LastDraw == nil || g.LastDraw.Seat != 1 || g.LastDraw.Count != 3 || g.Clock.PausedUntilMs != 3*350 {
+	// La animacion se pausa por las 3 cartas reveladas y la eliminacion.
+	if g.LastDraw == nil || g.LastDraw.Seat != 1 || g.LastDraw.Count != 3 || g.LastDraw.UntilMs != 3*350 || g.Clock.PausedUntilMs != 3*350+ElimPauseMs {
 		t.Fatalf("LastDraw: %+v pausa=%d", g.LastDraw, g.Clock.PausedUntilMs)
 	}
 }

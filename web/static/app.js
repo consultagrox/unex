@@ -3,7 +3,8 @@
 // atajos de teclado, copiar enlace, abrir/cerrar el historial, conservar el
 // estado visual (scroll de la mano, historial abierto) entre los reemplazos
 // de #board por htmx/SSE, interpolar la cuenta regresiva del reloj y mostrar
-// la ayuda de cada carta (los textos vienen del servidor).
+// la ayuda de cada carta (los textos vienen del servidor) y bloquear la
+// mesa mientras se reparte un robo multiple.
 (function () {
   'use strict';
 
@@ -223,10 +224,57 @@
     setClass(el, 'is-low', left <= 10000);
   }
 
+  // Reparto en curso: mientras el servidor anima un robo multiple
+  // (data-paused-until de #anim-meta) nadie puede actuar; el servidor lo
+  // rechaza igual, aqui solo se evita el intento. Los botones siguen
+  // enfocables (aria-disabled) y el clic se descarta antes de llegar a htmx.
+  var deal = { until: 0, skew: 0, on: false };
+
+  function readDeal() {
+    var m = document.querySelector('#board #anim-meta');
+    deal.until = m ? num(m, 'data-paused-until') : 0;
+    var now = m ? num(m, 'data-server-now') : 0;
+    deal.skew = now > 0 ? Date.now() - now : 0;
+    tickDeal(true);
+  }
+
+  function tickDeal(force) {
+    var b = document.getElementById('board');
+    var on = !!b && deal.until > 0 && Date.now() - deal.skew < deal.until;
+    if (!b || (on === deal.on && !force)) {
+      return;
+    }
+    deal.on = on;
+    setClass(b, 'is-dealing', on);
+    // Solo se tocan (y luego se restauran) los botones que el servidor no
+    // marco ya como no disponibles.
+    b.querySelectorAll('button[hx-post]').forEach(function (btn) {
+      if (on && !btn.hasAttribute('aria-disabled')) {
+        btn.setAttribute('aria-disabled', 'true');
+        btn.setAttribute('data-deal-lock', '');
+      } else if (!on && btn.hasAttribute('data-deal-lock')) {
+        btn.removeAttribute('aria-disabled');
+        btn.removeAttribute('data-deal-lock');
+      }
+    });
+  }
+
+  document.addEventListener('click', function (ev) {
+    if (!deal.on) {
+      return;
+    }
+    var btn = ev.target.closest ? ev.target.closest('#board button[hx-post]') : null;
+    if (btn) {
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+    }
+  }, true);
+
   // Un solo intervalo global para toda la vida de la pagina.
   setInterval(function () {
     tickClock();
     tickTurn();
+    tickDeal(false);
   }, 250);
 
   // Ayuda de cartas: un unico tooltip con lo que hace la carta y si se puede
@@ -477,6 +525,7 @@
   document.addEventListener('htmx:load', function (ev) {
     readClock();
     readTurn();
+    readDeal();
     var root = ev.target;
     if (!root || !root.querySelector) {
       return;
@@ -570,6 +619,7 @@
 
   readClock();
   readTurn();
+  readDeal();
   var board0 = document.getElementById('board');
   if (board0) {
     markNotice(board0);
