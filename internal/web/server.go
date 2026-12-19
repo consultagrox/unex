@@ -190,6 +190,7 @@ func (s *Server) Handler() http.Handler {
 	}))
 	mux.Handle("POST /r/{code}/call", page(s.handleCall))
 	mux.Handle("POST /r/{code}/accuse", page(s.handleAccuse))
+	mux.Handle("POST /r/{code}/uno-early", page(s.handleEarlyUNO))
 	mux.Handle("POST /r/{code}/chat", page(s.handleChat))
 	mux.Handle("POST /r/{code}/muneco", page(s.handleMuneco))
 	mux.Handle("POST /r/{code}/avatar", page(s.handleAvatar))

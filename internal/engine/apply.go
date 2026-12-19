@@ -46,6 +46,8 @@ func (g *Game) Apply(seat int, a Action, rng *rand.Rand) ([]Event, error) {
 		t.chooseColor(seat, a.Color)
 	case ActChooseSwap:
 		t.chooseSwap(seat, a.Target)
+	case ActEarlyUNO:
+		t.earlyUNO(seat)
 	case ActCallLast:
 		t.callLast(seat)
 	case ActAccuse:
@@ -81,6 +83,12 @@ func (g *Game) validate(seat int, a Action) error {
 	if a.Type == ActVote {
 		if p.IsBot || !g.validTarget(seat, a.Target) || g.Players[a.Target].IsBot || g.Humans() < 3 {
 			return ErrVote
+		}
+		return nil
+	}
+	if a.Type == ActEarlyUNO {
+		if !g.TimedUNO || g.Race.Until != 0 || g.Phase != PhasePlay {
+			return ErrRace
 		}
 		return nil
 	}
@@ -303,6 +311,7 @@ func (t *tx) remove(seat int, reason string) {
 		g.Phase = PhasePlay
 		g.PendingDraw = 0
 		g.StackMin = 0
+		g.DrawStack = nil
 		g.DrewThisTurn = false
 		g.RouletteSeat = NoSeat
 	}
@@ -324,6 +333,7 @@ func (t *tx) finish(winners []int, reason string) {
 	g.Race = Race{}
 	g.PendingDraw = 0
 	g.StackMin = 0
+	g.DrawStack = nil
 	g.DrewThisTurn = false
 	g.RouletteSeat = NoSeat
 	var text string
@@ -459,6 +469,10 @@ func (t *tx) play(seat, id int) {
 func (t *tx) stack(seat int, card Card) {
 	g := t.g
 	v := card.DrawValue()
+	if g.PendingDraw == 0 {
+		g.DrawStack = nil
+	}
+	g.DrawStack = append(g.DrawStack, StackContribution{Seat: seat, Card: card.Name(), Value: v})
 	g.PendingDraw += v
 	g.StackMin = v
 	if g.GameMode() == ModeClassic {
@@ -494,11 +508,13 @@ func (t *tx) draw(seat int) {
 	name := g.name(seat)
 	if g.PendingDraw > 0 {
 		total := g.PendingDraw
+		explanation := g.stackExplanation()
 		g.PendingDraw = 0
 		g.StackMin = 0
+		g.DrawStack = nil
 		drawn, mercy := t.drawN(seat, total)
 		if mercy {
-			t.emit(EvStackTaken, seat, name+" robo "+strconv.Itoa(drawn)+" de +"+strconv.Itoa(total))
+			t.emit(EvStackTaken, seat, name+" robo "+strconv.Itoa(drawn)+" de +"+strconv.Itoa(total)+explanation)
 			t.eliminate(seat)
 			return
 		}
@@ -506,7 +522,7 @@ func (t *tx) draw(seat int) {
 		if drawn < total {
 			text = name + " se lleva +" + strconv.Itoa(total) + " (solo habia " + cardsText(drawn) + ") y pierde el turno"
 		}
-		t.emit(EvStackTaken, seat, text)
+		t.emit(EvStackTaken, seat, text+explanation)
 		t.advance(1)
 		return
 	}
@@ -571,7 +587,13 @@ func (t *tx) chooseColor(seat int, color Color) {
 	}
 	rv.Mercy = mercy
 	g.LastReveal = rv
-	t.emit(EvRoulette, seat, "Ruleta: "+name+" elige "+ColorName(color)+" y revela "+cardsText(revealed))
+	result := " No salió el color antes de agotarse el mazo."
+	if rv.Mercy {
+		result = " Alcanzó el límite de Piedad."
+	} else if rv.Found {
+		result = " " + ColorName(color) + " salió en la carta " + strconv.Itoa(revealed) + "."
+	}
+	t.emit(EvRoulette, seat, "Ruleta: "+name+" elige "+ColorName(color)+" y revela "+cardsText(revealed)+"."+result)
 	if mercy {
 		t.eliminate(seat)
 		return

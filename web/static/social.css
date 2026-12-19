@@ -16,6 +16,13 @@
 #kick-votes .dlg-x { float: right }
 .vote-row { display: flex; justify-content: space-between; width: 100%; margin-top: .45rem }
 .vote-row strong { overflow-wrap: anywhere }
+.vote-notices { display: contents }
+.vote-notice, .vote-unavailable {
+  max-width: 100%; color: #f5eaff; font-size: .78rem; line-height: 1.35;
+  padding: .28rem .55rem; border-radius: .55rem; background: #281e49;
+  overflow-wrap: anywhere;
+}
+.vote-notice { border: 1px solid #b6a5fe; }
 #voice { padding: .6rem 1rem; border-bottom: 1px solid #ffffff28 }
 #voice-status { line-height: 1.45; font-size: .82rem; max-height: 5rem; overflow: auto; overflow-wrap: anywhere }
 #voice-status:not(:empty) { margin-top: .45rem }

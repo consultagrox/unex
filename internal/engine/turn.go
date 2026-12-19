@@ -132,10 +132,12 @@ func (t *tx) timeout(seat int) {
 	default: // PhasePlay
 		if g.PendingDraw > 0 {
 			total := g.PendingDraw
+			explanation := g.stackExplanation()
 			g.PendingDraw = 0
+			g.DrawStack = nil
 			g.StackMin = 0
 			_, mercy := t.drawN(seat, total+TurnTimeoutPenal)
-			t.emit(EvStackTaken, seat, name+" se lleva +"+strconv.Itoa(total)+" y +"+strconv.Itoa(TurnTimeoutPenal)+" de castigo")
+			t.emit(EvStackTaken, seat, name+" se lleva +"+strconv.Itoa(total)+" y +"+strconv.Itoa(TurnTimeoutPenal)+" de castigo"+explanation)
 			if mercy {
 				t.eliminate(seat)
 				return

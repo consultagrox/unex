@@ -198,25 +198,33 @@ type Player struct {
 	Vulnerable bool   `json:"vuln,omitempty"`   // quedo con 1 carta sin cantar: puede ser acusado
 }
 
+// StackContribution recuerda solo datos publicos de una carta jugada.
+type StackContribution struct {
+	Seat  int    `json:"seat"`
+	Card  string `json:"card"`
+	Value int    `json:"value"`
+}
+
 // Game es el estado completo y autoritativo de una partida.
 // Se serializa entero a JSON (games.state_json). Contiene manos ocultas:
 // JAMAS se envia al navegador.
 type Game struct {
-	TimedUNO     bool     `json:"timedUno,omitempty"`
-	Race         Race     `json:"race,omitzero"`
-	Players      []Player `json:"players"`
-	DrawPile     []Card   `json:"draw"`    // tope = ultimo elemento
-	Discard      []Card   `json:"discard"` // tope = ultimo elemento
-	CurrentColor Color    `json:"color"`   // color activo (define el color tras un comodin)
-	Turn         int      `json:"turn"`    // asiento con el turno
-	Direction    int      `json:"dir"`     // +1 o -1
-	Phase        Phase    `json:"phase"`
-	PendingDraw  int      `json:"pending,omitempty"`   // acumulado de robo pendiente (+N)
-	StackMin     int      `json:"stack_min,omitempty"` // valor minimo de carta de robo para apilar (valor de la ultima apilada)
-	DrewThisTurn bool     `json:"drew,omitempty"`      // el jugador del turno ya robo su carta y puede jugar o pasar
-	RouletteSeat int      `json:"roulette"`            // victima de la ruleta (NoSeat si no aplica)
-	Winner       int      `json:"winner"`              // NoSeat mientras no termina
-	NextCardID   int      `json:"next_id"`             // generador de IDs (por si hiciera falta)
+	TimedUNO     bool                `json:"timedUno,omitempty"`
+	Race         Race                `json:"race,omitzero"`
+	Players      []Player            `json:"players"`
+	DrawPile     []Card              `json:"draw"`    // tope = ultimo elemento
+	Discard      []Card              `json:"discard"` // tope = ultimo elemento
+	CurrentColor Color               `json:"color"`   // color activo (define el color tras un comodin)
+	Turn         int                 `json:"turn"`    // asiento con el turno
+	Direction    int                 `json:"dir"`     // +1 o -1
+	Phase        Phase               `json:"phase"`
+	PendingDraw  int                 `json:"pending,omitempty"` // acumulado de robo pendiente (+N)
+	DrawStack    []StackContribution `json:"draw_stack,omitempty"`
+	StackMin     int                 `json:"stack_min,omitempty"` // valor minimo de carta de robo para apilar (valor de la ultima apilada)
+	DrewThisTurn bool                `json:"drew,omitempty"`      // el jugador del turno ya robo su carta y puede jugar o pasar
+	RouletteSeat int                 `json:"roulette"`            // victima de la ruleta (NoSeat si no aplica)
+	Winner       int                 `json:"winner"`              // NoSeat mientras no termina
+	NextCardID   int                 `json:"next_id"`             // generador de IDs (por si hiciera falta)
 
 	// Configuracion y reloj (agregados en la v2). Un estado viejo sin "mode"
 	// se interpreta como ModeNoMercy.
@@ -279,6 +287,7 @@ const (
 	EvPass        EventType = "pass"
 	EvCallLast    EventType = "call_last"
 	EvAccuse      EventType = "accuse"
+	EvEarlyUNO    EventType = "early_uno"
 	EvEliminated  EventType = "eliminated"
 	EvReshuffle   EventType = "reshuffle"
 	EvWin         EventType = "win"

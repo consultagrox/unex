@@ -8,10 +8,11 @@
 // sola, con "Entendido" o con Escape. No tapa nada: solo la caja recibe clics.
 (() => {
   const KEY = 'unox-ruleta';
+  const RESULT_MS = 3000;
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let shown = {};
   try { shown = JSON.parse(sessionStorage.getItem(KEY) || '{}') || {}; } catch (e) { shown = {}; }
-  let open = null, timer = 0;
+  let open = null, timer = 0, queued = 0, game = null;
 
   function remember(key) {
     shown[key] = Date.now();
@@ -37,29 +38,57 @@
     wrap.querySelectorAll('.rv-item').forEach((li, i) => li.style.setProperty('--i', i));
     document.body.appendChild(wrap);
     open = wrap;
-    requestAnimationFrame(() => wrap.classList.add('is-on'));
-    const n = parseInt(d.dataset.count, 10) || 1;
-    timer = setTimeout(close, Math.min(15000, 5500 + n * 350));
+    requestAnimationFrame(() => {
+      if (open !== wrap) return;
+      wrap.classList.add('is-on');
+      timer = setTimeout(close, RESULT_MS);
+    });
   }
 
   function check() {
+    const table = document.querySelector('#board .table');
+    const nextGame = table ? table.dataset.game : null;
+    if (game !== nextGame) {
+      game = nextGame;
+      clearTimeout(queued);
+      close();
+      document.getElementById('roulette-history-dialog')?.close();
+    }
     const d = document.querySelector('#board #reveal-data');
     if (!d) return;
-    const table = document.querySelector('#board .table');
-    const key = (table ? table.dataset.game : '') + ':' + d.dataset.key;
+    const key = game + ':' + d.dataset.key;
     if (shown[key]) return;
     remember(key);
     // Espera a que termine el robo animado (la pausa del servidor) y a que
     // aterrice la ultima carta.
     const wait = reduce ? 0 : Math.max(0, parseInt(d.dataset.wait, 10) || 0) + 800;
-    setTimeout(() => {
+    clearTimeout(queued);
+    queued = setTimeout(() => {
       const cur = document.querySelector('#board #reveal-data');
       show(cur && cur.dataset.key === d.dataset.key ? cur : d);
     }, wait);
   }
 
   document.addEventListener('click', e => {
-    if (e.target.closest && e.target.closest('[data-reveal-close]')) close();
+    if (!e.target.closest) return;
+    if (e.target.closest('[data-reveal-close]')) close();
+    const source = e.target.closest('[data-roulette-history]');
+    if (source && !document.getElementById('roulette-history-dialog')) {
+      close();
+      const dlg = document.createElement('dialog');
+      dlg.id = 'roulette-history-dialog';
+      dlg.className = 'dlg';
+      dlg.setAttribute('aria-labelledby', 'roulette-history-title');
+      dlg.innerHTML = '<div class="dlg-head"><h2 id="roulette-history-title" class="dlg-title">Resultado de la ruleta</h2></div><div class="dlg-body"><p></p><form method="dialog"><button class="btn rv-ok" autofocus>Cerrar</button></form></div>';
+      dlg.querySelector('p').textContent = source.dataset.rouletteHistory;
+      dlg.addEventListener('close', () => {
+        dlg.remove();
+        const fallback = document.querySelector('.log-drawer[open] .log-toggle');
+        (source.isConnected ? source : fallback)?.focus();
+      }, { once: true });
+      document.body.appendChild(dlg);
+      dlg.showModal();
+    }
   });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
   // #board cambia por clics (htmx) y por SSE: se mira despues de cada cambio.

@@ -384,7 +384,7 @@ func (s *Server) quickPlay(ctx context.Context, room store.Room) {
 			return
 		}
 	}
-	if msg, err := s.beginGame(ctx, room); err != nil || msg != "" {
+	if msg, err := s.beginGame(ctx, room, 0); err != nil || msg != "" {
 		s.log.Printf("web: jugar contra bots: %v %s", err, msg)
 	}
 }
@@ -787,7 +787,7 @@ func (s *Server) handleStart(w http.ResponseWriter, r *http.Request) {
 		s.flash(w, r, http.StatusOK, msgStarted)
 		return
 	}
-	s.startGame(w, r, room, me)
+	s.startGame(w, r, room, me, 0)
 }
 
 // handleRematch inicia una partida nueva con los mismos jugadores.
@@ -804,12 +804,17 @@ func (s *Server) handleRematch(w http.ResponseWriter, r *http.Request) {
 		s.flash(w, r, http.StatusOK, msgNotFinished)
 		return
 	}
-	s.startGame(w, r, room, me)
+	previousID, err := strconv.ParseInt(r.PostFormValue("game"), 10, 64)
+	if err != nil || previousID <= 0 {
+		s.flash(w, r, http.StatusOK, msgConflict)
+		return
+	}
+	s.startGame(w, r, room, me, previousID)
 }
 
 // startGame crea el estado inicial con el engine y lo persiste.
-func (s *Server) startGame(w http.ResponseWriter, r *http.Request, room store.Room, me store.Player) {
-	msg, err := s.beginGame(r.Context(), room)
+func (s *Server) startGame(w http.ResponseWriter, r *http.Request, room store.Room, me store.Player, previousID int64) {
+	msg, err := s.beginGame(r.Context(), room, previousID)
 	if err != nil {
 		s.internalError(w, r, err)
 		return
@@ -824,7 +829,7 @@ func (s *Server) startGame(w http.ResponseWriter, r *http.Request, room store.Ro
 // beginGame reparte una partida nueva con los jugadores de la sala, la
 // guarda y avisa al hub y a los bots. Devuelve un mensaje para el usuario
 // (pocos jugadores, ya empezada, configuracion invalida) o un error interno.
-func (s *Server) beginGame(ctx context.Context, room store.Room) (string, error) {
+func (s *Server) beginGame(ctx context.Context, room store.Room, previousID int64) (string, error) {
 	players, err := s.st.ListPlayers(ctx, room.ID)
 	if err != nil {
 		return "", err
@@ -862,8 +867,11 @@ func (s *Server) beginGame(ctx context.Context, room store.Room) (string, error)
 	if err != nil {
 		return "", err
 	}
-	if _, err := s.st.StartGame(ctx, room.ID, state, toStoreEvents(evs), string(g.GameMode()), clockState(g)); err != nil {
+	if _, err := s.st.StartGameAfter(ctx, room.ID, previousID, state, toStoreEvents(evs), string(g.GameMode()), clockState(g)); err != nil {
 		if errors.Is(err, store.ErrConflict) {
+			if previousID > 0 {
+				return msgConflict, nil
+			}
 			return msgStarted, nil
 		}
 		if errors.Is(err, store.ErrInvalidConfig) {
@@ -919,6 +927,10 @@ func (s *Server) handleCall(w http.ResponseWriter, r *http.Request) {
 	s.act(w, r, engine.Action{Type: engine.ActCallLast})
 }
 
+func (s *Server) handleEarlyUNO(w http.ResponseWriter, r *http.Request) {
+	s.act(w, r, engine.Action{Type: engine.ActEarlyUNO})
+}
+
 func (s *Server) handleAccuse(w http.ResponseWriter, r *http.Request) {
 	t, ok := formInt(r, "target")
 	if !ok {
@@ -951,8 +963,16 @@ func (s *Server) act(w http.ResponseWriter, r *http.Request, a engine.Action) {
 		return
 	}
 	social := a.Type == engine.ActResign || a.Type == engine.ActVote
-	if social {
+	if social || a.Type == engine.ActEarlyUNO {
 		if id, ok := formInt(r, "game"); !ok || int64(id) != game.ID {
+			s.flash(w, r, http.StatusOK, msgConflict)
+			return
+		}
+	}
+	var expectedVersion int64
+	if a.Type == engine.ActEarlyUNO {
+		expectedVersion, err = strconv.ParseInt(r.PostFormValue("version"), 10, 64)
+		if err != nil || expectedVersion <= 0 {
 			s.flash(w, r, http.StatusOK, msgConflict)
 			return
 		}
@@ -965,7 +985,7 @@ func (s *Server) act(w http.ResponseWriter, r *http.Request, a engine.Action) {
 		expelled = err == nil && a.Type == engine.ActVote && g.Players[a.Target].Exit == engine.Expelled
 		return events, err
 	}}
-	if _, err = s.st.UpdateGame(ctx, game.ID, m.mutateFunc()); err != nil {
+	if _, err = s.st.UpdateGameAtVersion(ctx, game.ID, expectedVersion, m.mutateFunc()); err != nil {
 		s.actionError(w, r, err)
 		return
 	}

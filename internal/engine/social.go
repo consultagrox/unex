@@ -8,9 +8,10 @@ import (
 )
 
 const (
-	ActResign ActionType = "resign"
-	ActVote   ActionType = "vote"
-	Expelled             = "fue expulsado por mayoría"
+	ActEarlyUNO ActionType = "early_uno"
+	ActResign   ActionType = "resign"
+	ActVote     ActionType = "vote"
+	Expelled               = "fue expulsado por mayoría"
 )
 
 var (
@@ -87,6 +88,13 @@ func (t *tx) afterMove(seat int, a Action, actor int, previous Phase) {
 		}
 	}
 	g.Race = r
+}
+
+func (t *tx) earlyUNO(seat int) {
+	t.emit(EvEarlyUNO, seat, t.g.name(seat)+" cantó ¡UNO! antes de tiempo: +2 cartas de castigo")
+	if _, mercy := t.drawN(seat, AccusePenal); mercy {
+		t.eliminate(seat)
+	}
 }
 
 // ResolveRace se ejecuta en la misma transacción que el reloj y las jugadas.

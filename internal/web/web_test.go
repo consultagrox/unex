@@ -556,7 +556,8 @@ func playFullGame(t *testing.T, e *env, a *client, code string, mode engine.Mode
 	if !strings.Contains(html, "/rematch") {
 		t.Fatalf("no aparece la revancha")
 	}
-	r := a.post(p+"/rematch", nil)
+	_, previous, _ := e.state(code)
+	r := a.post(p+"/rematch", rematchForm(previous.ID))
 	expectBoard(t, r)
 	room, game, g := e.state(code)
 	if room.Status != store.RoomPlaying || game.Status != store.GamePlaying || g.Phase == engine.PhaseFinished {

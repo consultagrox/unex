@@ -74,7 +74,7 @@
 <summary class="log-toggle"><svg class="log-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1.2" fill="currentColor"/><circle cx="3.5" cy="12" r="1.2" fill="currentColor"/><circle cx="3.5" cy="18" r="1.2" fill="currentColor"/></svg><span class="log-word">Historial</span><span class="log-n">{{len .Log}}<span class="sr-only"> eventos</span></span>{{with .Log}}<span class="log-last">{{range $i, $e := $.Log}}{{if eq (add $i 1) (len $.Log)}}{{$e.Text}}{{end}}{{end}}</span>{{end}}</summary>
 <div class="log-panel" role="region" aria-label="Historial de la partida">
 <div class="log-head"><h2 class="log-title">Historial</h2><button type="button" class="dlg-x log-close" data-close="log" aria-label="Cerrar el historial" title="Cerrar"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
-<ol class="log-list">{{range .Log}}<li data-seq="{{.Seq}}" data-event="{{.Type}}" data-player="{{.Seat}}">{{.Text}}</li>{{end}}</ol>
+<ol class="log-list">{{range .Log}}<li data-seq="{{.Seq}}" data-event="{{.Type}}" data-player="{{.Seat}}">{{.Text}}{{if .RouletteResult}} <button type="button" class="round-btn" data-roulette-history="{{.Text}}" aria-haspopup="dialog">Ver resultado</button>{{end}}</li>{{end}}</ol>
 </div>
 </details>
 </div>
@@ -88,16 +88,22 @@
 <div class="actions">
 {{if and (not .Finished) (not .IAmEliminated)}}
 <button class="round-btn" type="button" hx-post="/r/{{.RoomCode}}/resign" hx-vals='{"game":{{.GameID}}}' hx-target="#board" hx-confirm="¿Rendirte? Dejarás de jugar esta partida y podrás seguir mirando." hx-disabled-elt="this">Rendirse</button>
-{{if .VotesNeeded}}<button class="round-btn" type="button" popovertarget="kick-votes">Expulsar{{range .Opponents}}{{if .Votes}} · {{.Votes}}{{end}}{{end}}</button>
+{{if .VotesNeeded}}<button class="round-btn" type="button" popovertarget="kick-votes">Votar expulsión</button>
 <div popover id="kick-votes">
 <button class="dlg-x" type="button" popovertarget="kick-votes" popovertargetaction="hide" aria-label="Cerrar">×</button>
 <h3>Expulsar de la partida</h3>
-<p>Se necesitan {{.VotesNeeded}} votos. Solo cuentan los jugadores humanos activos.</p>
+<p>Se necesitan <strong>{{.VotesNeeded}} votos</strong> para superar la mitad de los jugadores humanos activos. Los bots no votan. Puedes retirar tu voto mientras siga abierta la votación.</p>
 {{range .Opponents}}{{if not (or .Eliminated .IsBot)}}
-<button type="button" class="round-btn vote-row" hx-post="/r/{{$.RoomCode}}/vote" hx-target="#board" hx-disabled-elt="this" hx-vals='{"game":{{$.GameID}},"target":{{.Seat}}}' aria-pressed="{{.Voted}}"><strong>{{.Name}} · {{.Votes}}/{{$.VotesNeeded}}</strong> {{if .Voted}}Retirar voto{{else}}Votar{{end}}</button>
-{{end}}{{end}}</div>{{end}}{{end}}
+<button type="button" class="round-btn vote-row" hx-post="/r/{{$.RoomCode}}/vote" hx-target="#board" hx-disabled-elt="this" hx-vals='{"game":{{$.GameID}},"target":{{.Seat}}}' aria-pressed="{{.Voted}}"><strong>{{.Name}} · {{.Votes}}/{{$.VotesNeeded}} votos</strong> {{if .Voted}}Retirar voto{{else}}Votar{{end}}</button>
+{{end}}{{end}}</div>
+<div class="vote-notices" role="status">
+{{if .Me.Votes}}<span class="vote-notice">Votación sobre ti: <strong>{{.Me.Votes}}/{{.VotesNeeded}} votos</strong></span>{{end}}
+{{range .Opponents}}{{if and .Votes (not .Eliminated) (not .IsBot)}}<span class="vote-notice">Votación sobre {{.Name}}: <strong>{{.Votes}}/{{$.VotesNeeded}} votos</strong></span>{{end}}{{end}}
+</div>
+{{else}}<span class="vote-unavailable">La expulsión por votación se habilita con 3 jugadores humanos activos. Los bots no cuentan.</span>{{end}}{{end}}
 {{if .CanDraw}}<button type="button" class="btn btn-draw{{if gt .PendingDraw 0}} btn-danger{{end}}" data-key="d" aria-keyshortcuts="d" hx-post="/r/{{.RoomCode}}/draw" hx-target="#board" hx-swap="innerHTML" hx-disabled-elt="this">{{.DrawLabel}} <kbd>D</kbd></button>{{end}}
 {{if .CanPass}}<button type="button" class="btn btn-ghost" data-key="p" aria-keyshortcuts="p" hx-post="/r/{{.RoomCode}}/pass" hx-target="#board" hx-swap="innerHTML" hx-disabled-elt="this">Paso <kbd>P</kbd></button>{{end}}
+{{if .CanEarlyUNO}}<button type="button" class="btn btn-ghost btn-uno-early" data-key="u" aria-keyshortcuts="u" aria-label="UNO antes de tiempo: robas dos cartas" hx-post="/r/{{.RoomCode}}/uno-early" hx-vals='{"game":{{.GameID}},"version":{{.Version}}}' hx-target="#board" hx-swap="innerHTML" hx-disabled-elt="this">¡UNO! (+2 si te adelantas) <kbd>U</kbd></button>{{end}}
 {{if .CanCallLast}}<button type="button" class="btn btn-last" data-key="u" aria-keyshortcuts="u" hx-post="/r/{{.RoomCode}}/call" hx-target="#board" hx-swap="innerHTML" hx-disabled-elt="this">ULTIMA! <kbd>U</kbd></button>{{end}}
 {{if not (or .CanDraw .CanPass .CanCallLast)}}<span class="actions-idle">{{if .IAmEliminated}}Estas mirando la partida{{else if .Finished}}Fin de la partida{{else if .Me.IsActor}}Elige una carta{{else}}Espera tu turno{{end}}</span>{{end}}
 {{if $oot}}<span class="oot-note"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M13.5 1.5 4 13.5h6.5L9 22.5l10-12.5h-6.5z" fill="currentColor"/></svg>Fuera de turno: tirar cuesta +2</span>{{end}}
@@ -153,7 +159,7 @@
 {{if eq .EndReason "time_up"}}<p class="end-reason"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="13" r="8.5"/><path d="M12 8.5V13l3 2M9.5 2h5"/></svg>Se acabo el tiempo. Gana la mano mas chica.</p>{{end}}
 <p class="modal-text">{{if gt (len .WinnerNames) 1}}Empate entre <strong>{{.WinnerName}}</strong>{{if .IWon}}: compartes la victoria{{end}}.{{else if and .IWon (eq .EndReason "time_up")}}Ganaste con la mano mas chica.{{else if .IWon}}{{if eq .EndReason "last_alive"}}Eres el ultimo en pie.{{else}}Vaciaste tu mano antes que nadie.{{end}}{{else if .WinnerName}}Gano <strong>{{.WinnerName}}</strong>.{{else}}La partida termino.{{end}}{{if and .IAmEliminated (not .IWon)}} {{if .Exit}}{{if .Expelled}}Te expulsaron por mayoría.{{else}}Te rendiste.{{end}}{{else}}Quedaste eliminado por la regla de Piedad.{{end}}{{end}}</p>
 <div class="end-actions">
-{{if .Spectator}}<p class="hint">Si el anfitrion pide revancha, la veras en vivo.</p>{{else if .IsHost}}<button type="button" class="btn btn-accent btn-block" hx-post="/r/{{.RoomCode}}/rematch" hx-target="#board" hx-swap="innerHTML" hx-disabled-elt="this" autofocus>Revancha</button>{{else}}<p class="hint">Esperando revancha del anfitrion.</p>{{end}}
+{{if .Spectator}}<p class="hint">Si el anfitrion pide revancha, la veras en vivo.</p>{{else if .IsHost}}<button type="button" class="btn btn-accent btn-block" hx-post="/r/{{.RoomCode}}/rematch" hx-vals='{"game":{{.GameID}}}' hx-target="#board" hx-swap="innerHTML" hx-disabled-elt="this" autofocus>Jugar otra vez</button>{{else}}<p class="hint">Esperando revancha del anfitrion.</p>{{end}}
 <a class="btn btn-ghost btn-block" href="/">Volver al inicio</a>
 </div>
 </div>

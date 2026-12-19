@@ -233,6 +233,9 @@ type Store interface {
 	// partida en curso -> ErrConflict.
 	// gameMode y clock se guardan en las columnas de games.
 	StartGame(ctx context.Context, roomID int64, state []byte, events []NewEvent, gameMode string, clock ClockState) (Game, error)
+	// StartGameAfter ademas exige que la ultima partida terminada tenga previousID.
+	// previousID == 0 exige que sea el primer reparto.
+	StartGameAfter(ctx context.Context, roomID, previousID int64, state []byte, events []NewEvent, gameMode string, clock ClockState) (Game, error)
 	// GetCurrentGame devuelve la partida mas reciente de la sala (en curso o
 	// terminada). ErrNotFound si nunca hubo.
 	GetCurrentGame(ctx context.Context, roomID int64) (Game, error)
@@ -241,6 +244,7 @@ type Store interface {
 	// version+1, inserta los eventos con Seq consecutivo y, si finished,
 	// marca la partida terminada (winner) y la sala RoomFinished.
 	UpdateGame(ctx context.Context, gameID int64, fn MutateFunc) (Game, error)
+	UpdateGameAtVersion(ctx context.Context, gameID, expectedVersion int64, fn MutateFunc) (Game, error)
 	// ListTimedGames devuelve las partidas en curso (status playing) con reloj
 	// activo (remaining_ms no NULL), para el vigilante de tiempo de la web.
 	ListTimedGames(ctx context.Context) ([]Game, error)

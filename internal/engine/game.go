@@ -273,6 +273,7 @@ func (g *Game) Clone() *Game {
 	}
 	c.DrawPile = cloneCards(g.DrawPile)
 	c.Discard = cloneCards(g.Discard)
+	c.DrawStack = append([]StackContribution(nil), g.DrawStack...)
 	if g.LastDraw != nil {
 		ld := *g.LastDraw
 		c.LastDraw = &ld

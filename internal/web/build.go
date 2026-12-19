@@ -13,7 +13,7 @@ import (
 )
 
 const (
-	logSize      = 8     // eventos del historial corto
+	logSize      = 24    // eventos del historial corto
 	dangerMargin = 5     // peligro: a 5 cartas o menos del limite de Piedad
 	clockLowMs   = 60000 // reloj en rojo con un minuto o menos
 )
@@ -582,6 +582,7 @@ func buildTable(code string, version int64, g *engine.Game, mySeat int, isHost b
 	}
 	t.CanPass = t.MyTurn && g.DrewThisTurn && g.PendingDraw == 0
 	// ULTIMA: con 1 carta, o con 2 en tu turno si tienes una carta jugable.
+	t.CanEarlyUNO = g.TimedUNO && alive && g.Phase == engine.PhasePlay && g.Race.Until == 0
 	t.CanCallLast = !g.TimedUNO && alive && !finished && !me.CalledLast && (len(me.Hand) == 1 || g.CanPreCall(mySeat))
 
 	// Modales.
@@ -601,7 +602,10 @@ func buildTable(code string, version int64, g *engine.Game, mySeat int, isHost b
 	}
 
 	for _, e := range events {
-		t.Log = append(t.Log, view.LogEntry{Seq: e.Seq, Text: e.Text, Type: e.Type, Seat: e.Seat})
+		t.Log = append(t.Log, view.LogEntry{
+			Seq: e.Seq, Text: e.Text, Type: e.Type, Seat: e.Seat,
+			RouletteResult: e.Type == string(engine.EvRoulette) && strings.HasPrefix(e.Text, "Ruleta: "),
+		})
 	}
 	return t, nil
 }

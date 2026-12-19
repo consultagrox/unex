@@ -249,7 +249,8 @@ func TestRematchUsesRules(t *testing.T) {
 	// Con la partida terminada el anfitrion cambia las reglas.
 	expectBoard(t, a.post("/r/"+code+"/config", url.Values{"rule0": {"1"}, "rules_present": {"1"}}))
 	expectRules(t, e, code, false, true)
-	r := a.post("/r/"+code+"/rematch", nil)
+	_, previous, _ := e.state(code)
+	r := a.post("/r/"+code+"/rematch", rematchForm(previous.ID))
 	expectBoard(t, r)
 	_, _, g := e.state(code)
 	if g.Phase == engine.PhaseFinished || g.House == nil || g.House.Rule7Swap || !g.House.Rule0Rotate {

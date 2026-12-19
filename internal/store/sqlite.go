@@ -707,6 +707,18 @@ func insertEvents(ctx context.Context, tx *sql.Tx, gameID int64, firstSeq int64,
 // iniciales y pone la sala en playing. Si ya hay una partida en curso ->
 // ErrConflict; modo desconocido -> ErrInvalidConfig.
 func (s *SQLiteStore) StartGame(ctx context.Context, roomID int64, state []byte, events []NewEvent, gameMode string, clock ClockState) (Game, error) {
+	return s.startGame(ctx, roomID, -1, state, events, gameMode, clock)
+}
+
+// StartGameAfter valida la ronda anterior dentro de la misma transaccion que crea la nueva.
+func (s *SQLiteStore) StartGameAfter(ctx context.Context, roomID, previousID int64, state []byte, events []NewEvent, gameMode string, clock ClockState) (Game, error) {
+	if previousID < 0 {
+		return Game{}, ErrConflict
+	}
+	return s.startGame(ctx, roomID, previousID, state, events, gameMode, clock)
+}
+
+func (s *SQLiteStore) startGame(ctx context.Context, roomID, previousID int64, state []byte, events []NewEvent, gameMode string, clock ClockState) (Game, error) {
 	if roomID <= 0 || len(state) == 0 {
 		return Game{}, errors.New("store: datos de partida invalidos")
 	}
@@ -730,6 +742,17 @@ func (s *SQLiteStore) StartGame(ctx context.Context, roomID int64, state []byte,
 	}
 	if exists == 0 {
 		return Game{}, ErrNotFound
+	}
+	if previousID >= 0 {
+		var currentID int64
+		var status string
+		err := tx.QueryRowContext(ctx, `SELECT id, status FROM games WHERE room_id = ? ORDER BY id DESC LIMIT 1`, roomID).Scan(&currentID, &status)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return Game{}, fmt.Errorf("store: verificar ronda anterior: %w", err)
+		}
+		if (previousID == 0 && err == nil) || (previousID > 0 && (err != nil || currentID != previousID || status != GameFinished)) {
+			return Game{}, ErrConflict
+		}
 	}
 	var playing int
 	if err := tx.QueryRowContext(ctx,
@@ -793,6 +816,11 @@ func (s *SQLiteStore) GetCurrentGame(ctx context.Context, roomID int64) (Game, e
 // partida ya termino (el engine decide). Si fn falla se revierte todo y se
 // devuelve su error tal cual.
 func (s *SQLiteStore) UpdateGame(ctx context.Context, gameID int64, fn MutateFunc) (Game, error) {
+	return s.UpdateGameAtVersion(ctx, gameID, 0, fn)
+}
+
+// UpdateGameAtVersion rechaza un estado obsoleto dentro de la transaccion. Cero omite la comprobacion.
+func (s *SQLiteStore) UpdateGameAtVersion(ctx context.Context, gameID, expectedVersion int64, fn MutateFunc) (Game, error) {
 	if fn == nil {
 		return Game{}, errors.New("store: funcion de mutacion nula")
 	}
@@ -806,6 +834,10 @@ func (s *SQLiteStore) UpdateGame(ctx context.Context, gameID int64, fn MutateFun
 		`SELECT `+gameCols+` FROM games WHERE id = ?`, gameID))
 	if err != nil {
 		return Game{}, notFound(err)
+	}
+
+	if expectedVersion > 0 && g.Version != expectedVersion {
+		return Game{}, ErrConflict
 	}
 
 	result, err := fn(g.State)

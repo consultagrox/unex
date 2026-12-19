@@ -91,10 +91,11 @@ type SeatPos struct {
 
 // LogEntry es una linea del historial corto.
 type LogEntry struct {
-	Type string
-	Seat int
-	Seq  int64
-	Text string
+	RouletteResult bool
+	Type           string
+	Seat           int
+	Seq            int64
+	Text           string
 }
 
 // Table es la mesa de juego personalizada para un espectador.
@@ -110,9 +111,10 @@ type Table struct {
 	Theme               string     // v11: diseno de la mesa (pano | aurora | nebulosa | eclipse)
 	Themes              []ThemeOpt // v11: opciones del selector
 	CanTheme            bool       // v11: anfitrion jugando: puede cambiar el diseno
-	GameID              int64      // v5: id de la partida (el cliente detecta un reparto nuevo)
-	Version             int64      // version del estado (games.version)
-	Phase               string     // engine.Phase
+	CanEarlyUNO         bool
+	GameID              int64  // v5: id de la partida (el cliente detecta un reparto nuevo)
+	Version             int64  // version del estado (games.version)
+	Phase               string // engine.Phase
 
 	Spectator bool   // v7: quien mira no juega: Me vacio, todos en Opponents, sin mano ni acciones
 	Me        Seat   // el espectador
