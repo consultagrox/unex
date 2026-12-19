@@ -1,10 +1,13 @@
 package web
 
 import (
+	"bufio"
+	"context"
 	"net/http"
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"avalancha/internal/engine"
 	"avalancha/internal/store"
@@ -228,6 +231,53 @@ func TestAvatarEndpoint(t *testing.T) {
 	c := e.newClient()
 	if r := c.post("/r/"+code+"/avatar", url.Values{"icon": {"fox"}}); r.status == http.StatusNoContent {
 		t.Fatalf("extrano cambio un avatar")
+	}
+}
+
+func TestAvatarChangesBoardWithoutNewTurn(t *testing.T) {
+	e := newEnv(t)
+	a, b := e.newClient(), e.newClient()
+	code := a.createRoom("Alice")
+	b.join("Bob", code)
+	expectBoard(t, a.post("/r/"+code+"/start", nil))
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, "GET", e.ts.URL+"/r/"+code+"/events", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := b.c.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	stream := bufio.NewReader(res.Body)
+	ev, data := readEvent(t, stream)
+	old := strings.Join(data, "\n")
+	if ev != "board" || !strings.Contains(old, `data-avatars="/;/"`) {
+		t.Fatalf("tablero inicial: %q %q", ev, old)
+	}
+	if ev, _ := readEvent(t, stream); ev != "chat" {
+		t.Fatalf("evento de chat inicial: %q", ev)
+	}
+	r := a.post("/r/"+code+"/avatar", url.Values{"icon": {"cat"}, "color": {"teal"}})
+	if r.status != http.StatusNoContent {
+		t.Fatalf("avatar: status %d body %q", r.status, r.body)
+	}
+	ev, data = readEvent(t, stream)
+	updated := strings.Join(data, "\n")
+	if ev != "board" || !strings.Contains(updated, `data-avatars="/;🐱/teal"`) ||
+		!strings.Contains(updated, `seat-av av-0 avc-teal`) {
+		t.Fatalf("tablero del rival sin avatar nuevo: %q %q", ev, updated)
+	}
+	if !strings.Contains(old, `data-version="1"`) || !strings.Contains(updated, `data-version="1"`) {
+		t.Fatal("un cambio de avatar no debe cambiar la versión de la partida")
+	}
+	own := a.get("/r/" + code).body
+	if !strings.Contains(own, `data-avatars="🐱/teal;/"`) ||
+		!strings.Contains(own, `seat-av av-0 avc-teal`) {
+		t.Fatal("el asiento propio tampoco recibió el avatar")
 	}
 }
 

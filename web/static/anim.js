@@ -1228,8 +1228,7 @@
   // (.opp.is-out ya define el gris): explica por que ese rival deja de jugar.
   function eliminate(li, wait) {
     var at = wait || 250;
-    var isMe = li.classList.contains('me-seat');
-    var key = isMe ? 'me' : li.getAttribute('data-seat');
+    var key = li.getAttribute('data-seat');
     var av = li.querySelector('.seat-av') || li;
     var seat = seatNum(av);
     // 1) Temblor con brillo rojo creciente: algo va a romperse.
@@ -1600,9 +1599,11 @@
     var v = incomingVersion(html);
     var theme = /<section class="table[^>]*?data-theme="([a-z]+)"/.exec(html);
     var game = /<section class="table[^>]*?data-game="([0-9]+)"/.exec(html);
+    var avatars = /<section class="table[^>]*?data-avatars="([^"]*)"/.exec(html);
     return v >= 0 && v === num(cur.getAttribute('data-version')) &&
       theme && theme[1] === cur.getAttribute('data-theme') &&
-      game && game[1] === cur.getAttribute('data-game');
+      game && game[1] === cur.getAttribute('data-game') &&
+      avatars && avatars[1] === cur.getAttribute('data-avatars');
   }
 
   document.addEventListener('htmx:beforeSwap', function (ev) {

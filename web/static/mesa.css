@@ -309,3 +309,95 @@
   .table .turn { padding-inline: 0.45rem; }
   .table .indicators .ind { font-size: 0.7rem; }
 }
+
+/* El mismo indice circular que el SVG: la ficha queda en su propio sector. */
+.table .felt .opp, .table .felt .zone {
+  --seat-angle: calc(90deg + 1turn * var(--seat-i) / max(1, var(--seats)));
+  --cos: cos(var(--seat-angle));
+  --sin: sin(var(--seat-angle));
+}
+.table .felt { --cy: 50%; --oy: 36cqh; }
+.table .felt .me-seat {
+  left: 50%; right: auto; top: calc(var(--cy) + var(--oy)); bottom: auto;
+  transform: translate(-50%, -50%);
+}
+.match-bar .match-indicators { display: flex; justify-content: center; flex-wrap: wrap; gap: .25rem; }
+.match-indicators .ind { min-height: 30px; padding: .08rem .5rem .08rem .23rem; gap: .25rem; }
+.match-indicators .ind-label { display: none; }
+.match-indicators .ind strong { font-size: .75rem; }
+.match-indicators .swatch, .match-indicators .dir-ico { width: 24px; height: 24px; }
+.match-indicators .ind-stack .ind-text span:last-child { font-size: .7rem; }
+.match-indicators .ind-stack { animation: none; }
+.match-bar .vote-trigger { white-space: nowrap; padding: .38rem .65rem; }
+#kick-votes { overflow: auto; }
+#kick-votes .vote-row { min-height: 44px; text-align: left; gap: .6rem; }
+@media (max-width: 599px), (max-height: 520px) and (orientation: landscape) {
+  .table .match-bar {
+    flex-wrap: wrap; gap: .24rem .32rem;
+    padding-inline: max(.35rem, var(--safe-l)) max(.35rem, var(--safe-r));
+  }
+  .table .felt { --oy: 36cqh; }
+  .table .felt .me-seat { max-width: 42cqw; }
+  .match-bar .vote-trigger { min-height: 44px; }
+  .match-indicators .ind-stack .ind-text { display: none; }
+  .table .actions {
+    gap: .4rem; padding-inline: max(.45rem, var(--safe-l)) max(.45rem, var(--safe-r));
+  }
+  .table .actions :is(.btn, .round-btn) {
+    flex: 0 1 auto; max-width: 100%; min-height: 44px; padding: .4rem .7rem;
+    white-space: normal; overflow-wrap: anywhere; line-height: 1.15;
+  }
+  .table .actions .btn-draw { flex: 1 1 7rem; max-width: 12rem; }
+  .table .actions .oot-note { flex-basis: 100%; justify-content: center; text-align: center; }
+  .table .actions .btn-last { animation: none; }
+  .table .actions kbd { display: none; }
+}
+@media (max-width: 599px) {
+  .table .felt { --ox: 39cqw; }
+  .table .felt:not(.is-crowd) { --opp-w: clamp(60px, 20cqw, 82px); }
+  .table .felt .opp-head { min-width: 0; max-width: 100%; }
+}
+@container (height < 350px) {
+  .table .felt .opp { --av: 26px; gap: .06rem; padding-block: .18rem; }
+  .table .felt .me-seat { --av: 30px; padding-block: .15rem; }
+}
+
+/* Cuando el alto útil se reduce, las fichas no invaden el mazo ni la mano. */
+@container (height < 260px) {
+  .table .felt .center {
+    --top-w: clamp(31px, 26cqh, 58px);
+    --back-w: clamp(24px, 20cqh, 46px);
+  }
+  .table .felt .opp .backs { display: none; }
+  .table .felt .opp { --av: clamp(18px, 15cqh, 28px); }
+}
+@media (max-width: 599px), (max-height: 520px) and (orientation: landscape) {
+  .table .felt.is-crowd { --oy: 41cqh; }
+  .table .felt.is-crowd .me-seat {
+    --av: 23px;
+    width: clamp(46px, 17cqw, 78px);
+    max-width: none;
+    padding: .08rem .15rem;
+    gap: .18rem;
+    border-radius: 12px;
+  }
+  .table .felt.is-crowd .me-info { font-size: .61rem; gap: 0; }
+  .table .felt.is-crowd .me-name { font-size: .63rem; }
+  .table .felt.is-crowd .me-count strong { font-size: .75rem; }
+  .table .felt.is-crowd .mercy-me { min-width: 0; }
+  .table .felt.is-crowd .me-tags { display: none; }
+}
+@container (height < 290px) {
+  .table .felt.is-crowd .opp {
+    --av: clamp(13px, 10cqh, 23px);
+    --opp-w: clamp(30px, 10cqw, 42px);
+    padding: 0 .08rem;
+    gap: 0;
+    border-width: 1px;
+    border-radius: 8px;
+  }
+  .table .felt.is-crowd .opp-head { margin: 0; }
+  .table .felt.is-crowd .opp-name { margin: 0; font-size: .55rem; }
+  .table .felt.is-crowd .opp-count { right: -8px; bottom: -2px; font-size: .53rem; min-width: 12px; padding: 0; }
+  .table .felt.is-crowd .me-seat { --av: clamp(15px, 10cqh, 23px); }
+}

@@ -1,6 +1,6 @@
 {{define "table"}}{{$modal := or .RaceUntil .ChooseColor .RouletteChoose .ChooseSwap .Finished}}
 {{$oot := and .OutOfTurnPenalty (not .Spectator) (not .IAmEliminated) (not .Finished) (not .Me.IsActor)}}
-<section class="table theme-{{.Theme}} mode-{{.Mode}}{{if eq .Mode "no_mercy"}} deck-dark{{end}}" data-version="{{.Version}}" data-theme="{{.Theme}}" data-game="{{.GameID}}"{{if .Expelled}} data-expelled="true"{{end}} data-my-turn="{{.Me.IsActor}}" data-phase="{{.Phase}}" data-mode="{{.Mode}}"{{if .EndReason}} data-end="{{.EndReason}}"{{end}}>
+<section class="table theme-{{.Theme}} mode-{{.Mode}}{{if eq .Mode "no_mercy"}} deck-dark{{end}}" data-version="{{.Version}}" data-theme="{{.Theme}}" data-game="{{.GameID}}" data-avatars="{{.Me.Av.Icon}}/{{.Me.Av.Color}}{{range .Opponents}};{{.Av.Icon}}/{{.Av.Color}}{{end}}"{{if .Expelled}} data-expelled="true"{{end}} data-my-turn="{{.Me.IsActor}}" data-phase="{{.Phase}}" data-mode="{{.Mode}}"{{if .EndReason}} data-end="{{.EndReason}}"{{end}}>
 <div id="anim-meta" hidden data-version="{{.Anim.Version}}" data-play-seat="{{.Anim.PlaySeat}}" data-play-me="{{.Anim.PlayIsMe}}" data-play-card="{{.Anim.PlayCardID}}" data-play-extra="{{.Anim.PlayExtra}}" data-play-fresh="{{.Anim.PlayFresh}}" data-oot-seat="{{.Anim.OOTSeat}}" data-oot-me="{{.Anim.OOTIsMe}}" data-oot-card="{{.Anim.OOTCardID}}" data-paused-until="{{.Anim.PausedUntilMs}}"{{with .DrawAnim}} data-draw-seat="{{.Seat}}" data-draw-count="{{.Count}}" data-draw-per-card-ms="{{.PerCardMs}}" data-draw-left-ms="{{.LeftMs}}" data-draw-delay-ms="{{.DelayMs}}"{{else}} data-draw-seat="-1" data-draw-count="0" data-draw-per-card-ms="0" data-draw-left-ms="0" data-draw-delay-ms="0"{{end}}></div>
 <div class="tbl"{{if $modal}} inert{{end}}>
 
@@ -11,25 +11,47 @@
 <span class="mercy-rule{{if eq .MercyLimit 0}} is-off{{end}}" title="{{if gt .MercyLimit 0}}Quien llega a {{.MercyLimit}} cartas queda eliminado{{else}}Nadie queda eliminado{{end}}">{{if gt .MercyLimit 0}}<span class="mr-long">Limite:&nbsp;</span>{{.MercyLimit}} cartas{{else}}Sin eliminacion{{end}}</span>
 {{template "themepick" .}}
 {{if .OutOfTurnPenalty}}<span class="oot-rule" title="Tirar fuera de turno: carta devuelta y +2"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M13.5 1.5 4 13.5h6.5L9 22.5l10-12.5h-6.5z" fill="currentColor"/></svg><span class="oot-txt">Precoz </span>+2</span>{{end}}
+<div class="match-indicators">
+<div class="ind ind-color col-{{.CurrentColor}}"><span class="swatch" aria-hidden="true"><span class="cf-mark mark-{{.CurrentColor}}"></span></span><span class="ind-text"><span class="ind-label">Color</span><strong>{{.CurrentColorES}}</strong></span></div>
+<div class="ind ind-dir {{if lt .Direction 0}}dir-ccw{{else}}dir-cw{{end}}"><svg class="dir-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-3-6.2"/><path d="M17.5 1.8 17 5.8l4 .6"/></svg><span class="ind-text"><span class="ind-label">Sentido</span><strong>{{if lt .Direction 0}}Antihorario{{else}}Horario{{end}}</strong></span></div>
+{{if gt .PendingDraw 0}}<div class="ind ind-stack" role="status"><strong class="stack-n">+{{.PendingDraw}}</strong><span class="ind-text"><span class="ind-label">Acumulado</span><span>{{if eq .Mode "classic"}}apila cualquier robo{{else}}apila +{{.StackMin}} o mas{{end}}</span></span></div>{{end}}
+</div>
+{{if and (not .Spectator) (not .Finished) (not .IAmEliminated)}}
+{{if .VotesNeeded}}
+<button class="round-btn vote-trigger" type="button" popovertarget="kick-votes" aria-label="Votar expulsión">Votar{{if .Me.Votes}} <span aria-label="Votos sobre ti">{{.Me.Votes}}/{{.VotesNeeded}}</span>{{end}}</button>
+<div popover id="kick-votes">
+<button class="dlg-x" type="button" popovertarget="kick-votes" popovertargetaction="hide" aria-label="Cerrar">×</button>
+<h3>Expulsar de la partida</h3>
+<p>Se necesitan <strong>{{.VotesNeeded}} votos</strong> para superar la mitad de los jugadores humanos activos. Los bots no votan. Puedes retirar tu voto mientras siga abierta la votación.</p>
+{{range .Opponents}}{{if not (or .Eliminated .IsBot)}}
+<button type="button" class="round-btn vote-row" hx-post="/r/{{$.RoomCode}}/vote" hx-target="#board" hx-disabled-elt="this" hx-vals='{"game":{{$.GameID}},"target":{{.Seat}}}' aria-pressed="{{.Voted}}"><strong>{{.Name}} · {{.Votes}}/{{$.VotesNeeded}} votos</strong> {{if .Voted}}Retirar voto{{else}}Votar{{end}}</button>
+{{end}}{{end}}</div>
+<div class="sr-only" role="status">
+{{if .Me.Votes}}<span class="vote-notice">Votación sobre ti: <strong>{{.Me.Votes}}/{{.VotesNeeded}} votos</strong></span>{{end}}
+{{range .Opponents}}{{if and .Votes (not .Eliminated) (not .IsBot)}}<span class="vote-notice">Votación sobre {{.Name}}: <strong>{{.Votes}}/{{$.VotesNeeded}} votos</strong></span>{{end}}{{end}}
+</div>
+{{else}}
+<span class="vote-unavailable" title="La expulsión por votación se habilita con 3 jugadores humanos activos. Los bots no cuentan.">Votación: 3 humanos mín.</span>
+{{end}}{{end}}
 </div>
 
-<div class="felt n-{{len .Opponents}}{{if gt (len .Opponents) 5}} is-crowd{{end}} cur-{{.CurrentColor}}">
+{{$count := len .Opponents}}{{if not .Spectator}}{{$count = add $count 1}}{{end}}
+<div style="--seats: {{$count}}" class="felt n-{{len .Opponents}}{{if gt (len .Opponents) 5}} is-crowd{{end}} cur-{{.CurrentColor}}">
 <svg class="table-svg" viewBox="-1.06 -1.06 2.12 2.12" preserveAspectRatio="none" aria-hidden="true" focusable="false">
 <defs><radialGradient id="tbl-shadow-g"><stop offset="0.9" stop-color="#000" stop-opacity="0.35"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient></defs>
 <ellipse class="tbl-shadow" cx="0" cy="0.02" rx="1.07" ry="1.07" fill="url(#tbl-shadow-g)"/>
 <ellipse class="tbl-cloth" cx="0" cy="0" rx="1" ry="1"/>
 <ellipse class="tbl-pot" cx="0" cy="0" rx="0.47" ry="0.47"/>
 <ellipse class="tbl-rail" cx="0" cy="0" rx="1" ry="1"/>
-<g class="zone-wide">{{template "zones" (tableZones .Opponents .Me .Spectator false)}}</g>
-<g class="zone-phone">{{template "zones" (tableZones .Opponents .Me .Spectator true)}}</g>
+{{template "zones" (tableZones .Opponents .Me .Spectator)}}
 </svg>
 <ul class="zones" aria-hidden="true">
-{{range $i, $o := .Opponents}}<li class="zone slot-{{$i}}" data-seat="{{.Seat}}"{{with .Pos}} style="--zx: {{.DCos}}; --zy: {{.DSin}}; --px: {{.MCos}}; --py: {{.MSin}}"{{end}}><span class="opp-stack">{{if not .Eliminated}}{{range $k := seq .CardCount}}{{if lt $k 12}}<span class="stack-card"></span>{{end}}{{end}}{{end}}</span></li>
+{{range $i, $o := .Opponents}}<li class="zone slot-{{$i}}" data-seat="{{.Seat}}" style="--seat-i: {{if $.Spectator}}{{$i}}{{else}}{{add $i 1}}{{end}}"><span class="opp-stack">{{if not .Eliminated}}{{range $k := seq .CardCount}}{{if lt $k 12}}<span class="stack-card"></span>{{end}}{{end}}{{end}}</span></li>
 {{end}}</ul>
 <div id="felt-ring" class="felt-ring {{if lt .Direction 0}}dir-ccw{{else}}dir-cw{{end}}" aria-hidden="true"></div>
 
 <ul class="opps" aria-label="Rivales">
-{{range $i, $o := .Opponents}}<li id="seat-{{.Seat}}" class="opp slot-{{$i}}{{if .IsActor}} is-actor{{end}}{{if .Danger}} is-danger{{end}}{{if .Eliminated}} is-out{{end}}{{if .IsWinner}} is-winner{{end}}" data-seat="{{.Seat}}"{{with .Pos}} style="--dcos: {{.DCos}}; --dsin: {{.DSin}}; --mcos: {{.MCos}}; --msin: {{.MSin}}"{{end}}>
+{{range $i, $o := .Opponents}}<li id="seat-{{.Seat}}" class="opp slot-{{$i}}{{if .IsActor}} is-actor{{end}}{{if .Danger}} is-danger{{end}}{{if .Eliminated}} is-out{{end}}{{if .IsWinner}} is-winner{{end}}" data-seat="{{.Seat}}" style="--seat-i: {{if $.Spectator}}{{$i}}{{else}}{{add $i 1}}{{end}}">
 <div class="opp-seat">
 <span class="seat-av av-{{.Seat}}{{with .Av.Color}} avc-{{.}}{{end}}" aria-hidden="true">{{if and .IsBot (gt (len .Name) 4)}}{{slice .Name 4 5}}{{else}}{{template "avtxt" .}}{{end}}{{if .IsBot}}{{template "boticon"}}{{end}}</span>
 {{if not .Eliminated}}<span class="backs" aria-hidden="true">{{range $k := seq .CardCount}}{{if lt $k 5}}<span class="back-mini"></span>{{end}}{{end}}</span><span class="opp-count" aria-label="{{.CardCount}} carta{{if ne .CardCount 1}}s{{end}}">{{.CardCount}}</span>{{end}}
@@ -64,12 +86,6 @@
 </div>
 </div>{{end}}
 
-<div class="indicators">
-<div class="ind ind-color col-{{.CurrentColor}}"><span class="swatch" aria-hidden="true"><span class="cf-mark mark-{{.CurrentColor}}"></span></span><span class="ind-text"><span class="ind-label">Color</span><strong>{{.CurrentColorES}}</strong></span></div>
-<div class="ind ind-dir {{if lt .Direction 0}}dir-ccw{{else}}dir-cw{{end}}"><svg class="dir-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-3-6.2"/><path d="M17.5 1.8 17 5.8l4 .6"/></svg><span class="ind-text"><span class="ind-label">Sentido</span><strong>{{if lt .Direction 0}}Antihorario{{else}}Horario{{end}}</strong></span></div>
-{{if gt .PendingDraw 0}}<div class="ind ind-stack" role="status"><strong class="stack-n">+{{.PendingDraw}}</strong><span class="ind-text"><span class="ind-label">Acumulado</span><span>{{if eq .Mode "classic"}}apila cualquier robo{{else}}apila +{{.StackMin}} o mas{{end}}</span></span></div>{{end}}
-</div>
-
 <details class="log-drawer" data-keep="log">
 <summary class="log-toggle"><svg class="log-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1.2" fill="currentColor"/><circle cx="3.5" cy="12" r="1.2" fill="currentColor"/><circle cx="3.5" cy="18" r="1.2" fill="currentColor"/></svg><span class="log-word">Historial</span><span class="log-n">{{len .Log}}<span class="sr-only"> eventos</span></span>{{with .Log}}<span class="log-last">{{range $i, $e := $.Log}}{{if eq (add $i 1) (len $.Log)}}{{$e.Text}}{{end}}{{end}}</span>{{end}}</summary>
 <div class="log-panel" role="region" aria-label="Historial de la partida">
@@ -87,25 +103,13 @@
 {{end}}</div>
 <div class="actions">
 {{if and (not .Finished) (not .IAmEliminated)}}
-<button class="round-btn" type="button" hx-post="/r/{{.RoomCode}}/resign" hx-vals='{"game":{{.GameID}}}' hx-target="#board" hx-confirm="¿Rendirte? Dejarás de jugar esta partida y podrás seguir mirando." hx-disabled-elt="this">Rendirse</button>
-{{if .VotesNeeded}}<button class="round-btn" type="button" popovertarget="kick-votes">Votar expulsión</button>
-<div popover id="kick-votes">
-<button class="dlg-x" type="button" popovertarget="kick-votes" popovertargetaction="hide" aria-label="Cerrar">×</button>
-<h3>Expulsar de la partida</h3>
-<p>Se necesitan <strong>{{.VotesNeeded}} votos</strong> para superar la mitad de los jugadores humanos activos. Los bots no votan. Puedes retirar tu voto mientras siga abierta la votación.</p>
-{{range .Opponents}}{{if not (or .Eliminated .IsBot)}}
-<button type="button" class="round-btn vote-row" hx-post="/r/{{$.RoomCode}}/vote" hx-target="#board" hx-disabled-elt="this" hx-vals='{"game":{{$.GameID}},"target":{{.Seat}}}' aria-pressed="{{.Voted}}"><strong>{{.Name}} · {{.Votes}}/{{$.VotesNeeded}} votos</strong> {{if .Voted}}Retirar voto{{else}}Votar{{end}}</button>
-{{end}}{{end}}</div>
-<div class="vote-notices" role="status">
-{{if .Me.Votes}}<span class="vote-notice">Votación sobre ti: <strong>{{.Me.Votes}}/{{.VotesNeeded}} votos</strong></span>{{end}}
-{{range .Opponents}}{{if and .Votes (not .Eliminated) (not .IsBot)}}<span class="vote-notice">Votación sobre {{.Name}}: <strong>{{.Votes}}/{{$.VotesNeeded}} votos</strong></span>{{end}}{{end}}
-</div>
-{{else}}<span class="vote-unavailable">La expulsión por votación se habilita con 3 jugadores humanos activos. Los bots no cuentan.</span>{{end}}{{end}}
+<button class="round-btn btn-resign" type="button" hx-post="/r/{{.RoomCode}}/resign" hx-vals='{"game":{{.GameID}}}' hx-target="#board" hx-confirm="¿Rendirte? Dejarás de jugar esta partida y podrás seguir mirando." hx-disabled-elt="this">Rendirse</button>
+{{end}}
 {{if .CanDraw}}<button type="button" class="btn btn-draw{{if gt .PendingDraw 0}} btn-danger{{end}}" data-key="d" aria-keyshortcuts="d" hx-post="/r/{{.RoomCode}}/draw" hx-target="#board" hx-swap="innerHTML" hx-disabled-elt="this">{{.DrawLabel}} <kbd>D</kbd></button>{{end}}
 {{if .CanPass}}<button type="button" class="btn btn-ghost" data-key="p" aria-keyshortcuts="p" hx-post="/r/{{.RoomCode}}/pass" hx-target="#board" hx-swap="innerHTML" hx-disabled-elt="this">Paso <kbd>P</kbd></button>{{end}}
 {{if .CanEarlyUNO}}<button type="button" class="btn btn-ghost btn-uno-early" data-key="u" aria-keyshortcuts="u" aria-label="UNO antes de tiempo: robas dos cartas" hx-post="/r/{{.RoomCode}}/uno-early" hx-vals='{"game":{{.GameID}},"version":{{.Version}}}' hx-target="#board" hx-swap="innerHTML" hx-disabled-elt="this">¡UNO! (+2 si te adelantas) <kbd>U</kbd></button>{{end}}
 {{if .CanCallLast}}<button type="button" class="btn btn-last" data-key="u" aria-keyshortcuts="u" hx-post="/r/{{.RoomCode}}/call" hx-target="#board" hx-swap="innerHTML" hx-disabled-elt="this">ULTIMA! <kbd>U</kbd></button>{{end}}
-{{if not (or .CanDraw .CanPass .CanCallLast)}}<span class="actions-idle">{{if .IAmEliminated}}Estas mirando la partida{{else if .Finished}}Fin de la partida{{else if .Me.IsActor}}Elige una carta{{else}}Espera tu turno{{end}}</span>{{end}}
+{{if not (or .CanDraw .CanPass .CanCallLast .CanEarlyUNO)}}<span class="actions-idle">{{if .IAmEliminated}}Estas mirando la partida{{else if .Finished}}Fin de la partida{{else if .Me.IsActor}}Elige una carta{{else}}Espera tu turno{{end}}</span>{{end}}
 {{if $oot}}<span class="oot-note"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M13.5 1.5 4 13.5h6.5L9 22.5l10-12.5h-6.5z" fill="currentColor"/></svg>Fuera de turno: tirar cuesta +2</span>{{end}}
 </div>
 </div>{{end}}
@@ -183,7 +187,7 @@
 {{define "dirarrow"}}<svg class="dir-arrow {{.}}" viewBox="0 0 40 120" focusable="false"><path d="M33 112C4 97 4 23 31 9" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round"/><path d="M40 4.5 34.6 16.2 27.6 2.6z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>{{end}}
 
 {{define "zones"}}
-{{range .}}<path class="zp zc-{{.Player.Seat}}{{if .Player.IsActor}} active{{end}}{{if .Player.Danger}} is-danger{{end}}{{if .Player.Eliminated}} is-out{{end}}{{if .Player.IsWinner}} is-winner{{end}}" d="{{.Path}}"/>
+{{range .}}<path data-seat="{{.Player.Seat}}" class="zp zc-{{.Player.Seat}}{{if .Player.IsActor}} active{{end}}{{if .Player.Danger}} is-danger{{end}}{{if .Player.Eliminated}} is-out{{end}}{{if .Player.IsWinner}} is-winner{{end}}" d="{{.Path}}"/>
 <path class="zr zc-{{.Player.Seat}}{{if .Player.IsActor}} active{{end}}{{if .Player.Eliminated}} is-out{{end}}" d="{{.Rail}}"/>{{end}}
 {{range .}}{{if or .Player.IsActor .Player.IsWinner}}<g class="lift zc-{{.Player.Seat}}{{if .Player.IsWinner}} is-winner{{end}}">
 <path class="lift-shadow" d="{{.Path}}"/><path class="lift-side" d="{{.Path}}" transform="translate(0 0.03)"/><path class="lift-side" d="{{.Path}}" transform="translate(0 0.015)"/><path class="lift-top" d="{{.Path}}"/><path class="lift-rail" d="{{.Rail}}"/></g>{{end}}{{end}}

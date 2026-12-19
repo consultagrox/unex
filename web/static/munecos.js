@@ -616,10 +616,186 @@ ${eyes(look.eyes, g, SK)}<g class="brows" opacity="0" stroke="#222" stroke-width
   // Tocar, cosquillas, levantar, mover y soltar se mandan al servidor, que
   // los reparte a toda la sala (evento SSE "muneco"). Tocar y cosquillas se
   // animan cuando vuelve el eco, asi se ven a la vez en todas las pantallas.
+  // Rueda de reacciones. El indice del sector es solo UI; el servidor
+  // autoriza la accion y todos animan el mismo mensaje de la sala.
+  const gestures = [
+    ['laugh', 'Re\u00edrse', 'M4 13c2 5 5 7 8 7s6-2 8-7H4zm2-3 3-3 2 3m2 0 2-3 3 3'],
+    ['clap', 'Aplaudir', 'M6 17l3-7 3 1 2 6m-8 0 3 4h6l3-3m-6-17v4m5-3-2 4m5-1-3 3'],
+    ['dance', 'Bailar', 'M6 16V6l13-3v11M6 16c-4-1-5 4-2 4 2 0 2-2 2-4zm13-2c-4-1-5 4-2 4 2 0 2-2 2-4z'],
+    ['scared', 'Asustarse', 'M6 20V9a6 6 0 1 1 12 0v11l-3-2-3 2-3-2-3 2zm3-11h.1m5.9 0h.1M10 14a2 2 0 1 1 4 0'],
+    ['highfive', 'Chocar los cinco', 'M3 18l5-4 2-5 2 2-1 5-4 5m14-3-5-4-2-5-2 2 1 5 4 5m-5-17v2M7 5l2 2m8-2-2 2'],
+    ['corral', 'Corralito', 'M4 21V7l2-2 2 2v14m2 0V7l2-2 2 2v14m2 0V7l2-2 2 2v14M3 11h18M3 17h18'],
+    ['steal', 'Travesura del mazo', 'M5 3h10v14H5zM15 7h4v14H9v-4m0-9 2 2-2 2-2-2 2-2z'],
+    ['dramatic', 'Hacer drama', 'M5 3h14v11c0 4-4 7-7 7s-7-3-7-7V3zm3 5 2 1m6-1-2 1m-5 7q3-5 6 0']
+  ];
+  const gestureSet = new Set(gestures.map(g => g[0]));
+  const duo = a => a === 'highfive' || a === 'corral';
+  const svgIcon = d => '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="' + d + '"/></svg>';
+  let wheel, wheelBtn, gesturePending = '', nextGesture = 0;
+
+  function buildWheel() {
+    const chat = document.querySelector('.topbar .chat-toggle');
+    if (!chat) return;
+    wheelBtn = document.createElement('button');
+    wheelBtn.type = 'button';
+    wheelBtn.className = 'tool-btn mn-wheel-open';
+    wheelBtn.hidden = true;
+    wheelBtn.title = 'Reacciones de los mu\u00f1ecos';
+    wheelBtn.setAttribute('aria-label', wheelBtn.title);
+    wheelBtn.setAttribute('aria-haspopup', 'dialog');
+    wheelBtn.innerHTML = svgIcon('M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8 13q4 5 8 0M9 9h.01M15 9h.01');
+    chat.before(wheelBtn);
+    wheel = document.createElement('dialog');
+    wheel.className = 'mn-wheel';
+    wheel.setAttribute('aria-labelledby', 'mn-wheel-title');
+    wheel.innerHTML = '<h2 id="mn-wheel-title">Reacciones</h2><button type="button" class="mn-wheel-x" aria-label="Cerrar">&#215;</button>' +
+      '<div class="mn-wheel-ring"><span class="mn-wheel-center" aria-hidden="true">Eleg\u00ed<br>un gesto</span>' +
+      gestures.map(([a, label, d], i) => {
+        const theta = i * Math.PI / 4 - Math.PI / 2;
+        return '<button type="button" data-mn-gesture="' + a + '" title="' + label + '" style="--wx:' + (50 + 34 * Math.cos(theta)).toFixed(2) + '%;--wy:' + (50 + 34 * Math.sin(theta)).toFixed(2) + '%">' + svgIcon(d) + '<span>' + label + '</span></button>';
+      }).join('') + '</div><div class="mn-wheel-targets" hidden><p>Eleg\u00ed un mu\u00f1eco</p><div></div><button class="mn-wheel-back" type="button">Volver a los gestos</button></div>';
+    // HTMX observa el tablero, no este dialogo.
+    document.body.appendChild(wheel);
+    wheelBtn.addEventListener('click', () => {
+      if (!gestureAllowed() || !wheel || wheel.open) return;
+      gestureScreen('');
+      wheel.showModal();
+    });
+    wheel.addEventListener('click', e => {
+      if (e.target === wheel) {
+        const r = wheel.getBoundingClientRect();
+        if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) wheel.close();
+        return;
+      }
+      if (e.target.closest('.mn-wheel-x')) { wheel.close(); return; }
+      if (e.target.closest('.mn-wheel-back')) { gestureScreen(''); wheel.querySelector('[data-mn-gesture]').focus(); return; }
+      const b = e.target.closest('[data-mn-gesture]');
+      if (b) {
+        const a = b.dataset.mnGesture;
+        if (duo(a)) { gestureScreen(a); wheel.querySelector('[data-mn-target]:not([disabled]), .mn-wheel-back').focus(); }
+        else playGesture(a, myseat());
+        return;
+      }
+      const target = e.target.closest('[data-mn-target]');
+      if (target) playGesture(gesturePending, +target.dataset.mnTarget);
+    });
+  }
+
+  function gestureAllowed() { const w = ws.get(myseat()); return on && !!felt && !finished && !!w && !w.out; }
+  function paintWheel() {
+    if (!wheelBtn) return;
+    wheelBtn.hidden = !gestureAllowed();
+    if (wheelBtn.hidden && wheel.open) wheel.close();
+  }
+  function gestureScreen(a) {
+    gesturePending = a;
+    wheel.querySelector('.mn-wheel-ring').hidden = !!a;
+    const list = wheel.querySelector('.mn-wheel-targets');
+    list.hidden = !a;
+    if (!a) {
+      wheel.querySelectorAll('[data-mn-gesture]').forEach(b => { b.disabled = duo(b.dataset.mnGesture) && !alive().some(w => !w.me); });
+      return;
+    }
+    list.querySelector('p').textContent = a === 'corral' ? '\u00bfA qui\u00e9n le armamos un corralito?' : '\u00bfCon qui\u00e9n choc\u00e1s los cinco?';
+    list.querySelector('div').replaceChildren(...alive().filter(w => !w.me).sort((a, b) => a.seat - b.seat).map(w => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.dataset.mnTarget = w.seat; b.textContent = w.name; return b;
+    }));
+  }
+  function playGesture(a, seat) {
+    if (!gestureAllowed() || !gestureSet.has(a) || !ws.has(seat) || ws.get(seat).out) return;
+    wheel.close();
+    if (performance.now() < nextGesture) return; // no se encolan gestos repetidos
+    nextGesture = performance.now() + 3000;
+    send(a, ws.get(seat), 0, 0);
+  }
+
+  function toyProp(w, kind, duration, scale = 1) {
+    const el = document.createElement('span');
+    el.className = 'mn-prop mn-prop-' + kind;
+    el.style.setProperty('--prop-scale', scale);
+    w.el.appendChild(el);
+    setTimeout(() => el.remove(), duration);
+    return el;
+  }
+  function playToyGesture(m) {
+    if (!on || !geom || finished || String(m.g) !== String(game) || now() - m.t > 5500) return;
+    const w = ws.get(m.b), target = ws.get(m.s);
+    if (!w || !target || w.out || target.out || w.state === 'drag' || target.state === 'drag') return;
+    // Las escenas nunca cambian el juego. La variante sale del mensaje SSE,
+    // no de Math.random: los clientes ven el mismo remate.
+    const salt = (m.t + 3 * m.b + 11 * m.s) % 3;
+    w.el.dataset.gesture = m.a;
+    const token = Symbol(), currentGame = game;
+    w.gestureToken = token;
+    const later = (ms, fn) => setTimeout(() => {
+      if (game === currentGame && on && !finished && w.gestureToken === token && ws.get(w.seat) === w && !w.out && w.state !== 'drag') fn();
+    }, ms);
+    later(2850, () => delete w.el.dataset.gesture);
+    const labels = { laugh: 'Ja, ja, ja!', clap: 'Bravo!', dance: 'A bailar!', scared: '\u00a1Qu\u00e9 susto!', dramatic: 'No me recupero.', steal: 'Nadie vio nada.', highfive: '\u00a1Esos cinco!', corral: '\u00a1Corralito!' };
+    if (reduce) { say(duo(m.a) ? target : w, labels[m.a], 2200); if (m.a === 'corral') toyProp(target, 'fence', 1500, .75); return; }
+    switch (m.a) {
+      case 'laugh': set(w, 'laugh', 108, 'walk'); say(w, labels.laugh); break;
+      case 'clap': set(w, 'clap', 100, 'walk'); say(w, labels.clap); break;
+      case 'dance': set(w, 'dance', 130, 'walk'); say(w, labels.dance); break;
+      case 'scared': set(w, 'cower', 63, 'hop'); say(w, labels.scared); break;
+      case 'dramatic': set(w, 'flat', 105, 'dizzy'); say(w, labels.dramatic); break;
+      case 'highfive': {
+        const p = pos(target, now());
+        travel(w, p.phi - .19, p.rho, 475, now() + 1040);
+        set(target, 'idle', 37, 'walk');
+        later(520, () => {
+          if (target.out || target.state === 'drag' || ws.get(target.seat) !== target) return;
+          set(w, 'cheer', 25, 'dance'); set(target, 'cheer', 25, 'dance');
+          toyProp(target, 'spark', 650); say(w, labels.highfive);
+          later(1000, () => { set(w, 'walk'); if (!target.out && target.state === 'dance') set(target, 'walk'); });
+        });
+        break;
+      }
+      case 'corral': {
+        set(w, 'laugh', 82, 'walk');
+        set(target, 'cower', 75, 'walk');
+        const fence = toyProp(target, 'fence', 2760, clamp((RX(target.s) * K * 4 + 18) / 48, .75, 2.05));
+        say(target, labels.corral);
+        later(1170, () => {
+          if (target.out || target.state === 'drag' || ws.get(target.seat) !== target) { fence.remove(); return; }
+          const p = pos(target, now());
+          fence.remove();
+          if (salt === 0) {
+            set(target, 'hop', 35, 'walk'); target.jv += 6;
+            toyProp(target, 'spark', 690); say(target, '\u00a1Salto ol\u00edmpico!');
+          } else if (salt === 1) {
+            set(target, 'spin', 40, 'walk'); travel(target, p.phi + .4, .8, 520, now() + 630);
+            toyProp(target, 'dust', 670); say(target, '\u00a1Hice un t\u00fanel!');
+          } else {
+            set(target, 'cheer', 36, 'walk'); toyProp(target, 'propeller', 1050);
+            travel(target, p.phi - .37, .8, 680, now() + 850); target.jv += 7; say(target, '\u00a1Helic\u00f3ptero de bolsillo!');
+          }
+        });
+        break;
+      }
+      case 'steal': {
+        // Solo se mueve un dorso de utileria, nunca una carta real.
+        const p = pos(w, now());
+        travel(w, p.phi, .57, 430, now() + 1220);
+        later(470, () => {
+          const card = toyProp(w, 'fakecard', 1150);
+          say(w, labels.steal);
+          later(460, () => {
+            set(w, 'trip', 42, 'dizzy'); say(w, '\u00a1Uy! Va de vuelta.');
+            card.classList.add('returns');
+          });
+        });
+        break;
+      }
+    }
+  }
+
   const drops = new Map(); // ultimo "drop" por asiento
   function send(a, w, phi = 0, rho = 1) {
     if (!code) return Promise.resolve(false);
     const body = new URLSearchParams({ a, s: String(w.seat), p: clamp(phi, 0, 12).toFixed(3), r: clamp(rho, 0, 3).toFixed(3), c: cid });
+    if (gestureSet.has(a)) body.set('g', game);
     return fetch('/r/' + encodeURIComponent(code) + '/muneco', { method: 'POST', body, credentials: 'same-origin', keepalive: a === 'drop' })
       .then(r => r.ok, () => false);
   }
@@ -627,6 +803,7 @@ ${eyes(look.eyes, g, SK)}<g class="brows" opacity="0" stroke="#222" stroke-width
     if (!m || typeof m !== 'object') return;
     if (typeof m.t === 'number') { const o = m.t - Date.now(); if (!synced || o > off) { off = o; synced = true; } }
     if (m.a === 'clock') return;
+    if (gestureSet.has(m.a)) { playToyGesture(m); return; }
     if (m.a === 'drop') drops.set(m.s, m);
     const w = ws.get(m.s);
     if (!w || !on || reduce || !geom) return;
@@ -1159,7 +1336,7 @@ ${eyes(look.eyes, g, SK)}<g class="brows" opacity="0" stroke="#222" stroke-width
     const table = document.querySelector('#board .table');
     paintVictory(table);
     const f = table && table.querySelector('.felt');
-    if (!f || !on) { hide(); return; }
+    if (!f || !on) { hide(); paintWheel(); return; }
     if (!stage) {
       stage = document.createElement('div'); stage.className = 'munecos'; stage.setAttribute('aria-hidden', 'true');
       talk = document.createElement('div'); talk.className = 'munecos-talk'; talk.setAttribute('aria-hidden', 'true');
@@ -1180,6 +1357,7 @@ ${eyes(look.eyes, g, SK)}<g class="brows" opacity="0" stroke="#222" stroke-width
     const items = [...table.querySelectorAll('.log-list li[data-seq]')].map(li => ({ seq: +li.dataset.seq, type: li.dataset.event, seat: +li.dataset.player, text: li.textContent }));
     const top = items.reduce((m, i) => Math.max(m, i.seq), lastSeq);
     sync(table, top);
+    paintWheel();
     const fresh = items.filter(i => i.seq > lastSeq).sort((x, y) => x.seq - y.seq);
     const live = lastSeq >= 0 && !reduce;
     if (live) fresh.forEach((ev, i) => setTimeout(() => { if (on) react(ev); else track(ev); }, 120 + i * 320));
@@ -1221,6 +1399,7 @@ ${eyes(look.eyes, g, SK)}<g class="brows" opacity="0" stroke="#222" stroke-width
   if (board) new MutationObserver(() => { if (!pending) { pending = true; queueMicrotask(() => { pending = false; attach(); }); } }).observe(board, { childList: true });
   document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); else if (felt) start(); });
   addEventListener('resize', () => { measure(); still(); });
+  buildWheel();
   paint();
   attach();
 })();

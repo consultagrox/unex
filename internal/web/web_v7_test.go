@@ -126,8 +126,8 @@ func TestTwelvePlayersRoom(t *testing.T) {
 		t.Fatalf("jugadores %d", len(g.Players))
 	}
 	html := a.get("/r/" + code).body
-	if !strings.Contains(html, "is-crowd") || strings.Count(html, "--dcos:") != 11 || strings.Count(html, "--mcos:") != 11 {
-		t.Fatalf("mesa de 12 sin arco: crowd %v dcos %d", strings.Contains(html, "is-crowd"), strings.Count(html, "--dcos:"))
+	if !strings.Contains(html, "is-crowd") || !strings.Contains(html, `style="--seats: 12"`) || strings.Count(html, `class="zp zc-`) != 12 || strings.Count(html, "--seat-i: ") != 22 {
+		t.Fatal("la mesa debe repartir 12 sectores y mostrar los 11 rivales y sus pilas")
 	}
 }
 

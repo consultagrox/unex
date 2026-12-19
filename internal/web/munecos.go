@@ -2,6 +2,7 @@ package web
 
 import (
 	"encoding/json"
+	"errors"
 	"math"
 	"net/http"
 	"regexp"
@@ -26,14 +27,20 @@ import (
 // centro relativa al paseo (1 = sobre el paseo).
 
 const (
-	toyBurst  = 30                    // mensajes seguidos permitidos a un jugador
-	toyRefill = 50 * time.Millisecond // recupera uno cada 50 ms (20 por segundo)
-	toyReplay = 25 * time.Second      // quien se conecta recibe los "drop" recientes
+	toyBurst            = 30                    // mensajes seguidos permitidos a un jugador
+	toyRefill           = 50 * time.Millisecond // recupera uno cada 50 ms (20 por segundo)
+	toyReplay           = 25 * time.Second      // quien se conecta recibe los "drop" recientes
+	toyReactionCooldown = 3 * time.Second
 )
 
 var (
 	toyActions = map[string]bool{"tap": true, "tickle": true, "grab": true, "move": true, "drop": true}
-	toyClient  = regexp.MustCompile(`^[a-z0-9]{1,16}$`)
+	// El valor indica si la reaccion usa el muneco de otro jugador.
+	toyReactions = map[string]bool{
+		"laugh": false, "clap": false, "dance": false, "scared": false,
+		"highfive": true, "corral": true, "steal": false, "dramatic": false,
+	}
+	toyClient = regexp.MustCompile(`^[a-z0-9]{1,16}$`)
 )
 
 // toyMsg es el JSON del evento "muneco". A "clock" solo lleva la hora del
@@ -47,6 +54,12 @@ type toyMsg struct {
 	N string  `json:"n,omitempty"` // nombre de quien lo hizo
 	B int     `json:"b"`           // asiento de quien lo hizo
 	C string  `json:"c,omitempty"` // id de la pestana que lo mando (ignora su eco)
+	G string  `json:"g,omitempty"` // partida; solo reacciones
+}
+
+type toyReactionKey struct {
+	game int64
+	seat int
 }
 
 type toyRecent struct {
@@ -57,13 +70,37 @@ type toyRecent struct {
 // toyHub reparte los mensajes por sala. Publish no bloquea: si una conexion
 // no da abasto se descartan mensajes (son efimeros).
 type toyHub struct {
-	mu     sync.Mutex
-	rooms  map[int64]map[chan []byte]struct{}
-	recent map[int64]map[int]toyRecent // ultimo "drop" por asiento
+	mu            sync.Mutex
+	rooms         map[int64]map[chan []byte]struct{}
+	recent        map[int64]map[int]toyRecent // ultimo "drop" por asiento
+	reactions     map[toyReactionKey]time.Time
+	reactionSweep time.Time
 }
 
 func newToyHub() *toyHub {
-	return &toyHub{rooms: map[int64]map[chan []byte]struct{}{}, recent: map[int64]map[int]toyRecent{}}
+	return &toyHub{rooms: map[int64]map[chan []byte]struct{}{}, recent: map[int64]map[int]toyRecent{}, reactions: map[toyReactionKey]time.Time{}}
+}
+
+// Reserve ambos munecos: varios jugadores no pueden repetir travesuras
+// sobre el mismo asiento continuamente. No afecta el limite del arrastre.
+func (h *toyHub) allowReaction(game int64, sender, target int, now time.Time) bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if !now.Before(h.reactionSweep) {
+		for k, until := range h.reactions {
+			if !now.Before(until) {
+				delete(h.reactions, k)
+			}
+		}
+		h.reactionSweep = now.Add(toyReactionCooldown)
+	}
+	b, s := toyReactionKey{game, sender}, toyReactionKey{game, target}
+	if now.Before(h.reactions[b]) || now.Before(h.reactions[s]) {
+		return false
+	}
+	h.reactions[b] = now.Add(toyReactionCooldown)
+	h.reactions[s] = now.Add(toyReactionCooldown)
+	return true
 }
 
 // Subscribe registra una conexion y devuelve, ademas, los "drop" recientes
@@ -164,33 +201,76 @@ func parseToyFloat(v string, lo, hi float64) (float64, bool) {
 }
 
 // handleMuneco reparte una accion sobre un muneco. Solo jugadores de la
-// sala y con la mesa armada (en juego o terminada). Responde 204 siempre que el pedido sea
-// valido (si se pasa del cupo, el mensaje se descarta en silencio).
+// sala y con la mesa armada. Las reacciones solo se emiten durante su
+// partida activa. Arrastrar mantiene su descarte silencioso.
 func (s *Server) handleMuneco(w http.ResponseWriter, r *http.Request) {
 	room, me, ok := s.member(w, r)
 	if !ok {
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
+	a := r.PostFormValue("a")
+	targeted, reaction := toyReactions[a]
 	if room.Status == store.RoomLobby {
-		w.WriteHeader(http.StatusNoContent)
+		if reaction {
+			w.WriteHeader(http.StatusConflict)
+		} else {
+			w.WriteHeader(http.StatusNoContent)
+		}
 		return
 	}
-	a := r.PostFormValue("a")
 	seat, err := strconv.Atoi(r.PostFormValue("s"))
 	p, okP := parseToyFloat(r.PostFormValue("p"), 0, engine.MaxPlayers)
 	rr, okR := parseToyFloat(r.PostFormValue("r"), 0, 3)
 	c := r.PostFormValue("c")
-	if !toyActions[a] || err != nil || seat < 0 || seat >= engine.MaxPlayers || !okP || !okR || (c != "" && !toyClient.MatchString(c)) {
+	if (!toyActions[a] && !reaction) || err != nil || seat < 0 || seat >= engine.MaxPlayers || !okP || !okR || (c != "" && !toyClient.MatchString(c)) {
 		w.WriteHeader(http.StatusBadRequest)
 		return
 	}
 	now := time.Now()
 	if !s.toyRate.allow(me.ID, now) {
-		w.WriteHeader(http.StatusNoContent)
+		if reaction {
+			w.WriteHeader(http.StatusTooManyRequests)
+		} else {
+			w.WriteHeader(http.StatusNoContent)
+		}
 		return
 	}
-	msg, err := json.Marshal(toyMsg{A: a, S: seat, P: p, R: rr, T: now.UnixMilli(), N: me.Name, B: me.Seat, C: c})
+	var match string
+	if reaction {
+		gid, err := strconv.ParseInt(r.PostFormValue("g"), 10, 64)
+		if err != nil || gid < 1 || p != 0 || rr != 0 || (targeted == (seat == me.Seat)) {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		game, state, err := s.loadGame(r.Context(), room.ID)
+		if err != nil {
+			if errors.Is(err, store.ErrNotFound) {
+				w.WriteHeader(http.StatusConflict)
+				return
+			}
+			s.internalError(w, r, err)
+			return
+		}
+		if gid != game.ID || state.Phase == engine.PhaseFinished {
+			w.WriteHeader(http.StatusConflict)
+			return
+		}
+		if me.Seat < 0 || me.Seat >= len(state.Players) || state.Players[me.Seat].Eliminated {
+			w.WriteHeader(http.StatusForbidden)
+			return
+		}
+		if seat >= len(state.Players) || state.Players[seat].Eliminated {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		if !s.toys.allowReaction(gid, me.Seat, seat, now) {
+			w.WriteHeader(http.StatusTooManyRequests)
+			return
+		}
+		match = strconv.FormatInt(gid, 10)
+	}
+	msg, err := json.Marshal(toyMsg{A: a, S: seat, P: p, R: rr, T: now.UnixMilli(), N: me.Name, B: me.Seat, C: c, G: match})
 	if err != nil {
 		s.internalError(w, r, err)
 		return
