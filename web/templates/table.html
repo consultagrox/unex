@@ -73,7 +73,7 @@
 <summary class="log-toggle"><svg class="log-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1.2" fill="currentColor"/><circle cx="3.5" cy="12" r="1.2" fill="currentColor"/><circle cx="3.5" cy="18" r="1.2" fill="currentColor"/></svg><span class="log-word">Historial</span><span class="log-n">{{len .Log}}<span class="sr-only"> eventos</span></span>{{with .Log}}<span class="log-last">{{range $i, $e := $.Log}}{{if eq (add $i 1) (len $.Log)}}{{$e.Text}}{{end}}{{end}}</span>{{end}}</summary>
 <div class="log-panel" role="region" aria-label="Historial de la partida">
 <div class="log-head"><h2 class="log-title">Historial</h2><button type="button" class="dlg-x log-close" data-close="log" aria-label="Cerrar el historial" title="Cerrar"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
-<ol class="log-list">{{range .Log}}<li>{{.Text}}</li>{{end}}</ol>
+<ol class="log-list">{{range .Log}}<li data-seq="{{.Seq}}" data-event="{{.Type}}" data-player="{{.Seat}}">{{.Text}}</li>{{end}}</ol>
 </div>
 </details>
 </div>

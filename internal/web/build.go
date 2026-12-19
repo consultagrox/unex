@@ -584,7 +584,7 @@ func buildTable(code string, version int64, g *engine.Game, mySeat int, isHost b
 	}
 
 	for _, e := range events {
-		t.Log = append(t.Log, view.LogEntry{Seq: e.Seq, Text: e.Text})
+		t.Log = append(t.Log, view.LogEntry{Seq: e.Seq, Text: e.Text, Type: e.Type, Seat: e.Seat})
 	}
 	return t, nil
 }

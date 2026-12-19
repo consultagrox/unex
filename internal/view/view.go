@@ -88,6 +88,8 @@ type SeatPos struct {
 
 // LogEntry es una linea del historial corto.
 type LogEntry struct {
+	Type string
+	Seat int
 	Seq  int64
 	Text string
 }

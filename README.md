@@ -119,14 +119,11 @@ en segundo plano, parpadea el titulo.
 
 ### Sonido
 
-`web/static/sound.js` sintetiza todo con la Web Audio API (sin archivos de
-audio, funciona sin conexion):
-
-- **Musica ambiente** generativa: pads lentos en re menor, bajo suave,
-  campanas con eco y viento filtrado.
-- **Efectos**: barajado (riffle + puente) al repartir una partida nueva o
-  la revancha, timbre de turno, tics de cuenta regresiva, turno vencido y
-  mensaje de chat.
+Web Audio reproduce las tres pistas y los 25 efectos locales de edu-avalancha.
+La portada y la sala usan sala.mp3. Al empezar suena mesa.mp3 y durante el
+ultimo minuto, urgente.mp3. En los ultimos cinco segundos de tu turno
+la musica acelera y suena un tic por segundo. Se conserva el aviso de chat
+sintetizado de UNOX. Los efectos de robo y fin se sincronizan con la mesa.
 
 Los botones de nota musical y altavoz de la barra superior (tambien en la
 pantalla de inicio) apagan o encienden la musica y los efectos por separado;

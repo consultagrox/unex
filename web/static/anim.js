@@ -118,6 +118,7 @@
     var el = b.querySelector('#anim-meta');
     var g = function (n) { return el ? el.getAttribute('data-' + n) || '' : ''; };
     return {
+      el: el,
       version: num(g('version')),
       playSeat: g('play-seat'),
       playMe: g('play-me') === 'true',
@@ -749,6 +750,7 @@
       }
       var tick = origin && drew ? counter(b, burstN) : null;
       var meSeat = b.querySelector('.me-seat .seat-av') || b.querySelector('.me-seat');
+      if (origin && drew && meta.el) meta.el.dataset.burst = "1";
       var lastK = burstN - 1;
       each(fresh.slice(0, cz.vis), function (id, k) {
         var el = now[id];
@@ -887,11 +889,15 @@
       });
     }
 
+    // sound.js lee estos tiempos despues del swap, antes de lanzar los vuelos.
+    if (meta.el) meta.el.dataset.soundDelay = Math.max(wait, st.roulWait);
+
     // h) Fin: el cartel espera a la carta ganadora (si vuela) o a la pila
     // que elimino al penultimo jugador.
     if (!prev.finished && b.querySelector('.table[data-phase="finished"]')) {
       var endAt = Math.max(st.queue.length ? PLAY_MS : 0, wait ? wait + 900 : 0);
       var party = celebrate(b, endAt);
+      if (party && meta.el) meta.el.dataset.soundDelay = endAt + 200;
       delayEnd(b, endAt + party);
     }
   }
@@ -989,6 +995,7 @@
     if (!st.roul && n >= 3) {
       offs = accel(n, 380, 110, cz.span > 0 ? cz.span - PILE_MS - 150 : 0);
     }
+    if (meta.el) meta.el.dataset.burst = "1";
     var av = chipBox(li);
     // La pila se forma al lado de la ficha, hacia el centro de la mesa, para
     // no tapar avatar ni contador.

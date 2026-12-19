@@ -7,7 +7,7 @@
 //     timbre, aparece un cartel, vibra el movil y parpadea el titulo si la
 //     pestana esta oculta.
 //   - Reparto: si llega una mesa de otra partida (data-game distinto, p.ej.
-//     al iniciar o en la revancha) suena el barajado.
+//     al iniciar o en la revancha) se espera al reparto animado.
 //   - Chat: abre/cierra el panel, inserta emojis, limpia el campo al enviar,
 //     descarta mensajes repetidos (al reconectar el SSE reenvia el
 //     historial), cuenta no leidos y muestra la hora local.
@@ -37,8 +37,7 @@
   var st = {
     gameId: null,   // partida mostrada (null = aun no se leyo; '' = sala de espera)
     myTurn: false,
-    hadTimeout: false,
-    timer: null,    // { el, deadline, ms, skew, mine, lastSec }
+    timer: null,    // { el, deadline, ms, skew }
     title: document.title,
     blink: 0
   };
@@ -53,15 +52,10 @@
     var t = table();
     var gameId = t ? t.getAttribute('data-game') || '' : '';
     var mine = !!(t && t.getAttribute('data-my-turn') === 'true');
-    var hasTimeout = !!(t && t.querySelector('.alert-turn_timeout'));
     var dealt = false;
 
     if (fromSwap && st.gameId !== null && t && gameId && gameId !== st.gameId) {
-      sound('shuffle');
       dealt = true;
-    }
-    if (fromSwap && hasTimeout && !st.hadTimeout) {
-      sound('timeout');
     }
     if (fromSwap && mine && !st.myTurn) {
       // Tras el barajado, el aviso espera a que termine.
@@ -69,11 +63,10 @@
     }
     st.gameId = gameId;
     st.myTurn = mine;
-    st.hadTimeout = hasTimeout;
     if (!mine) {
       stopBlink();
     }
-    readTimer(t, mine);
+    readTimer(t);
   }
 
   // ---------- Aviso de turno ----------
@@ -81,7 +74,6 @@
     if (!st.myTurn) {
       return;
     }
-    sound('turn');
     if (navigator.vibrate) {
       try { navigator.vibrate([90, 60, 90]); } catch (e) { /* sin permiso */ }
     }
@@ -133,7 +125,7 @@
   });
 
   // ---------- Contador de turno ----------
-  function readTimer(t, mine) {
+  function readTimer(t) {
     var el = t && t.querySelector('.turn-timer[data-turn-deadline]');
     if (!el || t.getAttribute('data-phase') === 'finished') {
       st.timer = null;
@@ -144,9 +136,7 @@
       el: el,
       deadline: num(el.getAttribute('data-turn-deadline')),
       ms: num(el.getAttribute('data-turn-ms')),
-      skew: serverNow > 0 ? Date.now() - serverNow : 0,
-      mine: mine,
-      lastSec: -1
+      skew: serverNow > 0 ? Date.now() - serverNow : 0
     };
     tickTimer();
   }
@@ -177,12 +167,6 @@
     each(document.querySelectorAll('#board .is-actor .seat-av'), function (av) {
       av.style.setProperty('--tp', frac.toFixed(3));
     });
-    if (tm.mine && sec !== tm.lastSec) {
-      if (sec > 0 && sec <= 5 && tm.lastSec !== -1) {
-        sound('tick');
-      }
-      tm.lastSec = sec;
-    }
   }
 
   window.setInterval(tickTimer, 200);
