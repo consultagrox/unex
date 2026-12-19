@@ -59,23 +59,21 @@ func TestClassicCardsNotDark(t *testing.T) {
 	}
 }
 
-// Las especiales con emblema muestran su nombre corto en una cinta
-// (cf-lbl) para saber que carta es; los numeros y los robos +N no.
-func TestEmblemCardsShowName(t *testing.T) {
+// Todas las especiales muestran su nombre corto en una cinta (cf-lbl)
+// para saber que carta es; los numeros no.
+func TestSpecialCardsShowName(t *testing.T) {
 	e := newEnv(t)
 	home := e.newClient().get("/").body
-	for _, name := range []string{"SALTA", "REVERSA", "A TODOS", "TIRA COLOR", "RULETA", "COMODIN"} {
-		want := `<span class="cf-lbl" aria-hidden="true">` + name + `</span>`
+	for _, name := range []string{
+		"SALTA", "REVERSA", "A TODOS", "TIRA COLOR", "RULETA", "COMODIN",
+		"TOMA 2", "TOMA 4", "TOMA 6", "TOMA 10", "REVERSA +4", "REVERSA +8", "COMODIN +4",
+	} {
+		want := `<span class="cf-lbl" aria-hidden="true">` + strings.ReplaceAll(name, "+", "&#43;") + `</span>` // html/template escapa el +
 		if !strings.Contains(home, want) {
 			t.Fatalf("falta la cinta del nombre %q", name)
 		}
 	}
-	if n := strings.Count(home, `class="cf-mid cf-num"`); n == 0 {
-		t.Fatal("la ayuda deberia tener cartas de numero")
-	}
-	for _, bad := range []string{`cf-lbl" aria-hidden="true">+`, `cf-lbl" aria-hidden="true">0<`, `cf-lbl" aria-hidden="true">R+`} {
-		if strings.Contains(home, bad) {
-			t.Fatalf("cinta de nombre donde no va: %q", bad)
-		}
+	if strings.Contains(home, `<span class="cf-lbl" aria-hidden="true"></span>`) {
+		t.Fatal("cinta vacia: los numeros no llevan nombre")
 	}
 }

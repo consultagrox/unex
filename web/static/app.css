@@ -545,12 +545,19 @@ kbd {
 .cf-draw .cf-main.is-2d { font-size: calc(var(--w) * .25); }
 .cf-draw .ic .mc { stroke: var(--ol); stroke-width: 1; }
 .cf-mid .ic-wild { stroke: var(--ol); stroke-width: .9; }
-/* Emblemas: el dibujo sube un poco y debajo va la cinta con el nombre
-   corto de la carta (SALTA, REVERSA, RULETA...), para saber que es. */
+/* Especiales: el dibujo sube un poco y debajo va la cinta con el nombre
+   corto de la carta (SALTA, TOMA 2, REVERSA +4...), para saber que es. */
 .cf-emb .cf-ico { width: calc(var(--w) * .5); margin-top: calc(var(--w) * -.16); }
+/* Robos: el emblema y el +N suben y se achican para dejar sitio a la cinta. */
+.cf-draw { padding-bottom: calc(var(--w) * .3); }
+.cf-draw .cf-ico { width: calc(var(--w) * .36); }
+.cf-draw .cf-main { font-size: calc(var(--w) * .25); }
+.cf-draw .cf-main.is-2d { font-size: calc(var(--w) * .22); }
 .cf-lbl {
   position: absolute;
-  z-index: 1;
+  /* Sobre las esquinas: en REVERSA +4 o COMODIN +4 la marca de color de
+     la esquina de abajo llega a la altura de la cinta. */
+  z-index: 3;
   left: 50%;
   top: 63%;
   max-width: calc(var(--w) * .94);
@@ -561,7 +568,7 @@ kbd {
   color: #ffffff;
   /* Piso de 7px: en el celular la mano es chica y el nombre debe leerse. */
   font-size: max(calc(var(--w) * .095), 7px);
-  letter-spacing: .02em;
+  letter-spacing: 0;
   line-height: 1;
   white-space: nowrap;
   overflow: hidden;
