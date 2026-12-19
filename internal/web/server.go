@@ -82,6 +82,8 @@ var requiredTemplates = []string{"home", "room", "board", "lobby", "table", "fla
 func templateFuncs() template.FuncMap {
 	return template.FuncMap{
 		"add": func(a, b int) int { return a + b },
+		// join: une textos ("Ana, Beto").
+		"join": strings.Join,
 		// turnSecs: segundos restantes del turno, redondeados hacia arriba ("12 s").
 		"turnSecs": func(ms int64) string { return strconv.FormatInt((max(ms, 0)+999)/1000, 10) + " s" },
 		// turnFrac: fraccion restante del turno (0 a 1) para la barra.

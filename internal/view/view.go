@@ -117,7 +117,13 @@ type Table struct {
 	WinnerName    string
 	IWon          bool
 	IAmEliminated bool
-	IsHost        bool // puede iniciar revancha
+	IsHost        bool // puede cambiar las reglas de la revancha
+
+	// Votacion de revancha (partida terminada): empieza cuando aceptan todos.
+	RematchVoted   bool     // el espectador ya acepto
+	RematchYes     int      // aceptaron (los bots siempre)
+	RematchTotal   int      // jugadores
+	RematchWaiting []string // humanos que faltan
 }
 
 // DrawAnim describe la animacion del ultimo robo multiple.

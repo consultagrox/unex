@@ -1489,6 +1489,12 @@
       st.ghosts = [];
       return;
     }
+    // Votos de revancha: el cartel final ya estaba a la vista, no vuelve a
+    // entrar con cada voto (antes del primer pintado).
+    var still = prev && prev.finished && table.getAttribute('data-phase') === 'finished';
+    each(b.querySelectorAll('.backdrop-end'), function (bd) {
+      bd.classList.toggle('is-still', !!still);
+    });
     var hand = b.querySelector('.hand[data-seat]');
     if (hand && prev && prev.ok) {
       hand.scrollLeft = prev.scroll; // igual que app.js, pero antes de medir

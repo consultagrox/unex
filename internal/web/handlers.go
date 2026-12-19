@@ -577,6 +577,18 @@ func (s *Server) handleConfig(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, r, err)
 		return
 	}
+	// Con la partida terminada, reglas nuevas reinician la votacion de
+	// revancha: cada uno acepta lo que se va a jugar.
+	if room.Status == store.RoomFinished {
+		err := s.mutateFinished(r.Context(), room.ID, func(g *engine.Game) error {
+			g.Rematch = nil
+			return nil
+		})
+		if err != nil && !errors.Is(err, engine.ErrNotFinished) && !errors.Is(err, store.ErrNotFound) {
+			s.internalError(w, r, err)
+			return
+		}
+	}
 	s.hub.Notify(room.ID)
 	s.respondBoard(w, r, room.Code, me)
 }
@@ -598,21 +610,67 @@ func (s *Server) handleStart(w http.ResponseWriter, r *http.Request) {
 	s.startGame(w, r, room, me)
 }
 
-// handleRematch inicia una partida nueva con los mismos jugadores.
+// handleRematch registra el voto de revancha del jugador (vote=no lo
+// retira). Cuando aceptan todos (los bots aceptan solos) empieza una partida
+// nueva con los mismos jugadores.
 func (s *Server) handleRematch(w http.ResponseWriter, r *http.Request) {
 	room, me, ok := s.member(w, r)
 	if !ok {
-		return
-	}
-	if me.ID != room.HostPlayerID {
-		s.flash(w, r, http.StatusOK, msgOnlyHost)
 		return
 	}
 	if room.Status != store.RoomFinished {
 		s.flash(w, r, http.StatusOK, msgNotFinished)
 		return
 	}
-	s.startGame(w, r, room, me)
+	yes := r.PostFormValue("vote") != "no"
+	ready := false
+	err := s.mutateFinished(r.Context(), room.ID, func(g *engine.Game) error {
+		var err error
+		ready, err = g.VoteRematch(me.Seat, yes)
+		return err
+	})
+	switch {
+	case err == nil:
+	case errors.Is(err, engine.ErrNotFinished):
+		s.flash(w, r, http.StatusOK, msgNotFinished)
+		return
+	default:
+		s.actionError(w, r, err)
+		return
+	}
+	if ready {
+		s.startGame(w, r, room, me)
+		return
+	}
+	s.hub.Notify(room.ID)
+	s.respondBoard(w, r, room.Code, me)
+}
+
+// mutateFinished cambia el estado de la partida terminada de la sala (votos
+// de revancha). Si la partida ya no esta terminada devuelve ErrNotFinished.
+func (s *Server) mutateFinished(ctx context.Context, roomID int64, fn func(g *engine.Game) error) error {
+	game, err := s.st.GetCurrentGame(ctx, roomID)
+	if err != nil {
+		return err
+	}
+	_, err = s.st.UpdateGame(ctx, game.ID, func(state []byte) (store.MutateResult, error) {
+		var g engine.Game
+		if err := json.Unmarshal(state, &g); err != nil {
+			return store.MutateResult{}, fmt.Errorf("web: estado de partida corrupto: %w", err)
+		}
+		if g.Phase != engine.PhaseFinished {
+			return store.MutateResult{}, engine.ErrNotFinished
+		}
+		if err := fn(&g); err != nil {
+			return store.MutateResult{}, err
+		}
+		next, err := json.Marshal(&g)
+		if err != nil {
+			return store.MutateResult{}, err
+		}
+		return store.MutateResult{State: next, Finished: true, Winner: g.Winner, Clock: clockState(&g)}, nil
+	})
+	return err
 }
 
 // startGame crea el estado inicial con el engine y lo persiste.

@@ -65,6 +65,11 @@ por que no. En tu turno, una linea sobre la mano resume que puedes hacer.
   +4 a Bot Beto", "Bot Carla roba 8 cartas del acumulado". Lo que te afecta
   sale en naranja y dura 6 s; lo que hiciste tu, en amarillo; lo de los
   demas, en la placa del fieltro durante 3,5 s. El asiento afectado late.
+- **Revancha por votacion**: al terminar, cada jugador pulsa "Quiero
+  revancha" (y puede arrepentirse); los bots aceptan solos. El cartel final
+  muestra cuantos aceptaron y quien falta. Cuando aceptan todos empieza una
+  partida nueva con todos los de la sala, eliminados incluidos. Si el
+  anfitrion cambia las reglas antes, la votacion vuelve a empezar.
 - **Reloj**: al llegar a 0 gana quien tenga menos cartas; desempate por menor
   suma de puntos (numero = su valor, accion = 20, comodin = 50); si persiste,
   empate entre ellos.

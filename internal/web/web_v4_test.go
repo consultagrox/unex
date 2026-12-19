@@ -249,11 +249,79 @@ func TestRematchUsesRules(t *testing.T) {
 	// Con la partida terminada el anfitrion cambia las reglas.
 	expectBoard(t, a.post("/r/"+code+"/config", url.Values{"rule0": {"1"}, "rules_present": {"1"}}))
 	expectRules(t, e, code, false, true)
-	r := a.post("/r/"+code+"/rematch", nil)
+	expectBoard(t, a.post("/r/"+code+"/rematch", nil))
+	r := b.post("/r/"+code+"/rematch", nil) // aceptan los dos: empieza
 	expectBoard(t, r)
 	_, _, g := e.state(code)
 	if g.Phase == engine.PhaseFinished || g.House == nil || g.House.Rule7Swap || !g.House.Rule0Rotate {
 		t.Fatalf("revancha fase %s House %+v", g.Phase, g.House)
 	}
 	expectBadges(t, "mesa revancha", r.body, false, true)
+}
+
+// La revancha es una votacion: empieza cuando aceptan todos los humanos
+// (los bots aceptan solos); cualquiera vota, y un voto se puede retirar.
+func TestRematchVote(t *testing.T) {
+	e, fc := newFakeEnv(t)
+	a, b := e.newClient(), e.newClient()
+	code := a.createRoomWith(url.Values{"name": {"Alice"}, "timer": {"5"}})
+	b.join("Bob", code)
+	expectBoard(t, a.post("/r/"+code+"/bots", nil))
+	expectBoard(t, a.post("/r/"+code+"/start", nil))
+	fc.Advance(5*time.Minute + time.Second)
+	if n := e.srv.checkClocks(context.Background()); n != 1 {
+		t.Fatalf("el vigilante termino %d partidas", n)
+	}
+	p := "/r/" + code
+
+	// Al terminar: el bot ya acepto, faltan Alice y Bob. Bob (no anfitrion)
+	// tambien puede votar.
+	if h := b.get(p).body; !strings.Contains(h, `data-rematch="1/3"`) || !strings.Contains(h, `hx-post="`+p+`/rematch"`) {
+		t.Fatalf("Bob no ve la votacion 1/3: %q", h)
+	}
+	r := b.post(p+"/rematch", nil)
+	expectBoard(t, r)
+	if !strings.Contains(r.body, `data-rematch="2/3"`) || !strings.Contains(r.body, "Falta Alice") {
+		t.Fatalf("tras votar Bob: %q", r.body)
+	}
+	if room, _, g := e.state(code); room.Status != store.RoomFinished || g.Phase != engine.PhaseFinished {
+		t.Fatalf("empezo sin el voto de Alice: sala %s", room.Status)
+	}
+	// Bob se arrepiente y vuelve a aceptar.
+	if r = b.post(p+"/rematch", url.Values{"vote": {"no"}}); !strings.Contains(r.body, `data-rematch="1/3"`) {
+		t.Fatalf("retirar voto: %q", r.body)
+	}
+	expectBoard(t, b.post(p+"/rematch", nil))
+	// Alice ve quien acepto y acepta: empieza con los tres.
+	if h := a.get(p).body; !strings.Contains(h, `data-rematch="2/3"`) {
+		t.Fatalf("Alice no ve el voto de Bob")
+	}
+	r = a.post(p+"/rematch", nil)
+	expectBoard(t, r)
+	room, game, g := e.state(code)
+	if room.Status != store.RoomPlaying || game.Status != store.GamePlaying || len(g.Players) != 3 || len(g.Rematch) != 0 {
+		t.Fatalf("revancha: sala %s partida %s jugadores %d votos %v", room.Status, game.Status, len(g.Players), g.Rematch)
+	}
+	// En juego no se vota.
+	expectFlash(t, a.post(p+"/rematch", nil), "aun no termino")
+}
+
+// Si el anfitrion cambia las reglas despues de terminar, los votos se
+// reinician: cada uno acepta las reglas nuevas.
+func TestRematchVotesResetOnConfig(t *testing.T) {
+	e, fc := newFakeEnv(t)
+	a, b := e.newClient(), e.newClient()
+	code := a.createRoomWith(url.Values{"name": {"Alice"}, "timer": {"5"}})
+	b.join("Bob", code)
+	expectBoard(t, a.post("/r/"+code+"/start", nil))
+	fc.Advance(5*time.Minute + time.Second)
+	e.srv.checkClocks(context.Background())
+	expectBoard(t, b.post("/r/"+code+"/rematch", nil))
+	expectBoard(t, a.post("/r/"+code+"/config", url.Values{"mode": {"classic"}}))
+	if _, _, g := e.state(code); g.RematchVoted(1) {
+		t.Fatal("el voto de Bob siguio en pie tras cambiar las reglas")
+	}
+	if h := b.get("/r/" + code).body; !strings.Contains(h, `data-rematch="0/2"`) {
+		t.Fatalf("Bob no ve la votacion reiniciada")
+	}
 }

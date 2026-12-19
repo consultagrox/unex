@@ -244,6 +244,7 @@ type Game struct {
 	LastNotice       *NoticeInfo  `json:"notice,omitempty"`    // v5: ultimo evento especial (lo vence el tiempo en la web)
 	TurnLimitMs      int64        `json:"tlim,omitempty"`      // v6: limite por turno (0 = sin limite)
 	TurnDeadlineMs   int64        `json:"tdl,omitempty"`       // v6: unix ms en que vence el turno del Actor
+	Rematch          []bool       `json:"rematch,omitempty"`   // v7: votos de revancha por asiento (partida terminada)
 }
 
 // ActionType identifica la accion que envia un jugador.
@@ -311,6 +312,7 @@ type PlayerInit struct {
 var (
 	ErrPlayerCount    = errors.New("cantidad de jugadores invalida")
 	ErrGameOver       = errors.New("la partida ya termino")
+	ErrNotFinished    = errors.New("la partida aun no termino")
 	ErrTurnNotExpired = errors.New("el turno aun no vencio")
 	ErrNotYourTurn    = errors.New("no es tu turno")
 	ErrWrongPhase     = errors.New("accion no valida en esta fase")

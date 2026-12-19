@@ -334,6 +334,15 @@ func buildTable(code string, version int64, g *engine.Game, mySeat int, isHost b
 		Rule0Rotate:      g.Rule0Active(),
 		ServerNowMs:      nowMs,
 	}
+	if finished {
+		t.RematchVoted = g.RematchVoted(mySeat)
+		t.RematchYes, t.RematchTotal = g.RematchVotes()
+		for i := range g.Players {
+			if !g.RematchVoted(i) {
+				t.RematchWaiting = append(t.RematchWaiting, g.Players[i].Name)
+			}
+		}
+	}
 	if g.Top().ID != 0 {
 		t.Top.Tip = cardTip(g, g.Top(), nil)
 	}

@@ -142,7 +142,13 @@
 {{if eq .EndReason "time_up"}}<p class="end-reason"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="13" r="8.5"/><path d="M12 8.5V13l3 2M9.5 2h5"/></svg>Se acabo el tiempo. Gana la mano mas chica.</p>{{end}}
 <p class="modal-text">{{if gt (len .WinnerNames) 1}}Empate entre <strong>{{.WinnerName}}</strong>{{if .IWon}}: compartes la victoria{{end}}.{{else if and .IWon (eq .EndReason "time_up")}}Ganaste con la mano mas chica.{{else if .IWon}}{{if eq .EndReason "last_alive"}}Eres el ultimo en pie.{{else}}Vaciaste tu mano antes que nadie.{{end}}{{else if .WinnerName}}Gano <strong>{{.WinnerName}}</strong>.{{else}}La partida termino.{{end}}{{if and .IAmEliminated (not .IWon)}} Quedaste eliminado por la regla de Piedad.{{end}}</p>
 <div class="end-actions">
-{{if .IsHost}}<button type="button" class="btn btn-accent btn-block" hx-post="/r/{{.RoomCode}}/rematch" hx-target="#board" hx-swap="innerHTML" hx-disabled-elt="this" autofocus>Revancha</button>{{else}}<p class="hint">Esperando revancha del anfitrion.</p>{{end}}
+<div class="rematch" data-rematch="{{.RematchYes}}/{{.RematchTotal}}">
+<p class="rematch-count"><span class="rematch-pips" aria-hidden="true">{{range $i, $_ := (seq .RematchTotal)}}<i{{if lt $i $.RematchYes}} class="is-yes"{{end}}></i>{{end}}</span>Revancha: {{.RematchYes}} de {{.RematchTotal}} aceptaron</p>
+{{if .RematchVoted}}<p class="hint">{{if .RematchWaiting}}Falta {{join .RematchWaiting ", "}}.{{end}}</p>
+<button type="button" class="btn btn-ghost btn-block" hx-post="/r/{{.RoomCode}}/rematch" hx-vals='{"vote": "no"}' hx-target="#board" hx-swap="innerHTML" hx-disabled-elt="this">Ya no quiero revancha</button>
+{{else}}<button type="button" class="btn btn-accent btn-block" hx-post="/r/{{.RoomCode}}/rematch" hx-target="#board" hx-swap="innerHTML" hx-disabled-elt="this" autofocus>Quiero revancha</button>
+<p class="hint">Empieza cuando aceptan todos.</p>{{end}}
+</div>
 <a class="btn btn-ghost btn-block" href="/">Volver al inicio</a>
 </div>
 </div>
