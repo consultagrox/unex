@@ -581,7 +581,7 @@ func (s *Server) handleConfig(w http.ResponseWriter, r *http.Request) {
 	// revancha: cada uno acepta lo que se va a jugar.
 	if room.Status == store.RoomFinished {
 		err := s.mutateFinished(r.Context(), room.ID, func(g *engine.Game) error {
-			g.Rematch = nil
+			g.ResetRematch()
 			return nil
 		})
 		if err != nil && !errors.Is(err, engine.ErrNotFinished) && !errors.Is(err, store.ErrNotFound) {
@@ -626,7 +626,10 @@ func (s *Server) handleRematch(w http.ResponseWriter, r *http.Request) {
 	ready := false
 	err := s.mutateFinished(r.Context(), room.ID, func(g *engine.Game) error {
 		var err error
-		ready, err = g.VoteRematch(me.Seat, yes)
+		ready, err = g.VoteRematch(me.Seat, yes, s.nowMs())
+		if err == nil && g.RematchUntilMs > 0 {
+			s.watchRematch(room.ID, room.Code)
+		}
 		return err
 	})
 	switch {
@@ -639,11 +642,127 @@ func (s *Server) handleRematch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if ready {
+		s.watchRematch(room.ID, "")
 		s.startGame(w, r, room, me)
 		return
 	}
 	s.hub.Notify(room.ID)
 	s.respondBoard(w, r, room.Code, me)
+}
+
+// watchRematch anota una sala con votacion de revancha abierta (code "" la
+// olvida).
+func (s *Server) watchRematch(roomID int64, code string) {
+	s.rematchMu.Lock()
+	defer s.rematchMu.Unlock()
+	if code != "" {
+		s.rematches[roomID] = code
+	} else {
+		delete(s.rematches, roomID)
+	}
+}
+
+// checkRematches es la pasada del vigilante sobre las votaciones de
+// revancha: al vencer el plazo empieza la partida con quienes aceptaron (el
+// resto sale de la sala) o, si no llegan a dos, la votacion se reinicia.
+// Devuelve cuantas salas cambio.
+func (s *Server) checkRematches(ctx context.Context) int {
+	s.rematchMu.Lock()
+	codes := make(map[int64]string, len(s.rematches))
+	for id, code := range s.rematches {
+		codes[id] = code
+	}
+	s.rematchMu.Unlock()
+	changed := 0
+	for id, code := range codes {
+		if ctx.Err() != nil {
+			return changed
+		}
+		done, err := s.resolveRematch(ctx, id, code)
+		if err != nil {
+			if ctx.Err() == nil {
+				s.log.Printf("web: revancha sala %d: %v", id, err)
+			}
+			continue
+		}
+		if done {
+			changed++
+		}
+	}
+	return changed
+}
+
+// resolveRematch resuelve la votacion de la sala si vencio su plazo.
+func (s *Server) resolveRematch(ctx context.Context, roomID int64, code string) (bool, error) {
+	room, err := s.st.GetRoomByCode(ctx, code)
+	if errors.Is(err, store.ErrNotFound) {
+		s.watchRematch(roomID, "")
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	if room.Status != store.RoomFinished {
+		s.watchRematch(roomID, "")
+		return false, nil
+	}
+	_, g, err := s.loadGame(ctx, roomID)
+	if err != nil {
+		return false, err
+	}
+	if g.RematchUntilMs == 0 {
+		s.watchRematch(roomID, "")
+		return false, nil
+	}
+	if !g.RematchDue(s.nowMs()) {
+		return false, nil
+	}
+	s.watchRematch(roomID, "")
+	keep := g.RematchKeep()
+	if len(keep) < engine.MinPlayers {
+		// Nadie mas acepto: no hay revancha y la votacion vuelve a empezar.
+		err := s.mutateFinished(ctx, roomID, func(g *engine.Game) error {
+			g.ResetRematch()
+			g.RematchFailed = true
+			return nil
+		})
+		if err != nil && !errors.Is(err, engine.ErrNotFinished) {
+			return false, err
+		}
+		s.hub.Notify(roomID)
+		return true, nil
+	}
+	if len(keep) < len(g.Players) {
+		players, err := s.st.ListPlayers(ctx, roomID)
+		if err != nil {
+			return false, err
+		}
+		seats := make(map[int]bool, len(keep))
+		for _, seat := range keep {
+			seats[seat] = true
+		}
+		var ids []int64
+		for _, p := range players {
+			if seats[p.Seat] {
+				ids = append(ids, p.ID)
+			}
+		}
+		if room, err = s.st.KeepPlayers(ctx, roomID, ids); err != nil {
+			if errors.Is(err, store.ErrConflict) {
+				return false, nil // otra peticion ya arranco la revancha
+			}
+			return false, err
+		}
+	}
+	if _, err := s.beginGame(ctx, room); err != nil {
+		if errors.Is(err, store.ErrConflict) {
+			return false, nil
+		}
+		return false, err
+	}
+	s.hub.Notify(roomID)
+	s.bots.Kick(roomID)
+	return true, nil
 }
 
 // mutateFinished cambia el estado de la partida terminada de la sala (votos
@@ -673,23 +792,43 @@ func (s *Server) mutateFinished(ctx context.Context, roomID int64, fn func(g *en
 	return err
 }
 
-// startGame crea el estado inicial con el engine y lo persiste.
+// startGame crea el estado inicial con el engine, lo persiste y responde la
+// mesa (o el flash del motivo por el que no pudo empezar).
 func (s *Server) startGame(w http.ResponseWriter, r *http.Request, room store.Room, me store.Player) {
-	ctx := r.Context()
-	players, err := s.st.ListPlayers(ctx, room.ID)
-	if err != nil {
+	msg, err := s.beginGame(r.Context(), room)
+	switch {
+	case err != nil && errors.Is(err, store.ErrConflict):
+		s.flash(w, r, http.StatusOK, msgStarted)
+		return
+	case err != nil && errors.Is(err, store.ErrInvalidConfig):
+		s.flash(w, r, http.StatusOK, msgBadConfig)
+		return
+	case err != nil:
 		s.internalError(w, r, err)
 		return
+	case msg != "":
+		s.flash(w, r, http.StatusOK, msg)
+		return
+	}
+	s.hub.Notify(room.ID)
+	s.bots.Kick(room.ID)
+	s.respondBoard(w, r, room.Code, me)
+}
+
+// beginGame crea y guarda la partida nueva de la sala con sus jugadores
+// actuales. msg no vacio = no se pudo empezar por un motivo para el usuario.
+func (s *Server) beginGame(ctx context.Context, room store.Room) (msg string, err error) {
+	players, err := s.st.ListPlayers(ctx, room.ID)
+	if err != nil {
+		return "", err
 	}
 	if len(players) < engine.MinPlayers {
-		s.flash(w, r, http.StatusOK, msgFewPlayers)
-		return
+		return msgFewPlayers, nil
 	}
 	inits := make([]engine.PlayerInit, len(players))
 	for i, p := range players {
 		if p.Seat != i {
-			s.internalError(w, r, fmt.Errorf("asientos no consecutivos en sala %d", room.ID))
-			return
+			return "", fmt.Errorf("asientos no consecutivos en sala %d", room.ID)
 		}
 		inits[i] = engine.PlayerInit{Name: p.Name, IsBot: p.IsBot}
 	}
@@ -705,33 +844,17 @@ func (s *Server) startGame(w http.ResponseWriter, r *http.Request, room store.Ro
 	}
 	g, evs, err := engine.NewGame(inits, opts, newRNG())
 	if err != nil {
-		if msg, ok := engineMessage(err); ok {
-			s.flash(w, r, http.StatusOK, msg)
-			return
+		if m, ok := engineMessage(err); ok {
+			return m, nil
 		}
-		s.internalError(w, r, err)
-		return
+		return "", err
 	}
 	state, err := json.Marshal(g)
 	if err != nil {
-		s.internalError(w, r, err)
-		return
+		return "", err
 	}
-	if _, err := s.st.StartGame(ctx, room.ID, state, toStoreEvents(evs), string(g.GameMode()), clockState(g)); err != nil {
-		if errors.Is(err, store.ErrConflict) {
-			s.flash(w, r, http.StatusOK, msgStarted)
-			return
-		}
-		if errors.Is(err, store.ErrInvalidConfig) {
-			s.flash(w, r, http.StatusOK, msgBadConfig)
-			return
-		}
-		s.internalError(w, r, err)
-		return
-	}
-	s.hub.Notify(room.ID)
-	s.bots.Kick(room.ID)
-	s.respondBoard(w, r, room.Code, me)
+	_, err = s.st.StartGame(ctx, room.ID, state, toStoreEvents(evs), string(g.GameMode()), clockState(g))
+	return "", err
 }
 
 // ---------- acciones de juego ----------

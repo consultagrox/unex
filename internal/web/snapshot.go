@@ -19,7 +19,7 @@ const snapMaxAge = time.Second
 // armar su tablero. g es de solo lectura: cada stream trabaja sobre un Clone.
 type roomSnap struct {
 	room    store.Room
-	players []store.Player // sala de espera
+	players []store.Player // jugadores actuales (asientos al dia)
 	game    store.Game     // en juego o terminada
 	g       *engine.Game
 	events  []store.GameEvent
@@ -81,9 +81,11 @@ func (s *Server) loadSnap(ctx context.Context, code string) (roomSnap, error) {
 		return sn, err
 	}
 	sn.room = room
-	if room.Status == store.RoomLobby {
-		sn.players, err = s.st.ListPlayers(ctx, room.ID)
+	if sn.players, err = s.st.ListPlayers(ctx, room.ID); err != nil {
 		return sn, err
+	}
+	if room.Status == store.RoomLobby {
+		return sn, nil
 	}
 	if sn.game, sn.g, err = s.loadGame(ctx, room.ID); err != nil {
 		return sn, err
@@ -96,6 +98,19 @@ func (s *Server) loadSnap(ctx context.Context, code string) (roomSnap, error) {
 // resultado que buildBoard).
 func (s *Server) boardFrom(sn roomSnap, me store.Player) (view.Board, error) {
 	b := view.Board{RoomCode: sn.room.Code}
+	// me es el jugador de cuando se abrio la conexion: su asiento pudo
+	// cambiar (revancha sin los que no aceptaron) o pudo quedar fuera.
+	found := false
+	for _, p := range sn.players {
+		if p.ID == me.ID {
+			me, found = p, true
+			break
+		}
+	}
+	if !found {
+		b.Left = true
+		return b, nil
+	}
 	if sn.room.Status == store.RoomLobby {
 		b.Lobby = buildLobby(sn.room, sn.players, me)
 		return b, nil

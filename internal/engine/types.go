@@ -26,9 +26,10 @@ const (
 	NoSeat            = -1
 
 	// Pausa del reloj de partida durante animaciones de robo.
-	DrawPauseMsPerCard = 350  // ms de pausa por carta robada en una accion
-	MaxDrawPauseMs     = 6000 // tope de pausa por accion
-	ElimPauseMs        = 1400 // pausa extra si el robo elimina (temblor + sello en el cliente)
+	DrawPauseMsPerCard = 350   // ms de pausa por carta robada en una accion
+	MaxDrawPauseMs     = 6000  // tope de pausa por accion
+	ElimPauseMs        = 1400  // pausa extra si el robo elimina (temblor + sello en el cliente)
+	RematchWaitMs      = 10000 // plazo de la votacion de revancha desde el primer voto
 )
 
 // Mode es el modo de juego de la partida.
@@ -235,16 +236,18 @@ type Game struct {
 	Mode             Mode         `json:"mode,omitempty"`
 	OutOfTurnPenalty bool         `json:"oot,omitempty"`
 	Clock            Clock        `json:"clock"`
-	LastDraw         *DrawInfo    `json:"last_draw,omitempty"` // ultimo robo de 2+ cartas
-	LastPlay         *PlayInfo    `json:"last_play,omitempty"` // v3: ultima carta jugada
-	LastPenalty      *PenaltyInfo `json:"last_oot,omitempty"`  // v3: ultimo castigo por precoz
-	Winners          []int        `json:"winners,omitempty"`   // empate por tiempo: todos los ganadores (Winner = Winners[0])
-	EndReason        string       `json:"end,omitempty"`       // EndEmptyHand | EndLastAlive | EndTimeUp
-	House            *HouseRules  `json:"house,omitempty"`     // v4: reglas opcionales 7/0 (nil = legado)
-	LastNotice       *NoticeInfo  `json:"notice,omitempty"`    // v5: ultimo evento especial (lo vence el tiempo en la web)
-	TurnLimitMs      int64        `json:"tlim,omitempty"`      // v6: limite por turno (0 = sin limite)
-	TurnDeadlineMs   int64        `json:"tdl,omitempty"`       // v6: unix ms en que vence el turno del Actor
-	Rematch          []bool       `json:"rematch,omitempty"`   // v7: votos de revancha por asiento (partida terminada)
+	LastDraw         *DrawInfo    `json:"last_draw,omitempty"`    // ultimo robo de 2+ cartas
+	LastPlay         *PlayInfo    `json:"last_play,omitempty"`    // v3: ultima carta jugada
+	LastPenalty      *PenaltyInfo `json:"last_oot,omitempty"`     // v3: ultimo castigo por precoz
+	Winners          []int        `json:"winners,omitempty"`      // empate por tiempo: todos los ganadores (Winner = Winners[0])
+	EndReason        string       `json:"end,omitempty"`          // EndEmptyHand | EndLastAlive | EndTimeUp
+	House            *HouseRules  `json:"house,omitempty"`        // v4: reglas opcionales 7/0 (nil = legado)
+	LastNotice       *NoticeInfo  `json:"notice,omitempty"`       // v5: ultimo evento especial (lo vence el tiempo en la web)
+	TurnLimitMs      int64        `json:"tlim,omitempty"`         // v6: limite por turno (0 = sin limite)
+	TurnDeadlineMs   int64        `json:"tdl,omitempty"`          // v6: unix ms en que vence el turno del Actor
+	Rematch          []bool       `json:"rematch,omitempty"`      // v7: votos de revancha por asiento (partida terminada)
+	RematchUntilMs   int64        `json:"rematch_at,omitempty"`   // v7: unix ms en que vence la votacion (0 = sin votos)
+	RematchFailed    bool         `json:"rematch_fail,omitempty"` // v7: vencio el plazo sin dos jugadores que aceptaran
 }
 
 // ActionType identifica la accion que envia un jugador.

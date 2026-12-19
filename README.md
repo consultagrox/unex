@@ -66,10 +66,14 @@ por que no. En tu turno, una linea sobre la mano resume que puedes hacer.
   sale en naranja y dura 6 s; lo que hiciste tu, en amarillo; lo de los
   demas, en la placa del fieltro durante 3,5 s. El asiento afectado late.
 - **Revancha por votacion**: al terminar, cada jugador pulsa "Quiero
-  revancha" (y puede arrepentirse); los bots aceptan solos. El cartel final
-  muestra cuantos aceptaron y quien falta. Cuando aceptan todos empieza una
-  partida nueva con todos los de la sala, eliminados incluidos. Si el
-  anfitrion cambia las reglas antes, la votacion vuelve a empezar.
+  revancha" (y puede arrepentirse); los bots aceptan solos. El primer voto
+  abre una cuenta atras de 10 s que ven todos. Si aceptan todos, empieza
+  enseguida con toda la sala, eliminados incluidos; si vence el plazo,
+  empieza con quienes aceptaron y el resto sale de la sala ("La revancha
+  empezo sin ti"); si el anfitrion sale, lo hereda el primer humano que
+  queda. Si no hay al menos dos que aceptaron, no hay revancha y la
+  votacion se reinicia. Si el anfitrion cambia las reglas antes, la
+  votacion vuelve a empezar.
 - **Reloj**: al llegar a 0 gana quien tenga menos cartas; desempate por menor
   suma de puntos (numero = su valor, accion = 20, comodin = 50); si persiste,
   empate entre ellos.

@@ -1,1 +1,5 @@
-{{define "board"}}{{if .Lobby}}{{template "lobby" .Lobby}}{{else if .Table}}{{template "table" .Table}}{{end}}{{end}}
+{{define "board"}}{{if .Left}}<section class="left-room">
+<h2>La revancha empezo sin ti</h2>
+<p>No aceptaste a tiempo, asi que ya no estas en la sala {{.RoomCode}}.</p>
+<a class="btn btn-accent" href="/" hx-get="/" hx-target="#app" hx-select="#app > .page" hx-swap="innerHTML" hx-push-url="true">Volver al inicio</a>
+</section>{{else if .Lobby}}{{template "lobby" .Lobby}}{{else if .Table}}{{template "table" .Table}}{{end}}{{end}}

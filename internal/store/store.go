@@ -74,6 +74,7 @@ var (
 	ErrRoomFull      = errors.New("store: sala llena")
 	ErrNameTaken     = errors.New("store: nombre ya usado en la sala")
 	ErrRoomStarted   = errors.New("store: la partida ya empezo")
+	ErrNoHumans      = errors.New("store: no queda ningun humano en la sala")
 	ErrInvalidConfig = errors.New("store: configuracion de sala invalida")
 )
 
@@ -175,6 +176,11 @@ type Store interface {
 	// sesion ya tiene asiento.
 	AddPlayer(ctx context.Context, roomID int64, sessionID int64, name string, isBot bool, maxPlayers int) (Player, error)
 	ListPlayers(ctx context.Context, roomID int64) ([]Player, error) // ordenado por Seat
+	// KeepPlayers deja en la sala (con la partida terminada) solo a los
+	// jugadores keep, con asientos consecutivos en el orden actual; si el
+	// anfitrion sale, pasa al primer humano que queda. ErrConflict si la sala
+	// no esta terminada; ErrNoHumans si no quedaria ningun humano.
+	KeepPlayers(ctx context.Context, roomID int64, keep []int64) (Room, error)
 	GetPlayerBySession(ctx context.Context, roomID int64, sessionID int64) (Player, error)
 
 	// Partidas.

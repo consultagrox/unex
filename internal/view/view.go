@@ -124,6 +124,8 @@ type Table struct {
 	RematchYes     int      // aceptaron (los bots siempre)
 	RematchTotal   int      // jugadores
 	RematchWaiting []string // humanos que faltan
+	RematchLeftMs  int64    // ms hasta que vence el plazo (0 = sin votos)
+	RematchFailed  bool     // vencio el plazo sin dos jugadores que aceptaran
 }
 
 // DrawAnim describe la animacion del ultimo robo multiple.
@@ -227,6 +229,7 @@ type Board struct {
 	RoomCode string
 	Lobby    *Lobby
 	Table    *Table
+	Left     bool // el espectador quedo fuera (revancha sin el)
 }
 
 // RoomPage es la pagina completa de una sala.

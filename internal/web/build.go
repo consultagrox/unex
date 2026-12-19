@@ -337,6 +337,10 @@ func buildTable(code string, version int64, g *engine.Game, mySeat int, isHost b
 	if finished {
 		t.RematchVoted = g.RematchVoted(mySeat)
 		t.RematchYes, t.RematchTotal = g.RematchVotes()
+		t.RematchFailed = g.RematchFailed
+		if g.RematchUntilMs > 0 {
+			t.RematchLeftMs = max(g.RematchUntilMs-nowMs, 0)
+		}
 		for i := range g.Players {
 			if !g.RematchVoted(i) {
 				t.RematchWaiting = append(t.RematchWaiting, g.Players[i].Name)

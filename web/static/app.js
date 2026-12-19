@@ -270,11 +270,31 @@
     }
   }, true);
 
+  // Cuenta atras de la votacion de revancha (data-rematch-left en ms, desde
+  // que llego el tablero). Al llegar a 0 el servidor arranca la partida.
+  var rematchEnd = 0;
+
+  function readRematch() {
+    var el = document.querySelector('#board [data-rematch-left]');
+    rematchEnd = el ? Date.now() + num(el, 'data-rematch-left') : 0;
+    tickRematch();
+  }
+
+  function tickRematch() {
+    var el = rematchEnd ? document.querySelector('#board .rematch-secs') : null;
+    if (el) {
+      var s = Math.max(0, Math.ceil((rematchEnd - Date.now()) / 1000));
+      el.textContent = s + ' s';
+      setClass(el, 'is-low', s <= 3);
+    }
+  }
+
   // Un solo intervalo global para toda la vida de la pagina.
   setInterval(function () {
     tickClock();
     tickTurn();
     tickDeal(false);
+    tickRematch();
   }, 250);
 
   // Ayuda de cartas: un unico tooltip con lo que hace la carta y si se puede
@@ -526,6 +546,7 @@
     readClock();
     readTurn();
     readDeal();
+    readRematch();
     var root = ev.target;
     if (!root || !root.querySelector) {
       return;
@@ -620,6 +641,7 @@
   readClock();
   readTurn();
   readDeal();
+  readRematch();
   var board0 = document.getElementById('board');
   if (board0) {
     markNotice(board0);

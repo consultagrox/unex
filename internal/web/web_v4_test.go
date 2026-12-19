@@ -1,6 +1,7 @@
 package web
 
 import (
+	"avalancha/internal/view"
 	"context"
 	"net/http"
 	"net/url"
@@ -323,5 +324,91 @@ func TestRematchVotesResetOnConfig(t *testing.T) {
 	}
 	if h := b.get("/r/" + code).body; !strings.Contains(h, `data-rematch="0/2"`) {
 		t.Fatalf("Bob no ve la votacion reiniciada")
+	}
+}
+
+// Al vencer el plazo de la votacion empieza la revancha solo con quienes
+// aceptaron (y los bots): el resto sale de la sala. Si sale el anfitrion,
+// lo hereda el primer humano que queda.
+func TestRematchDeadlineKeepsVoters(t *testing.T) {
+	e, fc := newFakeEnv(t)
+	a, b := e.newClient(), e.newClient()
+	code := a.createRoomWith(url.Values{"name": {"Alice"}, "timer": {"5"}})
+	b.join("Bob", code)
+	expectBoard(t, a.post("/r/"+code+"/bots", nil))
+	expectBoard(t, a.post("/r/"+code+"/start", nil))
+	fc.Advance(5*time.Minute + time.Second)
+	e.srv.checkClocks(context.Background())
+	p := "/r/" + code
+	ctx := context.Background()
+	room, _, _ := e.state(code)
+	players, _ := e.st.ListPlayers(ctx, room.ID)
+	alice, bob := players[0], players[1]
+
+	r := b.post(p+"/rematch", nil)
+	expectBoard(t, r)
+	if !strings.Contains(r.body, `data-rematch-left="10000"`) {
+		t.Fatalf("falta la cuenta atras de 10 s: %q", r.body)
+	}
+	fc.Advance(9 * time.Second)
+	if n := e.srv.checkRematches(ctx); n != 0 {
+		t.Fatalf("la revancha empezo antes del plazo")
+	}
+	fc.Advance(time.Second)
+	if n := e.srv.checkRematches(ctx); n != 1 {
+		t.Fatalf("el vigilante arranco %d revanchas, quiero 1", n)
+	}
+	room, game, g := e.state(code)
+	if room.Status != store.RoomPlaying || game.Status != store.GamePlaying || len(g.Players) != 2 ||
+		g.Players[0].Name != "Bob" || !g.Players[1].IsBot {
+		t.Fatalf("revancha: sala %s jugadores %+v", room.Status, g.Players)
+	}
+	if room.HostPlayerID != bob.ID {
+		t.Fatalf("anfitrion %d, quiero Bob", room.HostPlayerID)
+	}
+
+	// La conexion en vivo guarda al jugador de cuando se conecto: Alice
+	// (fuera) ve el aviso; Bob (asiento 1 -> 0) ve SU mano, no la del bot.
+	sn, err := e.srv.loadSnap(ctx, code)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bd, err := e.srv.boardFrom(sn, alice); err != nil || !bd.Left {
+		t.Fatalf("Alice deberia ver que quedo fuera: %+v %v", bd, err)
+	}
+	bd, err := e.srv.boardFrom(sn, bob)
+	if err != nil || bd.Left || bd.Table == nil || bd.Table.Me.Name != "Bob" {
+		t.Fatalf("Bob con asiento viejo: %+v %v", bd.Table, err)
+	}
+	html, _ := e.srv.render("board", view.Board{RoomCode: code, Left: true})
+	if !strings.Contains(string(html), "sin ti") || !strings.Contains(string(html), `hx-target="#app"`) {
+		t.Fatalf("aviso de quedar fuera: %q", html)
+	}
+	// Alice ya no es de la sala.
+	expectFlash(t, a.post(p+"/rematch", nil), "No formas parte")
+}
+
+// Si al vencer el plazo no hay dos jugadores que aceptaron, no hay revancha:
+// la votacion se reinicia y nadie sale.
+func TestRematchDeadlineTooFew(t *testing.T) {
+	e, fc := newFakeEnv(t)
+	a, b := e.newClient(), e.newClient()
+	code := a.createRoomWith(url.Values{"name": {"Alice"}, "timer": {"5"}})
+	b.join("Bob", code)
+	expectBoard(t, a.post("/r/"+code+"/start", nil))
+	fc.Advance(5*time.Minute + time.Second)
+	e.srv.checkClocks(context.Background())
+	expectBoard(t, b.post("/r/"+code+"/rematch", nil))
+	fc.Advance(10 * time.Second)
+	if n := e.srv.checkRematches(context.Background()); n != 1 {
+		t.Fatalf("el vigilante cambio %d salas, quiero 1 (votacion reiniciada)", n)
+	}
+	room, _, g := e.state(code)
+	players, _ := e.st.ListPlayers(context.Background(), room.ID)
+	if room.Status != store.RoomFinished || len(players) != 2 || g.RematchVoted(1) || g.RematchUntilMs != 0 {
+		t.Fatalf("sala %s jugadores %d votos %v plazo %d", room.Status, len(players), g.Rematch, g.RematchUntilMs)
+	}
+	if h := b.get("/r/" + code).body; !strings.Contains(h, "nadie mas acepto") {
+		t.Fatalf("Bob no ve por que no hubo revancha")
 	}
 }

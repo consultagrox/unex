@@ -589,6 +589,88 @@ func (s *SQLiteStore) ListPlayers(ctx context.Context, roomID int64) ([]Player, 
 	return out, nil
 }
 
+// KeepPlayers ver Store.KeepPlayers.
+func (s *SQLiteStore) KeepPlayers(ctx context.Context, roomID int64, keep []int64) (Room, error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return Room{}, fmt.Errorf("store: iniciar tx: %w", err)
+	}
+	defer tx.Rollback()
+
+	var status string
+	var host sql.NullInt64
+	if err := tx.QueryRowContext(ctx,
+		`SELECT status, host_player_id FROM rooms WHERE id = ?`, roomID).Scan(&status, &host); err != nil {
+		return Room{}, notFound(err)
+	}
+	if status != RoomFinished {
+		return Room{}, ErrConflict
+	}
+	rows, err := tx.QueryContext(ctx,
+		`SELECT id, is_bot FROM players WHERE room_id = ? ORDER BY seat ASC`, roomID)
+	if err != nil {
+		return Room{}, fmt.Errorf("store: listar jugadores: %w", err)
+	}
+	want := make(map[int64]bool, len(keep))
+	for _, id := range keep {
+		want[id] = true
+	}
+	var kept, gone []int64
+	newHost := int64(0)
+	for rows.Next() {
+		var id int64
+		var bot int
+		if err := rows.Scan(&id, &bot); err != nil {
+			rows.Close()
+			return Room{}, fmt.Errorf("store: leer jugador: %w", err)
+		}
+		if !want[id] {
+			gone = append(gone, id)
+			continue
+		}
+		kept = append(kept, id)
+		// El anfitrion sigue si se queda; si no, el primer humano.
+		if bot == 0 && (newHost == 0 || id == host.Int64) {
+			newHost = id
+		}
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return Room{}, fmt.Errorf("store: listar jugadores: %w", err)
+	}
+	if newHost == 0 {
+		return Room{}, ErrNoHumans
+	}
+	for _, id := range gone {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM players WHERE id = ?`, id); err != nil {
+			return Room{}, fmt.Errorf("store: quitar jugador: %w", err)
+		}
+	}
+	// Dos pasos para no chocar con UNIQUE (room_id, seat) al renumerar.
+	if _, err := tx.ExecContext(ctx,
+		`UPDATE players SET seat = seat + 1000 WHERE room_id = ?`, roomID); err != nil {
+		return Room{}, fmt.Errorf("store: renumerar asientos: %w", err)
+	}
+	for i, id := range kept {
+		if _, err := tx.ExecContext(ctx, `UPDATE players SET seat = ? WHERE id = ?`, i, id); err != nil {
+			return Room{}, fmt.Errorf("store: renumerar asientos: %w", err)
+		}
+	}
+	if _, err := tx.ExecContext(ctx,
+		`UPDATE rooms SET host_player_id = ?, updated_at = ? WHERE id = ?`, newHost, nowMs(), roomID); err != nil {
+		return Room{}, fmt.Errorf("store: actualizar anfitrion: %w", err)
+	}
+	room, err := scanRoom(tx.QueryRowContext(ctx,
+		`SELECT `+roomCols+` FROM rooms WHERE id = ?`, roomID))
+	if err != nil {
+		return Room{}, fmt.Errorf("store: leer sala: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return Room{}, fmt.Errorf("store: confirmar jugadores: %w", err)
+	}
+	return room, nil
+}
+
 // GetPlayerBySession devuelve el asiento de una sesion en la sala.
 func (s *SQLiteStore) GetPlayerBySession(ctx context.Context, roomID int64, sessionID int64) (Player, error) {
 	if sessionID <= 0 {

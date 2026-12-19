@@ -64,6 +64,10 @@ type Server struct {
 	metrics *metrics
 	snaps   *snapshots
 
+	// Salas con una votacion de revancha abierta (las revisa el vigilante).
+	rematchMu sync.Mutex
+	rematches map[int64]string // id -> codigo
+
 	ctx       context.Context // se cancela en Close: corta SSE, bots y vigilante
 	cancel    context.CancelFunc
 	closeOnce sync.Once
@@ -183,6 +187,7 @@ func NewServer(st store.Store, opts Options) (*Server, error) {
 	s.limits = newLimiter(opts.Limits.withDefaults())
 	s.metrics = newMetrics(s.hub)
 	s.snaps = newSnapshots()
+	s.rematches = map[int64]string{}
 	s.bots = newBotRunner(s)
 	if opts.ClockInterval > 0 {
 		s.watchWG.Add(1)

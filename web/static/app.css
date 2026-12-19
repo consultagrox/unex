@@ -2698,3 +2698,10 @@ html.has-swirl .table { background: radial-gradient(ellipse 75% 70% at 50% 52%, 
 .rematch-pips i.is-yes { background: var(--ok); }
 .rematch .hint { margin: 0; }
 .backdrop-end.is-still, .backdrop-end.is-still .modal { animation: none; }
+.rematch-timer { margin: 0; font-weight: 700; }
+.rematch-secs { display: inline-block; min-width: 2.6ch; font-variant-numeric: tabular-nums; }
+.rematch-secs.is-low { color: var(--danger); }
+.left-room { margin: auto; max-width: 26rem; padding: 2rem 1.5rem; display: grid; gap: 0.8rem; text-align: center; color: var(--felt-ink); }
+.left-room h2 { margin: 0; font-size: 1.6rem; }
+.left-room p { margin: 0; opacity: 0.85; }
+.left-room .btn { justify-self: center; }

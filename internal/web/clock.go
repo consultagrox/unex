@@ -104,6 +104,7 @@ func (s *Server) watchClocks(interval time.Duration) {
 			return
 		case <-t.C:
 			s.checkClocks(s.ctx)
+			s.checkRematches(s.ctx)
 		}
 	}
 }

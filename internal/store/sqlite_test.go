@@ -1706,3 +1706,56 @@ func TestMigrateToHouseRules(t *testing.T) {
 		}
 	}
 }
+
+// KeepPlayers deja en la sala solo a los indicados (revancha con quienes
+// aceptaron): asientos consecutivos en el mismo orden y, si el anfitrion se
+// fue, pasa al primer humano que queda. Solo con la partida terminada.
+func TestKeepPlayers(t *testing.T) {
+	s, _ := openTemp(t)
+	ctx := context.Background()
+	room, host := newRoom(t, s, "KEEP")
+	b := mustSession(t, s, "b")
+	c := mustSession(t, s, "c")
+	pb, _ := s.AddPlayer(ctx, room.ID, b.ID, "Bea", false, 6)
+	bot, _ := s.AddPlayer(ctx, room.ID, 0, "Bot", true, 6)
+	pc, _ := s.AddPlayer(ctx, room.ID, c.ID, "Caro", false, 6)
+	keep := []int64{pb.ID, bot.ID, pc.ID} // el anfitrion (asiento 0) no acepto
+
+	if _, err := s.KeepPlayers(ctx, room.ID, keep); !errors.Is(err, ErrConflict) {
+		t.Fatalf("en espera: esperaba ErrConflict, got %v", err)
+	}
+	g, err := s.StartGame(ctx, room.ID, []byte(`{}`), nil, ModeNoMercy, ClockState{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.KeepPlayers(ctx, room.ID, keep); !errors.Is(err, ErrConflict) {
+		t.Fatalf("en juego: esperaba ErrConflict, got %v", err)
+	}
+	if _, err := s.UpdateGame(ctx, g.ID, func([]byte) (MutateResult, error) {
+		return MutateResult{State: []byte(`{}`), Finished: true, Winner: 0}, nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	r, err := s.KeepPlayers(ctx, room.ID, keep)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ps, _ := s.ListPlayers(ctx, room.ID)
+	if len(ps) != 3 || ps[0].ID != pb.ID || ps[1].ID != bot.ID || ps[2].ID != pc.ID {
+		t.Fatalf("jugadores: %+v", ps)
+	}
+	for i, p := range ps {
+		if p.Seat != i {
+			t.Fatalf("asiento %d de %s, quiero %d", p.Seat, p.Name, i)
+		}
+	}
+	if r.HostPlayerID != pb.ID {
+		t.Fatalf("anfitrion %d, quiero Bea (%d)", r.HostPlayerID, pb.ID)
+	}
+	if _, err := s.GetPlayerBySession(ctx, room.ID, host.SessionID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("el anfitrion sigue en la sala: %v", err)
+	}
+	if _, err := s.KeepPlayers(ctx, room.ID, []int64{bot.ID}); !errors.Is(err, ErrNoHumans) {
+		t.Fatalf("sin humanos: esperaba ErrNoHumans, got %v", err)
+	}
+}

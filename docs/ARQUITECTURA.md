@@ -137,7 +137,7 @@ Cookie `avs` HttpOnly, SameSite=Lax, Path=/, token aleatorio 32 bytes
 | GET `/r/{code}/events` | | miembro | SSE |
 | POST `/r/{code}/bots` | | host, lobby | fragmento `board` |
 | POST `/r/{code}/start` | | host | fragmento `board` |
-| POST `/r/{code}/rematch` | `vote` (`no` retira el voto) | todos, partida terminada | fragmento `board`; con todos los votos, partida nueva |
+| POST `/r/{code}/rematch` | `vote` (`no` retira el voto) | todos, partida terminada | fragmento `board`; con todos los votos, partida nueva; el vigilante la arranca a los 10 s del primer voto con quienes aceptaron |
 | POST `/r/{code}/play` | `card` | actor | fragmento `board` |
 | POST `/r/{code}/color` | `color` | actor (choose_color o roulette) | fragmento `board` |
 | POST `/r/{code}/swap` | `target` | actor (choose_swap) | fragmento `board` |
