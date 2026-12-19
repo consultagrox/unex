@@ -23,7 +23,7 @@ func TestVictoryStageUsesWinningSeat(t *testing.T) {
 		wantRematch bool
 	}{
 		{"anfitrion", host.get(path).body, true},
-		{"rival", rival.get(path).body, false},
+		{"rival", rival.get(path).body, true},
 		{"espectador", e.newClient().get(path).body, false},
 	} {
 		t.Run(tt.name, func(t *testing.T) {

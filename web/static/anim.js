@@ -1599,10 +1599,12 @@
     var v = incomingVersion(html);
     var theme = /<section class="table[^>]*?data-theme="([a-z]+)"/.exec(html);
     var game = /<section class="table[^>]*?data-game="([0-9]+)"/.exec(html);
+    var next = /<section class="table[^>]*?data-next="([^"]*)"/.exec(html);
     var avatars = /<section class="table[^>]*?data-avatars="([^"]*)"/.exec(html);
     return v >= 0 && v === num(cur.getAttribute('data-version')) &&
       theme && theme[1] === cur.getAttribute('data-theme') &&
       game && game[1] === cur.getAttribute('data-game') &&
+      next && next[1] === cur.getAttribute('data-next') &&
       avatars && avatars[1] === cur.getAttribute('data-avatars');
   }
 
@@ -1621,6 +1623,13 @@
   });
   document.addEventListener('htmx:sseBeforeMessage', function (ev) {
     if (!ev.target || ev.target.id !== 'board') {
+      return;
+    }
+    // El primer reparto del espectador cambia también la barra, la voz y el chat,
+    // fuera de #board. Recargar una sola vez con el nuevo rol de la sesión.
+    if (document.querySelector('.topbar-spect') && ev.detail && ev.detail.data.includes('id="me-seat"')) {
+      ev.preventDefault();
+      location.reload();
       return;
     }
     if (ev.detail && sameVersion(ev.detail.data)) {

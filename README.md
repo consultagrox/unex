@@ -1,487 +1,256 @@
 # UNOX
 
-Juego de cartas de descarte **original**, multijugador y en tiempo real, que se
-juega en el navegador en PC (mouse/teclado) y movil (tactil, mobile-first).
-Juega todas tus cartas antes que tus rivales.
+Juego de cartas en tiempo real para **2 a 12 jugadores** en el navegador. Crea una sala, comparte el enlace o juega contra bots. Cada jugador empieza con siete cartas. Gana quien vacía su mano, quien queda en pie o quien tiene la mano más pequeña cuando se acaba el tiempo.
 
-- Salas con codigo corto de 5 caracteres y enlace para compartir.
-- Boton **Jugar contra bots**: crea la sala con 3 bots y empieza al instante.
-- Bots para jugar solo o completar la mesa (de 2 a 12 jugadores; el anfitrion
-  elige la capacidad, 6 por defecto).
-- Modo espectador: si la sala esta llena o la partida ya empezo, quien entra
-  mira la partida en vivo (sin ver ninguna mano) y lee el chat.
-- Dos modos de juego: **Clasico** y **Extremo**.
-- Reloj de partida con pausa automatica durante las animaciones de robo.
-- Tiempo por turno (30 s por defecto) con aviso sonoro y visual: si se
-  agota, el turno pasa al siguiente y el jugador roba 1 carta de castigo.
-- Musica ambiente y efectos de sonido (barajado al repartir, aviso de turno),
-  que se pueden apagar y volver a encender.
-- Chat en tiempo real por sala con emojis y reacciones rapidas.
-- Castigo por tirar fuera de turno.
-- Toda la autoridad en el servidor: el navegador nunca recibe las manos rivales.
+[Cómo jugar](#cómo-jugar) · [Modos y reglas](#modos-y-reglas) · [Mesa y controles](#mesa-y-controles) · [Chat y voz](#chat-y-voz) · [Servidor y despliegue](#servidor-y-despliegue) · [Pruebas](#pruebas)
 
-## Tecnologias
+## Inicio rápido
 
-| Capa | Tecnologia | Detalle |
+Necesitas **Go 1.27.5 o posterior** y un navegador moderno. Desde la raíz del repositorio, en PowerShell, Linux o macOS, ejecuta lo siguiente.
+
+```sh
+go run ./cmd/avalancha -addr :8080
+```
+
+Abre [localhost:8080](http://localhost:8080), escribe tu nombre y pulsa **Jugar contra bots**. Para probar una sala con dos personas en un solo equipo, abre el enlace de invitación en otro perfil del navegador o en una ventana privada. Las pestañas del mismo perfil comparten sesión.
+
+El primer arranque puede descargar módulos de Go. El servidor crea `avalancha.db` y aplica las migraciones de SQLite. Las plantillas, los estilos, los gráficos, los scripts y el audio van incluidos en el binario. No necesitas instalar Node.js ni un servidor de base de datos.
+
+## Cómo jugar
+
+### Crear una sala o unirse
+
+1. Elige **Clásico** o **Extremo** y escribe un nombre de 1 a 16 caracteres. Se admiten letras de la A a la Z sin acentos, números, espacios, puntos, guiones y guiones bajos.
+2. Abre **Más opciones de la sala** si quieres ajustar los tiempos, la capacidad o las reglas. Pulsa **Crear sala**.
+3. Comparte el código de cinco caracteres o usa **Invitar amigos**. Al abrir un enlace como `/?code=ABCDE`, tus invitados ven el anfitrión, el modo, los jugadores y las plazas ocupadas. También pueden entrar desde **Unirme con código**.
+4. En la sala de espera, el anfitrión puede cambiar la configuración, agregar bots y pulsar **Iniciar partida** cuando haya al menos dos jugadores. Los cambios se muestran a todos al instante.
+
+**Jugar contra bots** crea la sala y empieza directamente con hasta tres bots. Si limitas la capacidad a dos, jugarás contra uno.
+
+### Entrar como espectador y jugar la siguiente
+
+Si llegas con la partida en marcha o en la pantalla de resultados, puedes mirar la mesa en vivo y leer el chat. Las manos son privadas. Mientras miras, no puedes jugar, votar, usar el micrófono ni mover los muñecos.
+
+1. En la invitación, pulsa **Reservar plaza y entrar** o elige **Entrar a mirar**. Si ya estás mirando, pulsa **Jugar la siguiente** y confirma tu nombre y avatar.
+2. Tu plaza queda reservada para el próximo reparto. Puedes usar **Cancelar reserva** antes de que la mesa alcance la mayoría.
+3. Al empezar la siguiente partida, recibes tu mano y los controles de jugador en la misma sala. Las reservas se asignan en orden de llegada y se conservan si recargas la página.
+
+El límite es de **12 plazas** entre jugadores, bots y reservas. Si se alcanza, puedes seguir mirando. Una reserva cancelada libera su plaza.
+
+### Configuración de la sala
+
+| Opción | Valores | Al crear la sala |
 |---|---|---|
-| Lenguaje | Go 1.27 | solo biblioteca estandar + un driver SQLite |
-| HTTP | `net/http` (stdlib) | enrutador con patrones de Go 1.22+ (`POST /r/{code}/play`), sin frameworks |
-| Plantillas | `html/template` | escape automatico; plantillas y estaticos embebidos con `go:embed` |
-| Persistencia | SQLite con [`modernc.org/sqlite`](https://pkg.go.dev/modernc.org/sqlite) v1.64 | Go puro, **sin CGO**: compila en Windows/Linux/macOS sin gcc |
-| Modo BD | WAL, `busy_timeout`, `foreign_keys`, `BEGIN IMMEDIATE` | tablas `STRICT`, migraciones SQL embebidas y versionadas |
-| Interaccion | [htmx](https://htmx.org) 2.0.4 | botones `hx-post`, intercambio de fragmentos HTML, sin SPA |
-| Tiempo real | Server-Sent Events + `htmx-ext-sse` 2.2.2 | la mesa se actualiza sin recargar para todos los jugadores |
-| Estilos | CSS puro | mobile-first, `100dvh`, `env(safe-area-inset-*)`, tema claro/oscuro, `prefers-reduced-motion` |
-| Graficos | CSS + SVG inline | cartas, iconos y sectores de mesa |
-| JS propio | `web/static/app.js` + `web/static/anim.js` | atajos, reloj interpolado y animaciones de cartas con Web Animations API (FLIP, giro 3D); Three.js local para efectos opcionales |
+| Modo | Clásico o Extremo | Extremo |
+| Capacidad inicial, incluidos los bots | De 2 a 12 | 6 |
+| Duración de la partida | Sin límite, 5, 10, 15 o 20 minutos | 15 minutos |
+| Tiempo por decisión | Sin límite, 15, 30 o 60 segundos | 30 segundos |
+| Castigo por jugar fuera de turno | Devolver la carta y robar dos | Activado |
+| 7 intercambia, 0 rota y ganar con especial | Se activan por separado en ambos modos | Desactivadas |
 
-htmx y su extension SSE estan incluidos en `web/static/` (licencia 0BSD), asi
-que el juego funciona sin conexion a internet.
+La sala se amplía automáticamente al entrar más personas en la espera o al incorporar reservas en el siguiente reparto. Por ejemplo, una sala configurada para cuatro pasa a seis al incorporar dos espectadores. Los bots solo ocupan plazas disponibles y la capacidad no puede bajar del número de jugadores sentados. El anfitrión puede cambiar el diseño de la mesa incluso durante la partida.
 
-## Como se juega
+## Modos y reglas
 
-1. Crea una sala con tu nombre y elige la configuracion (el anfitrion puede
-   cambiarla despues en la sala de espera):
-   - **Modo**: Clasico o Extremo.
-   - **Tiempo de partida**: sin limite, 5, 10, 15 (por defecto) o 20 minutos.
-   - **Castigo por precoz** (activo por defecto).
-   - **Jugadores maximos**: de 2 a 12 (6 por defecto).
-   - **Reglas opcionales**: 7 intercambia, 0 rota y ganar con carta especial.
-2. Comparte el codigo o el enlace; agrega bots si quieres.
-3. En tu turno toca una carta jugable o **Robar**. Cuando aparezca el aviso, pulsa **¡UNO!** o la tecla **U**.
+| | Clásico | Extremo |
+|---|---|---|
+| Mazo | 108 cartas | 176 cartas |
+| Números | 0 a 9 | 0 a 10 |
+| Acciones de color | Salta, Reversa y Toma 2 | Las de Clásico más Toma 4, Tira un color y Salta a todos |
+| Comodines | Cambiar color y Toma 4 | Reversa toma 4, Toma 6, Reversa toma 8, Toma 10 y Ruleta de color |
+| Acumulación | Cualquier carta de robo sobre otra | Robo igual o mayor que el último apilado |
+| Límite de cartas en mano | Sin límite de Piedad | Eliminación al llegar a 30 |
 
-Atajos en PC: `D` robar, `P` pasar, `U` ¡UNO!, `1`-`4` en los selectores,
-`M` musica on/off.
+### Un turno normal
 
-### Reglas comunes
+Juega una carta que coincida con el **color actual**, el **número** o el **tipo de acción** de la carta superior. También puedes usar un comodín. **Salta** deja sin turno al siguiente jugador. **Reversa** cambia el sentido de juego y, si solo quedan dos jugadores, te permite volver a jugar.
 
-- Se juega color, numero o tipo igual al tope; los comodines siempre.
-- Salta, Reversa (con 2 jugadores actua como salto) y cartas de robo (Toma N).
-- **Robo normal**: robas una sola carta. Si no tienes jugada, el turno pasa
-  automaticamente. Si la tienes, puedes jugar o pasar.
-- **Acumulacion**: sobre una carta de robo se puede apilar otra; quien no
-  puede o no quiere, roba todo el acumulado y pierde el turno.
-- **¡UNO!** Al quedar una carta se detiene el turno durante un máximo de 4 segundos. Si un rival pulsa primero, el jugador roba dos. Si nadie pulsa, la partida sigue sin penalización.
-- **Rendirse** devuelve las cartas al mazo y permite seguir mirando hasta la revancha.
-- **Expulsar** requiere más de la mitad de los humanos en juego, incluido el señalado en el total. Con 3 personas hacen falta 2 votos y con 4 hacen falta 3. Puedes retirar el voto. Las votaciones se reinician al salir un jugador. La expulsión bloquea el juego y el envío de mensajes y voz hasta la revancha.
-- **Voz** se activa desde el chat con permiso del micrófono en HTTPS o localhost. Usa WebRTC entre jugadores (STUN de Google) y, si no hay ruta directa, audio cifrado retransmitido por el servidor. Los participantes pueden conocer la dirección IP de sus pares. Cerrar el panel mantiene la llamada. Usa Silenciar o Salir de voz para controlar el micrófono.
-- **Castigo por precoz** (opcional): si tiras una carta fuera de turno, la
-  carta vuelve a tu mano y robas 2. Toda la sala ve el aviso.
-- **Reloj**: al llegar a 0 gana quien tenga menos cartas; desempate por menor
-  suma de puntos (numero = su valor, accion = 20, comodin = 50); si persiste,
-  empate entre ellos.
-- **Pausa por animacion**: cuando alguien roba varias cartas, el reloj se
-  congela 350 ms por carta (maximo 6 s) mientras se anima el robo.
+Si eliges **Robar**, tomas una carta. Si tu mano sigue sin tener una jugada válida, el turno pasa automáticamente. En caso contrario, puedes jugar una carta válida o pulsar **Paso**.
 
-### Modo Clasico (mazo de 108)
+**Cuando hay un robo pendiente**, debes apilar otra carta de robo válida o llevarte el acumulado y perder el turno. Por ejemplo, si alguien juega un +2 y el siguiente responde con un +4, hay seis cartas pendientes. En Extremo puedes responder con otro +4 porque el mínimo lo fija la última carta. En Clásico también podrías responder con un +2. El **Historial** detalla quién aportó cada carta al acumulado.
 
-Numeros 0-9, Salta, Reversa, Toma 2, Comodin (la carta negra sin color:
-se juega sobre cualquier carta y eliges el color) y Comodin toma 4.
-Acumulacion **libre** (cualquier robo sobre cualquier robo), robo de una carta
-por turno y **sin eliminacion**.
+### Cartas de Extremo
 
-### Modo Extremo (mazo de 176)
+- **Tira un color** descarta también las demás cartas de ese color que tengas en la mano. Quedan debajo de la carta jugada.
+- **Salta a todos** te da otro turno.
+- **Reversa toma 4 y Reversa toma 8** invierten el sentido, suman al acumulado y te permiten elegir el color.
+- **Ruleta de color** obliga al siguiente jugador a elegir un color y robar hasta encontrarlo. Los comodines no cuentan como coincidencia. Ese jugador conserva las cartas y pierde el turno. La ventana de resultado muestra el orden de salida y marca la última carta. Solo quien roba ve las caras. Los demás ven dorsos y pueden consultar el resumen en **Historial → Ver resultado**.
+- **Piedad** se aplica con cualquier robo, incluso durante una ruleta o un castigo. Al llegar a 30 cartas sales de la ronda y tus cartas vuelven al fondo del mazo.
 
-Numeros 0-10 (el 6 y el 9 siempre subrayados) y las cartas especiales del
-reglamento Extremo: **de accion** (con color) Toma 2, Toma 4, Salta, Reversa,
-Tira un color y Salta a todos; **comodines** Reversa toma 4, Toma 6, Toma 10
-y Ruleta de color, mas la Reversa toma 8 propia de UNOX.
+### Última carta y reglas opcionales
 
-- Acumulacion **estricta**: solo una carta de robo de igual o mayor valor
-  (+2, +4, +6, +8, +10).
-- **Ruleta de color**: el siguiente elige un color y da vuelta cartas hasta
-  encontrarlo (los comodines no cuentan); se queda con todas y pierde el turno.
-  Las cartas vuelan a su mano en el orden real en que salieron (la ultima es
-  siempre la que trajo el color) y al terminar se abre una ventana con ese
-  orden numerado. Quien la jugo ve las caras; los demas, solo dorsos.
-- **Tira un color**: tiras ademas todas las cartas de ese color de tu mano;
-  quedan debajo de esta carta.
-- **Salta a todos**: vuelves a jugar.
-- **Regla de Piedad**: con 30 o mas cartas en mano quedas eliminado al instante.
+Cuando alguien queda con una carta, aparece un aviso de **¡UNO!** durante un máximo de cuatro segundos. El turno queda en espera. Los bots también participan.
 
-### Tiempo por turno
+- Si te queda una carta, pulsa **¡UNO!** o `U` antes que tus rivales.
+- Si un rival pulsa primero, robas dos cartas. Si nadie pulsa, la partida sigue sin castigo.
+- Si pulsas **¡UNO!** antes de que se abra el aviso, **tú robas dos cartas**. Este castigo es independiente del de jugar fuera de turno.
 
-Cada decision (jugar, robar, pasar, elegir color, elegir con quien
-intercambiar o elegir color en la ruleta) tiene un limite configurable: sin
-limite, 15, 30 (por defecto) o 60 segundos. El plazo se renueva cuando
-cambia quien debe jugar o cuando ese jugador hace una accion de turno y
-sigue jugando (por ejemplo, despues de robar), y se corre con las pausas de
-animacion. Si se agota:
+Con **7 intercambia**, quien juega un 7 elige con quién cambiar su mano completa. Con **0 rota**, todas las manos pasan al siguiente jugador en el sentido de juego. Sin esas opciones, el 7 y el 0 funcionan como números normales.
 
-- El jugador pierde el turno y roba **1 carta de castigo** (con chequeo de
-  Piedad en Extremo).
-- Si tenia un acumulado pendiente, roba el acumulado **mas** la carta de castigo.
-- Si estaba eligiendo color tras un comodin, se le asigna su color mas
-  frecuente; si debia intercambiar (7), no intercambia; si era victima de la
-  ruleta, se elige un color al azar.
+Por defecto, la última carta debe ser un número. Tampoco puedes usar **Tira un color** si dejaría tu mano vacía. Activa **Ganar con carta especial** para permitir esos finales.
 
-El servidor decide el vencimiento (un vigilante revisa cada segundo). En la
-mesa se ve la cuenta regresiva junto al cartel de turno y un anillo alrededor
-del avatar de quien juega; en los ultimos 10 s se pone en rojo y, si es tu
-turno, suenan tics en los ultimos 5 s. Cuando empieza tu turno suena un
-timbre, aparece el cartel "Tu turno!", vibra el movil y, si la pestana esta
-en segundo plano, parpadea el titulo.
+### Relojes y desempates
+
+El **tiempo por turno** se renueva con cada decisión, incluida la elección de color o de rival para un intercambio. El anillo del avatar indica el tiempo restante. En los últimos cinco segundos de tu turno suenan avisos si tienes los efectos activados.
+
+Si se agota el plazo, pierdes el turno y robas una carta de castigo. Si había un acumulado pendiente, también lo robas. Si faltaba elegir color, el juego elige uno de los más frecuentes de tu mano. Si faltaba resolver un 7, se omite el intercambio. En la ruleta se elige un color al azar.
+
+El **reloj de partida** se pausa durante los robos múltiples, 350 ms por carta hasta un máximo de seis segundos por robo. El plazo del turno se ajusta a esa pausa. Cuando acaba la partida por tiempo, gana quien siga en juego con menos cartas. Si hay empate, gana la menor suma de puntos. Los números valen su cifra, las acciones de color valen 20 y los comodines 50. Si persiste el empate, la victoria es compartida.
+
+### Rendición, votación y revancha
+
+- **Rendirse** devuelve tu mano al fondo del mazo. Puedes seguir mirando hasta la siguiente ronda.
+- **Votar** permite proponer la expulsión de otro jugador humano cuando hay al menos tres humanos activos. Se necesita más de la mitad de los votos, contando al señalado en el total. Con tres humanos hacen falta dos votos y con cuatro hacen falta tres. Los bots no cuentan. Puedes retirar tu voto mientras la votación siga abierta.
+- Si alguien sale de la ronda, los votos se reinician. Una persona expulsada pierde el acceso al juego, al envío de mensajes y a la voz hasta la revancha.
+
+### Votar por otra partida
+
+El **Salón de la victoria** muestra los ganadores, las plazas reservadas y el recuento en directo. Pulsa **Votar por otra partida** para continuar. Puedes pulsar **Retirar mi voto** hasta que se alcance la mayoría.
+
+La revancha empieza automáticamente cuando vota a favor **más de la mitad de los humanos de la ronda anterior**, sin contar expulsados, bots ni espectadores. Con dos personas hacen falta dos votos, con tres hacen falta dos y con cuatro hacen falta tres. Si juegas solo contra bots, basta tu voto. Quienes se rindieron o quedaron fuera por Piedad pueden votar. Cerrar una pestaña no cambia el umbral.
+
+Solo la primera partida requiere que el anfitrión la inicie. La revancha conserva la sala, el código, los jugadores y las reglas e incorpora a quienes reservaron plaza. Todos vuelven con siete cartas, sin votos, eliminaciones ni robos pendientes. El historial de jugadas empieza de nuevo.
+
+## Mesa y controles
+
+### Avatares y personalización
+
+Pulsa tu nombre en la barra superior o abre **Menú → Tu avatar**. Elige uno de los **19 personajes ilustrados**, incluido el toro con aro dorado, y uno de los **10 colores**. También puedes mantener la inicial de tu nombre y el color del asiento. Los bots conservan su propia imagen.
+
+La vista previa muestra el personaje elegido con balanceo y parpadeo. El cambio se guarda al instante y se refleja en la sala, la mesa y el chat. El navegador recuerda tu elección para futuras salas. Al unirte por invitación puedes personalizar el avatar antes de entrar.
+
+El anfitrión puede elegir **Paño**, **Aurora**, **Nebulosa** o **Eclipse** desde el selector de mesa. Cada asiento tiene un sector de igual tamaño. Las flechas indican el sentido de la ronda y el asiento activo se ilumina. Cada modo tiene sus propias ilustraciones de cartas.
+
+### Muñecos y reacciones
+
+Cada jugador tiene un muñeco del color de su avatar. Su tamaño cambia con el número de cartas de su mano. Los muñecos reaccionan a robos, saltos, reversas, eliminaciones y victorias usando información pública.
+
+Puedes tocar un muñeco, levantarlo, arrastrarlo y soltarlo. Con el ratón también puedes hacerle cosquillas. Los demás ven las interacciones en vivo. **Menú → Muñecos** permite ocultarlos en tu dispositivo.
+
+Durante la partida, pulsa la **cara sonriente junto al chat** para abrir la rueda de reacciones. Necesitas tener los muñecos visibles y seguir en juego.
+
+| Reacciones | Cómo se usan |
+|---|---|
+| Reírse, aplaudir, bailar, asustarse, hacer drama y travesura del mazo | Elige la acción para animar a tu muñeco. |
+| Chocar los cinco y corralito | Elige la acción y después otro jugador activo. |
+
+Las reacciones son visuales. No cambian las cartas ni el turno. Hay una pausa de tres segundos entre reacciones para los muñecos implicados.
+
+### Ayuda, teclado y móvil
+
+Abre **Ayuda y cartas** para consultar las ilustraciones y reglas por modo. Durante tu turno, pasa el puntero sobre una carta o enfócala con el teclado para ver qué haría o por qué no puedes jugarla. En móvil, mantenla pulsada para leer la explicación sin jugarla. Las manos grandes se distribuyen en varias filas.
+
+| Tecla | Acción |
+|---|---|
+| `D` | Robar |
+| `P` | Pasar tras un robo normal, cuando esté disponible |
+| `U` | Cantar ¡UNO! o acusar durante el aviso de última carta |
+| `1` a `4` | Elegir color en el selector |
+| Tecla numérica indicada | Elegir rival para un intercambio |
+| `?` | Abrir la ayuda |
+| `M` | Activar o desactivar la música |
+| `Esc` | Cerrar el historial o la ventana de la ruleta |
+
+**Historial** muestra los últimos 24 eventos de la partida. Para reducir las animaciones de cartas, los efectos de partículas y el movimiento de los personajes, activa la preferencia de movimiento reducido del sistema.
 
 ### Sonido
 
-Web Audio reproduce la musica y los 25 efectos locales de edu-avalancha.
-Cada pantalla tiene sus pistas y al entrar suena una distinta de la ultima
-(se recuerda en el navegador): la portada alterna portada_b y portada_c,
-la sala de espera alterna sala y sala_b, la mesa rota entre mesa, mesa_d,
-mesa_f, mesa_g, mesa_h y mesa_i, y el ultimo minuto entre urgente,
-urgente_b y urgente_c. Los efectos y la musica se generaron con los
-scripts de tools/sonidos (sintesis por codigo y ACE-Step). Las pistas
-arcade (portada_c, mesa_h, mesa_i, urgente_c: electro rapido de 132 a
-172 bpm con melodia chiptune original) salen de
-`tools/sonidos/gen_arcade.py` como bucles exactos y se codifican con
-`tools/sonidos/codificar_bucle.sh`. En los ultimos cinco segundos de tu turno
-la musica acelera y suena un tic por segundo. Se conserva el aviso de chat
-sintetizado de UNOX. Los efectos de robo y fin se sincronizan con la mesa.
+La música y los efectos tienen controles independientes que el navegador recuerda. El audio empieza tras la primera interacción. Hay pistas distintas para la portada, la sala de espera, la mesa y el último minuto, además de avisos de turno, robos y mensajes. La voz se controla desde el chat.
 
-Los botones de nota musical y altavoz de la barra superior (tambien en la
-pantalla de inicio) apagan o encienden la musica y los efectos por separado;
-la preferencia se guarda en el navegador. Por las reglas de los navegadores,
-la musica empieza con el primer toque o tecla en la pagina.
+## Chat y voz
 
-### Chat
+**Chat de texto.** El panel muestra mensajes sin leer, una vista previa del último mensaje, emojis por categorías y reacciones rápidas. Cada mensaje admite hasta 200 caracteres. Al conectar se recuperan los últimos 50 mensajes de la sala. Puedes enviar hasta cinco seguidos y recuperas un envío por segundo.
 
-Boton de chat en la barra superior, con contador de no leidos y vista previa
-del ultimo mensaje cuando el panel esta cerrado. Mensajes de hasta 200
-caracteres, selector de emojis y una fila de reacciones rapidas que se envian
-con un toque (los mensajes de solo emojis se muestran grandes). Llegan a
-todos por SSE (evento `chat`), se guardan en la base y al entrar o
-reconectar se recibe el historial (ultimos 50). Limite anti-spam: rafagas de
-5 mensajes, luego 1 por segundo.
+**Chat de voz.** Abre el chat, pulsa **Activar voz** y concede permiso para usar el micrófono. Necesitas un navegador compatible y **HTTPS o localhost**. El chat de texto y la partida funcionan sin activar la voz.
 
-### Ayuda y texto de las cartas
+- Cerrar el panel mantiene la llamada. Usa **Silenciar** o el botón de micrófono de la barra superior para silenciarte y **Salir de voz** para desconectarte.
+- La voz intenta establecer conexiones directas mediante WebRTC con el servidor STUN de Google. Los participantes pueden conocer las direcciones IP de sus pares. Si no hay conexión directa y el navegador admite `AudioWorklet`, el servidor puede retransmitir audio cifrado.
+- Para jugar desde otro dispositivo en la misma red, usa `http://IP-DE-TU-PC:8080` si el equipo permite conexiones al puerto. Para usar el micrófono desde ese dispositivo, sirve la aplicación por HTTPS.
 
-El boton **?** de la barra superior (tambien en la pantalla de inicio, o la
-tecla `?`) abre la ayuda: cada carta con su dibujo, que hace y en que modo
-existe (pestanas Todas / Clasico / Extremo; en una partida abre en el modo de
-la mesa), las reglas clave y los atajos de teclado.
+## Servidor y despliegue
 
-En tu turno, al pasar el puntero (o enfocar con el teclado) una carta de tu
-mano aparece un texto con lo que hara si la juegas, con los nombres reales:
-"Bob pierde el turno; despues juega Cami", "Apilas +4: el acumulado sube a
-+10 y Bob debe robarlo o seguir apilando", "Descartas ademas 3 cartas Rojo",
-"Es tu ultima carta: al jugarla ganas la partida!". En las cartas que no se
-pueden jugar explica por que (color o numero distinto, acumulado pendiente).
-En el movil se ve manteniendo pulsada la carta; esa pulsacion no la juega.
+El nombre visible del juego es **UNOX**. El módulo Go y el ejecutable conservan el nombre `avalancha`. Consulta [go.mod](go.mod) y el [punto de entrada](cmd/avalancha/main.go) para comprobar los requisitos y las opciones.
 
-### Avatares
+| Opción | Valor predeterminado | Uso |
+|---|---|---|
+| `-addr` | `:8080` o `:$PORT` si se define `PORT` | Dirección de escucha. Un valor explícito tiene prioridad. |
+| `-db` | `avalancha.db` | Ruta del archivo SQLite |
+| `-bot-delay` | `700ms` | Espera antes de cada jugada de un bot |
+| `-secure-cookie` | `false` | Marca las cookies como `Secure` para servir la aplicación por HTTPS |
 
-Pulsando tu nombre en la barra superior eliges un icono (18 animales y
-personajes) y un color (10). El cambio se guarda al instante, todos lo ven
-por SSE en el lobby, la mesa y el chat, y se recuerda para tus proximas
-salas. Por defecto el avatar es la inicial del nombre con el color del
-asiento; los bots conservan el suyo.
+### Compilar y ejecutar
 
-Al entrar con un enlace de invitacion (`/?code=`) el dialogo muestra la
-sala (quien la creo, el modo, cuantos hay y sus avatares) y deja elegir
-nombre, icono y color con vista previa antes de entrar; se aplica al
-unirse y queda recordado. Si la partida ya empezo o la sala esta llena,
-avisa que entras a mirar.
+El controlador SQLite es Go puro. No hace falta CGO. Para generar un binario para tu sistema y consultar sus opciones, usa los comandos de tu plataforma.
 
-### Celular
+**Linux y macOS**
 
-Si tu mano no cabe en una fila sin taparse de mas, se reparte en varias
-filas parejas que se solapan dejando ver la esquina con el numero de cada
-carta: nunca hay que desplazarla de costado. Con muchas cartas se achican
-un poco para que la mano no pase de un tercio de la pantalla. En pantallas
-angostas la barra de partida, el cartel de turno y tu panel se compactan
-para no taparse.
-
-### Reglas opcionales (cualquier modo, apagadas por defecto)
-
-Se activan al crear la sala o en el lobby:
-
-- **7 intercambia**: al jugar un 7 intercambias tu mano completa con quien elijas.
-- **0 rota**: al jugar un 0 todas las manos pasan al siguiente jugador en el
-  sentido de giro.
-- **Ganar con carta especial**: permite terminar la mano con una carta de
-  accion o un comodin. Apagada (por defecto), la ultima carta debe ser un
-  numero: una especial que te dejaria sin cartas (incluido Descartar todo
-  cuando vacia la mano) no se puede jugar; hay que robar o jugar otra antes.
-  El texto de la carta avisa el motivo y advierte cuando te quedaria solo
-  una especial.
-
-Con la regla apagada, el 7 y el 0 son numeros comunes.
-
-### Salas grandes y espectadores
-
-- La capacidad (2 a 12) se elige al crear la sala o en el lobby; no se
-  puede bajar por debajo de los jugadores ya sentados.
-- Con 6 o mas rivales la mesa reparte los asientos sobre un arco calculado
-  (en PC un arco ancho arriba; en el telefono una elipse que baja por los
-  costados) con tarjetas compactas.
-- Si la sala esta llena o en juego, unirse lleva a mirar la partida: el
-  tablero llega por SSE igual que a los jugadores pero sin mano propia, sin
-  botones y con el chat en solo lectura. Si se libera un lugar en el lobby,
-  aparece el boton **Unirme**.
-
-Gana quien se queda primero sin cartas, el ultimo vivo o quien gane por tiempo.
-
-### Animaciones
-
-Capa ligera en `web/static/anim.js` (Web Animations API + CSS), compatible con
-los intercambios de htmx por POST y por SSE:
-
-- La carta jugada vuela desde la mano (o desde el chip del rival, con giro de
-  dorso a cara) hasta el descarte y aterriza con un rebote amortiguado; el
-  pozo muestra las cartas anteriores apiladas con leve rotacion.
-- Los robos salen del mazo con giro 3D en cascada, repartidos dentro de la
-  pausa del reloj (`paused_until`) para que no se descuente tiempo en vuelo.
-- Castigo por precoz: micro-sacudida y destello rojo en la carta devuelta.
-- La mano se reacomoda con transiciones suaves (FLIP).
-- Respeta `prefers-reduced-motion` y nunca bloquea el scroll tactil.
-
-## Arquitectura
-
-```
-navegador (htmx + SSE)
-   |  POST /r/{code}/play ...           ^  event: board (HTML personalizado)
-   v                                    |
-internal/web   handlers, sesiones, hub SSE por sala, bots, vigilante de reloj
-   |                 |
-   v                 v
-internal/engine   internal/store
-reglas puras      SQLite (WAL) + migraciones + repositorios
-(sin SQL/HTTP)
-        \           /
-      internal/view  modelos de vista: lo UNICO que llega a las plantillas
+```sh
+CGO_ENABLED=0 go build -o dist/avalancha ./cmd/avalancha
+./dist/avalancha -help
 ```
 
-- **Motor puro** (`internal/engine`): reglas, mazo, bots y reloj sin
-  dependencias de red ni de base de datos. La aleatoriedad entra por un
-  `*rand.Rand` inyectado y el tiempo por `Tick(nowMs)`, asi los tests son
-  deterministas. `Apply` valida todo antes de mutar: si falla, el estado no cambia.
-- **Transacciones atomicas**: cada accion abre `BEGIN IMMEDIATE`, lee el estado
-  (JSON) y su version, aplica la regla en el motor y guarda estado, version,
-  reloj y eventos en la misma transaccion. Cualquier error hace rollback.
-- **Tiempo real**: el hub SSE solo emite una senal de "cambio" por sala; cada
-  conexion renderiza su propio tablero, de modo que nunca se serializa la mano
-  de otro jugador.
-- **Reloj**: el servidor es la unica fuente de verdad (`remaining_ms`,
-  `paused_until`). El cliente solo interpola la cuenta regresiva entre
-  actualizaciones. Un vigilante revisa cada segundo las partidas con reloj y
-  las cierra al llegar a 0. Los bots esperan a que termine la pausa.
-
-### Seguridad
-
-- Sesion por cookie `HttpOnly`, `SameSite=Lax`, token aleatorio de 32 bytes;
-  en la base solo se guarda su hash SHA-256.
-- Validacion estricta en servidor: turno, propiedad de la carta, legalidad,
-  color valido, objetivo valido, fase.
-- Proteccion CSRF por `Origin` y `Sec-Fetch-Site`; cuerpos limitados a 64 KB.
-- Cabeceras: CSP (`script-src 'self'`, sin scripts inline), `nosniff`,
-  `X-Frame-Options: DENY`, `Referrer-Policy`.
-- Consultas SQL siempre parametrizadas.
-- Un test verifica que el HTML de cada jugador no contiene ningun ID de carta ajena.
-
-### Base de datos
-
-Tablas: `sessions`, `rooms` (con `game_mode`, `match_timer_minutes`,
-`out_of_turn_penalty`, `rule_7_swap`, `rule_0_rotate`, `turn_timer_seconds`,
-`special_win`, `max_players`),
-`players`, `games` (estado JSON, `version`, `remaining_ms`, `clock_ref_ms`,
-`paused_until`), `game_events` (historial) y `chat_messages`; `players`
-guarda ademas el avatar (`avatar_icon`, `avatar_color`).
-Migraciones en `internal/store/migrations/` (`001_init.sql` a
-`007_table_theme.sql`); una base de una version anterior se actualiza sola sin
-perder datos.
-
-## Estructura
-
-```
-cmd/avalancha/          arranque: flags, apagado ordenado
-internal/engine/        reglas puras, mazos, bots, reloj + tests
-internal/store/         SQLite, migraciones embebidas, repositorios + tests
-internal/view/          modelos de vista
-internal/web/           handlers htmx, sesiones, SSE, bots, reloj + tests
-web/templates/          html/template (home, sala, mesa, cartas, configuracion)
-web/static/             app.css, app.js, anim.js, sound.js, live.js, help.js, htmx.min.js, sse.js
-docs/ARQUITECTURA.md    contratos entre capas y reglas detalladas
-```
-
-## Ejecutar
-
-Requisitos: Go 1.27.5 o superior (con Go 1.21+ instalado, Go descarga la
-version necesaria por si solo). No hace falta gcc ni CGO.
-
-Linux, macOS o Git Bash:
-
-```bash
-go test ./... -count=1
-go run ./cmd/avalancha -addr :8080
-```
-
-Windows PowerShell:
+**Windows PowerShell**
 
 ```powershell
-go test ./... -count=1
-go run ./cmd/avalancha -addr :8080
+go build -o dist/avalancha.exe ./cmd/avalancha
+.\dist\avalancha.exe -help
 ```
 
-Abre http://localhost:8080. Desde el movil en la misma red usa
-`http://IP-DE-TU-PC:8080` (en Windows, permite el puerto en el firewall).
+Los cambios en `web/templates/` y `web/static/` requieren recompilar el binario o reiniciar `go run` porque esos archivos se incorporan al compilar.
 
-Compilar binarios:
+### Docker y Render
 
-```bash
-CGO_ENABLED=0 go build -o dist/avalancha ./cmd/avalancha
-CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -o dist/avalancha.exe ./cmd/avalancha
+El [Dockerfile](Dockerfile) compila el servidor y lo ejecuta con un usuario sin privilegios. Para probar la imagen **por HTTP en tu equipo**, ejecuta estos comandos desde la raíz del repositorio.
+
+```sh
+docker build -t unox .
+docker run --rm -p 127.0.0.1:8080:8080 -v unox-data:/data unox avalancha -db /data/avalancha.db
 ```
 
-| Flag | Defecto | Uso |
-|---|---|---|
-| `-addr` | `:8080` (o `:$PORT`) | direccion de escucha |
-| `-db` | `avalancha.db` | archivo SQLite (en modo WAL crea tambien `-wal` y `-shm`) |
-| `-bot-delay` | `700ms` | pausa entre jugadas de los bots |
-| `-secure-cookie` | `false` | ponlo en `true` detras de HTTPS |
+El comando local sustituye el arranque predeterminado de la imagen para usar HTTP. En producción con HTTPS, conserva el comando predeterminado, que activa `-secure-cookie`. Monta un volumen persistente en `/data` para conservar la base al recrear el contenedor.
 
-## Desplegar en Render (gratis)
+Para desplegar en Render, conecta [consultagrox/unex](https://github.com/consultagrox/unex) y usa [render.yaml](render.yaml) como Blueprint. El archivo define un servicio Docker llamado `avalancha`, comprobación de estado en `/` y despliegue automático. No configura un disco persistente. Si el entorno descarta el sistema de archivos, se pierden salas, partidas y mensajes.
 
-El repositorio incluye `Dockerfile` y `render.yaml`.
+Si usas un proxy inverso, conserva el encabezado `Host` de la solicitud y permite respuestas largas sin almacenamiento intermedio en `/r/{code}/events`. El servidor envía una señal cada 20 segundos para mantener la conexión SSE.
 
-1. Crea una cuenta en https://render.com (no pide tarjeta).
-2. New > Web Service > Public Git Repository y pega
-   `https://github.com/AMDEVDESIGN/avalancha`.
-3. Render detecta el Dockerfile. Elige la instancia **Free** y pulsa Deploy.
-4. Comparte la URL `https://<nombre>.onrender.com` con tus amigos.
+## Arquitectura y datos
 
-Notas del plan gratis: el servicio se duerme tras 15 minutos sin visitas
-(tarda cerca de un minuto en despertar) y el disco es efimero, asi que salas
-y partidas se borran al dormir o redesplegar. La imagen corre como usuario
-sin privilegios, escucha en `$PORT` y marca la cookie como `Secure`.
+| Ruta | Responsabilidad |
+|---|---|
+| [cmd/avalancha](cmd/avalancha/) | Opciones de arranque, servidor HTTP y apagado ordenado |
+| [internal/engine](internal/engine/) | Mazos, jugadas, bots, relojes, ¡UNO!, votos y condiciones de victoria |
+| [internal/store](internal/store/) | SQLite, transacciones, versiones de partida y [migraciones](internal/store/migrations/) |
+| [internal/web](internal/web/) | Sesiones, acciones HTTP, actualizaciones por sala, chat, voz y muñecos |
+| [internal/view](internal/view/) | Datos que recibe cada vista según el jugador o espectador |
+| [web/templates](web/templates/) | Plantillas de Go para inicio, sala, mesa, cartas, ayuda y victoria |
+| [web/static](web/static/) | CSS, JavaScript, ilustraciones SVG, música, efectos y dependencias del navegador |
+
+El [documento de arquitectura original](docs/ARQUITECTURA.md) conserva los contratos iniciales de Avalancha. Para las reglas vigentes, consulta el [motor](internal/engine/game.go) y su [configuración de sala](internal/store/store.go).
+
+**Flujo de una jugada.** El navegador envía la acción por HTTP mediante htmx. El servidor valida el turno, la carta y el objetivo, aplica las reglas y guarda el estado y sus eventos en una transacción. Cada conexión recibe por Server-Sent Events (SSE) un tablero personalizado. La vista de cada jugador incluye su mano y los recuentos de sus rivales. La de los espectadores omite todas las manos.
+
+**Persistencia.** SQLite funciona en modo WAL y aplica las migraciones pendientes al arrancar. Guarda sesiones, salas, jugadores, avatares, partidas, eventos, mensajes de chat, reservas y votos de revancha. Las conexiones en vivo, la coordinación de voz y las interacciones de los muñecos se gestionan en memoria. El servidor usa los eventos SSE `board`, `chat` y `muneco` para actualizar la sala.
+
+**Sesiones.** La cookie de sesión es `HttpOnly` y `SameSite=Lax`. La base conserva el hash del identificador. El servidor comprueba `Origin` y `Sec-Fetch-Site` en las solicitudes de escritura y limita sus cuerpos a 64 KiB. Para más detalles, consulta [session.go](internal/web/session.go) y [server.go](internal/web/server.go).
 
 ## Pruebas
 
-```bash
+Ejecuta la suite completa sin reutilizar resultados anteriores y consulta la cobertura actual por paquete.
+
+```sh
 go test ./... -count=1 -cover
 ```
 
-| Paquete | Tests | Cobertura | Que cubre |
-|---|---|---|---|
-| `internal/engine` | 100 | 97.8% | mazos de 108 y 176, acumulacion en ambos modos (incluida Reversa +8), Piedad a 30, reglas opcionales 7/0 y ganar con especial en ambos modos, partidas de 12, ruleta, descartar todo, salta a todos, robo obligatorio, ULTIMA (pre-declarar solo con carta jugable) y acusacion, castigo por precoz, reloj y pausa, fin por tiempo y empates, tiempo por turno en cada fase |
-| `internal/store` | 37 | 79.4% | migraciones (incluida la de v1 a v2), WAL, restricciones, transacciones, concurrencia (20 escrituras simultaneas), chat, tiempo por turno, avatares, ganar con especial, capacidad de 2 a 12 y diseno de mesa |
-| `internal/web` | 66 | 82.6% | flujo de salas, permisos, CSRF, SSE, partidas completas por HTTP en ambos modos, reloj con tiempo falso, fuera de turno, metadatos de animacion, que no se filtren cartas ajenas, turno vencido por el vigilante, chat por HTTP y SSE, limite anti-spam, ayuda, texto de cada carta segun la jugada, avatares (endpoint, recordado al crear o unirse), capacidad y regla especial por formulario, salas de 12 con arco de asientos y espectadores (redireccion, SSE sin mano, chat de solo lectura, sin permisos de accion), inicio con tarjetas de modo y jugar contra bots, mesa animada (sentido del anillo y asiento de quien juega), boton ULTIMA solo con carta jugable, disenos de mesa (solo el anfitrion, en espera y en partida) y cartas oscuras de Extremo |
+- **Motor** — Reglas de ambos mazos, simulaciones con bots, acumulaciones, eliminaciones, relojes, avisos de última carta y votaciones.
+- **Persistencia** — Migraciones, restricciones, concurrencia, transacciones, configuración y chat.
+- **Web** — Partidas por HTTP, vistas privadas y de espectador, eventos SSE, invitaciones, avatares, voz, reacciones, votación, victoria, reservas de espectadores y revancha por mayoría.
 
-Ademas, el motor simula cientos de partidas completas solo con bots en cada
-modo (con y sin reloj) y verifica invariantes tras cada accion: total de cartas
-constante, IDs unicos, nadie vivo por encima del limite y toda partida termina.
+Para una comprobación manual, abre una sala en dos perfiles del navegador. Cambia el avatar al toro en uno y comprueba el cambio en el otro. Inicia la partida, envía una reacción y verifica que ambas pantallas la reciben mientras cada una muestra solo su propia mano.
 
-Tambien se jugaron partidas completas en Google Chrome real (headless,
-manejado por el protocolo de depuracion) contra el servidor real, en
-1366x768 y en movil 390x844 con tactil emulado: sin errores de consola, sin
-scroll accidental y con las actualizaciones llegando por SSE.
+## Recursos y créditos
 
-## Como se construyo
-
-El proyecto se organizo en cuatro roles de desarrollo con responsabilidades
-separadas y contratos definidos de antemano (`internal/engine/types.go`,
-`internal/store/store.go`, `internal/view/view.go`):
-
-1. **db-architect**: esquema SQLite, migraciones y repositorios.
-2. **game-engine**: paquete de reglas puras y sus tests.
-3. **http-htmx**: handlers, sesiones, hub SSE, bots y reloj.
-4. **ui-responsive**: plantillas, CSS y la identidad visual.
-
-Version 1: reglas del modo Extremo, salas, bots y SSE.
-Version 2: modos Clasico/Extremo, Piedad a 30, reloj con pausa, castigo por
-precoz, configuracion de sala y rediseno de las cartas con iconos SVG.
-Version 4: reglas opcionales 7 intercambia / 0 rota (apagadas por defecto,
-en cualquier modo), mesa radial verde con anillo y flechas de sentido, rivales
-en arco con avatar e historial en panel desplegable.
-Version 3: mazo Extremo de 176 (numeros 0-10 y Reversa +8), nueva identidad
-de cartas (cantos oscuros, cristal hexagonal, esquinas dobles) y animaciones
-realistas de cartas.
-Version 5: tiempo por turno con castigo de 1 carta, aviso de turno, musica
-ambiente y efectos sintetizados (barajado al repartir) y chat en vivo con
-emojis.
-Version 13: interfaz renovada: barra de la sala con chip de codigo (copia o
-comparte el enlace), menu unico (sonido, diseno de mesa, avatar, invitar,
-ayuda y salir), chat con pestanas de emojis y boton de enviar, sala de
-espera con jugadores arriba y barra fija de acciones, hojas inferiores con
-asa en el movil y cartel de turno que ya no tapa a los rivales.
-Version 12: identidad de cartas "Cumbre" (cielo con nieve y cordillera
-nevada, cristal de hielo facetado, comodines con aurora y Extremo con
-ventisca).
-
-Estandar de codigo: todo el codigo, comentarios, mensajes y textos de la
-interfaz estan en ASCII puro de 7 bits (sin tildes ni enes). Los emojis del
-chat se escriben con escapes (`\U0001F602`, `&#x1F60A;`); los mensajes de
-los jugadores si admiten UTF-8.
-
-## Mesa animada
-
-La mesa integra los sectores y efectos de edu-avalancha (7449076) sobre
-UNOX. El tema Pano muestra el remolino. Aurora, Nebulosa y Eclipse
-conservan sus fondos. Los cuatro usan los sectores por jugador, el reparto
-y las animaciones de robo, eliminacion y victoria.
-
-Los efectos se sirven desde web/static, incluida la licencia de Three.js
-en vendor. Se cargan al entrar en una partida. Sin WebGPU o WebGL2 se
-mantienen los vuelos de cartas y el fondo estatico. La preferencia de
-movimiento reducido del sistema desactiva los vuelos y las particulas.
-El control de sonido de la sala tambien silencia los efectos de mesa.
-
-## Munecos de la mesa
-
-Cada jugador tiene un muneco (idea y dibujo tomados de MeriendaX) que pasea
-por el pano, entre los asientos y el pozo. Viste el color del avatar de su jugador y engorda con la cantidad
-de cartas que tiene en la mano: flaco con una o dos, redondo con muchas y,
-pasadas las 26, con dorsos de carta girando alrededor como satelites.
-
-Solo usan lo que todos ven en la mesa (la cantidad de cartas de cada
-asiento y el historial). Nunca muestran ni sugieren cartas ocultas: las
-cartas que vuelan son dorsos. Cada uno lleva su nombre debajo de los pies
-(el tuyo en amarillo) y se presenta al empezar la partida. Reaccionan a lo
-que pasa: celebran al jugar, quedan sepultados bajo una lluvia de cartas
-cuando se llevan un acumulado (el que se lo mando se burla con nombre y la
-victima se enoja y a veces le devuelve una carta), tropiezan al ser
-salteados, todos dan media vuelta con una reversa, gritan ULTIMA, se tiran
-cartas al acusar y el ganador baila con corona mientras los demas aplauden
-(alguno pide revancha). El eliminado hace un berrinche, salta y rompe la
-mesa de un golpe: el pano se agrieta, vuelan astillas y la mesa tiembla; a
-los pocos segundos otro muneco la arregla y las grietas se cierran solas.
-Entre ellos charlan, se pelean a los cartazos y se burlan del mas gordo o
-avisan cuando a alguien le quedan pocas cartas (solo con la cantidad de
-cartas, que todos ven).
-
-Tocar a un muneco le tira una carta, arrastrarlo lo levanta y al soltarlo
-cae sobre el pano; con el mouse, moverlo encima le hace cosquillas. Todo
-pasa en vivo y todos ven lo mismo: los munecos estan en el mismo lugar de
-la mesa en cada pantalla, dicen las mismas frases y, si alguien toca,
-levanta o suelta un muneco, el resto lo ve al instante (con su nombre en la
-queja del muneco). Los espectadores miran pero no tocan. Van
-debajo de asientos, pozo e indicadores, asi nunca tapan nada que haga falta
-para jugar. El interruptor "Munecos" del menu los oculta (queda guardado en
-el dispositivo). Con movimiento reducido quedan quietos frente a su asiento.
-
-## Identidad visual
-
-- **Cartas** con indices dobles, 6 y 9 subrayados y una forma por color.
-  Los numeros y las acciones van sobre un panel inclinado. Los robos
-  combinan un abanico y su valor. El comodin lleva una estrella de cuatro
-  colores. El logotipo UNOX aparece en el dorso, el inicio y la sala.
-- **Clasico** usa marco y panel claros. **Extremo** usa marco oscuro,
-  diagonales y simbolos claros. Los dos modos comparten los mismos controles.
-- **Inicio**: cielo violeta con estrellas y un planeta, logo con la X
-  en amarillo, "Elige tu modo" con dos tarjetas grandes (Clasico azul
-  y Extremo rojo con rayos, cada una con un abanico de cartas de muestra),
-  boton amarillo **Crear sala**, boton violeta **Unirme con codigo** (abre
-  un dialogo; con un enlace `/?code=` se abre solo) y **Jugar contra bots**,
-  que crea la sala con 3 bots y empieza al instante. El resto de la
-  configuracion esta en "Mas opciones de la sala".
-- **Sala**: barra superior y sala de espera con el mismo cielo violeta; la
-  mesa conserva el pano verde.
-- **Mesa animada** (v10): un cometa con estela recorre el anillo del pano en
-  el sentido de la ronda (horario o antihorario); con una Reversa el anillo
-  se da vuelta y las flechas del centro fluyen hacia el nuevo sentido. El
-  asiento de quien juega pasa al frente y su avatar se agranda con un pulso
-  de luz.
-- **Disenos de mesa** (v11): el anfitrion elige el pano en la sala de espera
-  o durante la partida (selector "Mesa"): **Pano** (verde), **Aurora**
-  (noche azul con bandas de aurora), **Nebulosa** (violeta con nubes y
-  estrellas) o **Eclipse** (casi negro con una corona dorada alrededor del
-  mazo). Todos lo ven al instante.
+- [Mazos de UNOX](web/static/unox-decks.svg) y [avatares](web/static/avatars.svg) en SVG.
+- [Muñecos de la mesa](web/static/munecos.js) adaptados de MeriendaX. Los efectos de mesa y el audio incorporan trabajo de edu-avalancha.
+- [Herramientas de sonido](tools/sonidos/) para síntesis, generación de música y codificación de bucles.
+- [htmx](web/static/htmx.min.js) y [extensión SSE](web/static/sse.js) incluidos localmente. Los efectos opcionales de partículas usan Three.js con WebGPU o WebGL2.
+- Licencias incluidas de [Three.js](web/static/vendor/three-0.187.0/LICENSE.txt) y [Outfit](web/static/outfit-LICENSE.txt).

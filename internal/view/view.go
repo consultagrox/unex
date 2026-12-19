@@ -101,6 +101,9 @@ type LogEntry struct {
 
 // Table es la mesa de juego personalizada para un espectador.
 type Table struct {
+	RematchVotes, RematchNeeded, Waiting int
+	RematchVoted, Reserved, CanReserve   bool
+
 	Exit                string
 	Expelled            bool
 	VotesNeeded         int
@@ -339,6 +342,8 @@ type Home struct {
 // Invite resume la sala a la que invitan: quien la creo, el modo y
 // quienes ya estan.
 type Invite struct {
+	NextGame  int64
+	Reserved  bool
 	Host      string
 	ModeLabel string
 	Players   []InvitePlayer

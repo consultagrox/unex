@@ -172,6 +172,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("POST /r/{code}/config", page(s.handleConfig))
 	mux.Handle("POST /r/{code}/theme", page(s.handleTheme))
 	mux.Handle("POST /r/{code}/start", page(s.handleStart))
+	mux.Handle("POST /r/{code}/cancel-seat", page(s.handleCancelSeat))
 	mux.Handle("POST /r/{code}/rematch", page(s.handleRematch))
 	mux.Handle("POST /r/{code}/play", page(s.handlePlay))
 	mux.Handle("POST /r/{code}/color", page(s.handleColor))

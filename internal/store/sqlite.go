@@ -451,7 +451,7 @@ func (s *SQLiteStore) UpdateRoomConfig(ctx context.Context, roomID int64, cfg Ro
 	if _, err := tx.ExecContext(ctx,
 		`UPDATE rooms SET game_mode = ?, match_timer_minutes = ?, out_of_turn_penalty = ?,
 		                  rule_7_swap = ?, rule_0_rotate = ?, turn_timer_seconds = ?,
-		                  special_win = ?, max_players = ?, updated_at = ?
+		                  special_win = ?, max_players = MAX(?, (SELECT COUNT(*) FROM players WHERE room_id = rooms.id)), updated_at = ?
 		 WHERE id = ?`,
 		cfg.GameMode, cfg.MatchTimerMinutes, boolToInt(cfg.OutOfTurnPenalty),
 		boolToInt(cfg.Rule7Swap), boolToInt(cfg.Rule0Rotate), cfg.TurnTimerSeconds,
@@ -547,7 +547,7 @@ func (s *SQLiteStore) AddPlayer(ctx context.Context, roomID int64, sessionID int
 		roomID).Scan(&count, &nextSeat); err != nil {
 		return Player{}, fmt.Errorf("store: contar jugadores: %w", err)
 	}
-	if count >= maxPlayers {
+	if count >= min(maxPlayers, MaxRoomPlayers) {
 		return Player{}, ErrRoomFull
 	}
 
@@ -585,7 +585,7 @@ func (s *SQLiteStore) AddPlayer(ctx context.Context, roomID int64, sessionID int
 		return Player{}, fmt.Errorf("store: id de jugador: %w", err)
 	}
 	if _, err := tx.ExecContext(ctx,
-		`UPDATE rooms SET updated_at = ? WHERE id = ?`, now, roomID); err != nil {
+		`UPDATE rooms SET max_players = MAX(max_players, ?), updated_at = ? WHERE id = ?`, count+1, now, roomID); err != nil {
 		return Player{}, fmt.Errorf("store: actualizar sala: %w", err)
 	}
 	if err := tx.Commit(); err != nil {
@@ -599,7 +599,15 @@ func (s *SQLiteStore) AddPlayer(ctx context.Context, roomID int64, sessionID int
 
 // ListPlayers devuelve los jugadores de la sala ordenados por Seat.
 func (s *SQLiteStore) ListPlayers(ctx context.Context, roomID int64) ([]Player, error) {
-	rows, err := s.db.QueryContext(ctx,
+	return listPlayers(ctx, s.db, roomID)
+}
+
+type playerQuerier interface {
+	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
+}
+
+func listPlayers(ctx context.Context, q playerQuerier, roomID int64) ([]Player, error) {
+	rows, err := q.QueryContext(ctx,
 		`SELECT `+playerCols+` FROM players WHERE room_id = ? ORDER BY seat ASC`, roomID)
 	if err != nil {
 		return nil, fmt.Errorf("store: listar jugadores: %w", err)
@@ -707,18 +715,19 @@ func insertEvents(ctx context.Context, tx *sql.Tx, gameID int64, firstSeq int64,
 // iniciales y pone la sala en playing. Si ya hay una partida en curso ->
 // ErrConflict; modo desconocido -> ErrInvalidConfig.
 func (s *SQLiteStore) StartGame(ctx context.Context, roomID int64, state []byte, events []NewEvent, gameMode string, clock ClockState) (Game, error) {
-	return s.startGame(ctx, roomID, -1, state, events, gameMode, clock)
-}
-
-// StartGameAfter valida la ronda anterior dentro de la misma transaccion que crea la nueva.
-func (s *SQLiteStore) StartGameAfter(ctx context.Context, roomID, previousID int64, state []byte, events []NewEvent, gameMode string, clock ClockState) (Game, error) {
-	if previousID < 0 {
-		return Game{}, ErrConflict
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return Game{}, err
 	}
-	return s.startGame(ctx, roomID, previousID, state, events, gameMode, clock)
+	defer tx.Rollback()
+	g, err := insertGame(ctx, tx, roomID, state, events, gameMode, clock)
+	if err != nil {
+		return Game{}, err
+	}
+	return g, tx.Commit()
 }
 
-func (s *SQLiteStore) startGame(ctx context.Context, roomID, previousID int64, state []byte, events []NewEvent, gameMode string, clock ClockState) (Game, error) {
+func insertGame(ctx context.Context, tx *sql.Tx, roomID int64, state []byte, events []NewEvent, gameMode string, clock ClockState) (Game, error) {
 	if roomID <= 0 || len(state) == 0 {
 		return Game{}, errors.New("store: datos de partida invalidos")
 	}
@@ -729,12 +738,6 @@ func (s *SQLiteStore) startGame(ctx context.Context, roomID, previousID int64, s
 	if err != nil {
 		return Game{}, err
 	}
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return Game{}, fmt.Errorf("store: iniciar tx: %w", err)
-	}
-	defer tx.Rollback()
-
 	var exists int
 	if err := tx.QueryRowContext(ctx,
 		`SELECT COUNT(*) FROM rooms WHERE id = ?`, roomID).Scan(&exists); err != nil {
@@ -742,17 +745,6 @@ func (s *SQLiteStore) startGame(ctx context.Context, roomID, previousID int64, s
 	}
 	if exists == 0 {
 		return Game{}, ErrNotFound
-	}
-	if previousID >= 0 {
-		var currentID int64
-		var status string
-		err := tx.QueryRowContext(ctx, `SELECT id, status FROM games WHERE room_id = ? ORDER BY id DESC LIMIT 1`, roomID).Scan(&currentID, &status)
-		if err != nil && !errors.Is(err, sql.ErrNoRows) {
-			return Game{}, fmt.Errorf("store: verificar ronda anterior: %w", err)
-		}
-		if (previousID == 0 && err == nil) || (previousID > 0 && (err != nil || currentID != previousID || status != GameFinished)) {
-			return Game{}, ErrConflict
-		}
 	}
 	var playing int
 	if err := tx.QueryRowContext(ctx,
@@ -788,9 +780,6 @@ func (s *SQLiteStore) startGame(ctx context.Context, roomID, previousID int64, s
 		`UPDATE rooms SET status = ?, updated_at = ? WHERE id = ?`,
 		RoomPlaying, now, roomID); err != nil {
 		return Game{}, fmt.Errorf("store: actualizar sala: %w", err)
-	}
-	if err := tx.Commit(); err != nil {
-		return Game{}, fmt.Errorf("store: confirmar partida: %w", err)
 	}
 	st := make([]byte, len(state))
 	copy(st, state)

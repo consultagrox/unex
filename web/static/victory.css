@@ -21,6 +21,27 @@
   line-height: 1.06;
 }
 .victory-copy .modal-text { margin: .45rem 0 .95rem; }
+.round-poll {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .35rem .7rem;
+  margin: .8rem 0;
+  padding: .8rem 1rem;
+  background: #ffffff0e;
+  border: 1px solid #ffffff20;
+  border-radius: 16px;
+  text-align: left;
+}
+.round-poll span { color: #ffda85; font-weight: 800; }
+.round-poll small { flex: 1 0 100%; color: #e7cee7; }
+.spect-banner .btn { flex: none; }
+@media (max-width: 560px) {
+  .me-spect .spect-banner { flex-wrap: wrap; gap: .45rem; font-size: .84rem; }
+  .spect-banner span { flex: 1; }
+  .spect-banner .btn { width: 100%; min-height: 42px; }
+}
 .modal-end .end-actions { display: grid; gap: .5rem; }
 .modal-end .btn-accent { background: #ffd575; color: #2b1631; border-color: #ffe6a9; }
 .modal-end .btn-ghost { color: #fff2f8; border-color: #785779; }

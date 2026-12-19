@@ -71,7 +71,7 @@
 {{with .Invite}}<div class="invite">
 <p class="inv-txt">{{if .Host}}Sala de <strong>{{.Host}}</strong>{{else}}Sala{{end}} <span class="inv-code">{{$.Code}}</span> &middot; {{.ModeLabel}} &middot; {{.Count}}/{{.Max}} jugadores</p>
 <ul class="inv-players" aria-label="Ya estan en la sala">{{range .Players}}<li class="inv-p"><span class="avatar av-{{.Seat}}{{if .IsBot}} avatar-bot{{end}}{{with .Av.Color}} avc-{{.}}{{end}}" aria-hidden="true">{{template "avtxt" .}}</span><span class="inv-name">{{.Name}}</span></li>{{end}}</ul>
-{{if .Watch}}<p class="hint inv-watch">La partida ya empezo o la sala esta llena: entraras a mirar en vivo.</p>{{end}}
+{{if .Watch}}<p class="hint inv-watch">{{if .Reserved}}Ya tienes plaza para la siguiente partida.{{else if .NextGame}}Entra a mirar y reserva tu plaza para el próximo reparto.{{else}}Ya hay 12 plazas ocupadas. Puedes mirar en vivo.{{end}}</p>{{end}}
 </div>{{end}}
 <form class="join-form av-form" method="post" action="/join" hx-post="/join" hx-disabled-elt="find button[type=submit]">
 <input type="hidden" name="av" value="1">
@@ -86,8 +86,12 @@
 <summary>Elige tu avatar</summary>
 {{template "avatarfields" .Avatar}}
 </details>
-{{if not .Invite}}<p class="hint">Si la sala esta llena o ya empezo, entras a mirar la partida en vivo.</p>{{end}}
-<button type="submit" class="btn btn-big btn-yellow btn-block">{{if .Invite}}{{if .Invite.Watch}}Entrar a mirar{{else}}Entrar a la sala{{end}}{{else}}Entrar{{end}}</button>
+{{if not .Invite}}<p class="hint">Si ya empezó, podrás mirar y apuntarte a la siguiente partida.</p>{{end}}
+{{if and .Invite .Invite.Watch}}
+{{if .Invite.NextGame}}<input type="hidden" name="next" value="{{.Invite.NextGame}}">
+<button type="submit" class="btn btn-big btn-yellow btn-block">Reservar plaza y entrar</button>{{end}}
+<a class="btn btn-ghost btn-block" href="/r/{{.Code}}">Entrar a mirar</a>
+{{else}}<button type="submit" class="btn btn-big btn-yellow btn-block">{{if .Invite}}Entrar a la sala{{else}}Entrar{{end}}</button>{{end}}
 </form>
 </div>
 </dialog>

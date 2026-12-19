@@ -174,13 +174,29 @@ func (s *Server) addInvite(r *http.Request, data *view.Home) {
 		ModeLabel: modeLabel(room.Config.GameMode),
 		Count:     len(players),
 		Max:       room.Config.MaxPlayers,
-		Watch:     room.Status != store.RoomLobby || len(players) >= room.Config.MaxPlayers,
+		Watch:     room.Status != store.RoomLobby || len(players) >= store.MaxRoomPlayers,
 	}
 	for _, p := range players {
 		if p.ID == room.HostPlayerID {
 			inv.Host = p.Name
 		}
 		inv.Players = append(inv.Players, view.InvitePlayer{Name: p.Name, Seat: p.Seat, Av: avatarFor(p), IsBot: p.IsBot})
+	}
+	if room.Status != store.RoomLobby && len(players) < store.MaxRoomPlayers {
+		game, err := s.st.GetCurrentGame(ctx, room.ID)
+		if err != nil {
+			s.log.Printf("web: invitacion: %v", err)
+			return
+		}
+		status, err := s.st.RoundStatus(ctx, game.ID, sessionFrom(r).ID, 0)
+		if err != nil {
+			s.log.Printf("web: reservas: %v", err)
+			return
+		}
+		if !status.Reserved && len(players)+status.Waiting < store.MaxRoomPlayers {
+			inv.NextGame = game.ID
+		}
+		inv.Reserved = status.Reserved
 	}
 	data.Invite = inv
 	data.Avatar = homeAvatar(r, data.Name, len(players)%12)
@@ -384,12 +400,12 @@ func (s *Server) quickPlay(ctx context.Context, room store.Room) {
 			return
 		}
 	}
-	if msg, err := s.beginGame(ctx, room, 0); err != nil || msg != "" {
+	if msg, err := s.beginGame(ctx, room, store.RoundVote{}); err != nil || msg != "" {
 		s.log.Printf("web: jugar contra bots: %v %s", err, msg)
 	}
 }
 
-// handleJoin une la sesion a una sala en espera.
+// handleJoin incorpora al jugador en espera o reserva plaza para la próxima ronda.
 func (s *Server) handleJoin(w http.ResponseWriter, r *http.Request) {
 	if err := r.ParseForm(); err != nil {
 		s.homeError(w, r, msgBadForm, "")
@@ -430,7 +446,38 @@ func (s *Server) handleJoin(w http.ResponseWriter, r *http.Request) {
 		redirect(w, r, "/r/"+room.Code) // ya es miembro
 		return
 	}
-	joined, err := s.st.AddPlayer(ctx, room.ID, sess.ID, name, false, room.Config.MaxPlayers)
+	if next := r.PostFormValue("next"); next != "" {
+		id, err := strconv.ParseInt(next, 10, 64)
+		if err != nil || id <= 0 {
+			s.homeError(w, r, msgConflict, code)
+			return
+		}
+		if !pickAv {
+			icon, color, _ = rememberedAvatar(r)
+		}
+		p := store.Player{RoomID: room.ID, SessionID: sess.ID, Name: name, AvatarIcon: icon, AvatarColor: color}
+		err = s.st.ReserveSeat(ctx, id, p, false)
+		switch {
+		case errors.Is(err, store.ErrNameTaken):
+			s.homeError(w, r, msgNameTaken, code)
+			return
+		case errors.Is(err, store.ErrRoomFull):
+			s.homeError(w, r, msgRoomFull, code)
+			return
+		case errors.Is(err, store.ErrConflict):
+			s.homeError(w, r, msgConflict, code)
+			return
+		case err != nil:
+			s.internalError(w, r, err)
+			return
+		}
+		s.rememberName(w, name)
+		s.rememberAvatar(w, icon, color)
+		s.hub.Notify(room.ID)
+		redirect(w, r, "/r/"+room.Code)
+		return
+	}
+	joined, err := s.st.AddPlayer(ctx, room.ID, sess.ID, name, false, store.MaxRoomPlayers)
 	switch {
 	case err == nil && pickAv:
 		if err := s.st.SetPlayerAvatar(ctx, room.ID, joined.ID, icon, color); err != nil {
@@ -449,7 +496,11 @@ func (s *Server) handleJoin(w http.ResponseWriter, r *http.Request) {
 		s.homeError(w, r, msgNameTaken, code)
 		return
 	case errors.Is(err, store.ErrRoomStarted):
-		redirect(w, r, "/r/"+room.Code) // v7: en juego: se mira como espectador
+		s.rememberName(w, name)
+		if pickAv {
+			s.rememberAvatar(w, icon, color)
+		}
+		redirect(w, r, "/r/"+room.Code)
 		return
 	default:
 		s.log.Printf("web: unirse: %v", err)
@@ -488,7 +539,7 @@ func (s *Server) handleRoom(w http.ResponseWriter, r *http.Request) {
 				s.pageError(w, r, err)
 				return
 			}
-			if len(players) < room.Config.MaxPlayers {
+			if len(players) < store.MaxRoomPlayers {
 				http.Redirect(w, r, "/?code="+url.QueryEscape(room.Code), http.StatusSeeOther)
 				return
 			}
@@ -518,7 +569,9 @@ func (s *Server) handleRoom(w http.ResponseWriter, r *http.Request) {
 // spectatorPage muestra la sala a quien no es miembro (v7): mismo tablero
 // en vivo por SSE, sin manos, sin acciones y con el chat solo de lectura.
 func (s *Server) spectatorPage(w http.ResponseWriter, r *http.Request, room store.Room) {
-	board, err := s.buildBoard(r.Context(), room, spectator)
+	me := spectator
+	me.SessionID = sessionFrom(r).ID
+	board, err := s.buildBoard(r.Context(), room, me)
 	if err != nil {
 		s.pageError(w, r, err)
 		return
@@ -556,7 +609,9 @@ func (s *Server) viewer(w http.ResponseWriter, r *http.Request) (store.Room, sto
 	}
 	me, err := s.st.GetPlayerBySession(r.Context(), room.ID, sessionFrom(r).ID)
 	if errors.Is(err, store.ErrNotFound) {
-		return room, spectator, true
+		me = spectator
+		me.SessionID = sessionFrom(r).ID
+		return room, me, true
 	}
 	if err != nil {
 		s.internalError(w, r, err)
@@ -787,34 +842,49 @@ func (s *Server) handleStart(w http.ResponseWriter, r *http.Request) {
 		s.flash(w, r, http.StatusOK, msgStarted)
 		return
 	}
-	s.startGame(w, r, room, me, 0)
+	s.startGame(w, r, room, me, store.RoundVote{})
 }
 
-// handleRematch inicia una partida nueva con los mismos jugadores.
+// El denominador se fija con los participantes de la ronda cerrada.
+// Desconectar, abrir dos pestañas o reservar un lugar no lo modifica.
+func rematchNeeded(g *engine.Game) int {
+	voters := 0
+	for _, p := range g.Players {
+		if !p.IsBot && p.Exit != engine.Expelled {
+			voters++
+		}
+	}
+	return voters/2 + 1
+}
+
 func (s *Server) handleRematch(w http.ResponseWriter, r *http.Request) {
 	room, me, ok := s.member(w, r)
 	if !ok {
-		return
-	}
-	if me.ID != room.HostPlayerID {
-		s.flash(w, r, http.StatusOK, msgOnlyHost)
 		return
 	}
 	if room.Status != store.RoomFinished {
 		s.flash(w, r, http.StatusOK, msgNotFinished)
 		return
 	}
-	previousID, err := strconv.ParseInt(r.PostFormValue("game"), 10, 64)
-	if err != nil || previousID <= 0 {
+	game, g, err := s.loadGame(r.Context(), room.ID)
+	if err != nil {
+		s.internalError(w, r, err)
+		return
+	}
+	id, err := strconv.ParseInt(r.PostFormValue("game"), 10, 64)
+	if err != nil || id != game.ID || g.Phase != engine.PhaseFinished {
 		s.flash(w, r, http.StatusOK, msgConflict)
 		return
 	}
-	s.startGame(w, r, room, me, previousID)
+	if me.Seat < 0 || me.Seat >= len(g.Players) || g.Players[me.Seat].Exit == engine.Expelled {
+		s.flash(w, r, http.StatusForbidden, "No puedes votar en esta ronda.")
+		return
+	}
+	s.startGame(w, r, room, me, store.RoundVote{GameID: id, PlayerID: me.ID, Needed: rematchNeeded(g), Withdraw: r.PostFormValue("withdraw") == "1"})
 }
 
-// startGame crea el estado inicial con el engine y lo persiste.
-func (s *Server) startGame(w http.ResponseWriter, r *http.Request, room store.Room, me store.Player, previousID int64) {
-	msg, err := s.beginGame(r.Context(), room, previousID)
+func (s *Server) startGame(w http.ResponseWriter, r *http.Request, room store.Room, me store.Player, vote store.RoundVote) {
+	msg, err := s.beginGame(r.Context(), room, vote)
 	if err != nil {
 		s.internalError(w, r, err)
 		return
@@ -826,50 +896,11 @@ func (s *Server) startGame(w http.ResponseWriter, r *http.Request, room store.Ro
 	s.respondBoard(w, r, room.Code, me)
 }
 
-// beginGame reparte una partida nueva con los jugadores de la sala, la
-// guarda y avisa al hub y a los bots. Devuelve un mensaje para el usuario
-// (pocos jugadores, ya empezada, configuracion invalida) o un error interno.
-func (s *Server) beginGame(ctx context.Context, room store.Room, previousID int64) (string, error) {
-	players, err := s.st.ListPlayers(ctx, room.ID)
+func (s *Server) beginGame(ctx context.Context, room store.Room, vote store.RoundVote) (string, error) {
+	started, err := s.st.DecideRound(ctx, room.ID, vote, s.deal)
 	if err != nil {
-		return "", err
-	}
-	if len(players) < engine.MinPlayers {
-		return msgFewPlayers, nil
-	}
-	inits := make([]engine.PlayerInit, len(players))
-	for i, p := range players {
-		if p.Seat != i {
-			return "", fmt.Errorf("asientos no consecutivos en sala %d", room.ID)
-		}
-		inits[i] = engine.PlayerInit{Name: p.Name, IsBot: p.IsBot}
-	}
-	cfg := room.Config
-	opts := engine.Options{
-		Mode:             engine.Mode(cfg.GameMode),
-		OutOfTurnPenalty: cfg.OutOfTurnPenalty,
-		TimerMinutes:     cfg.MatchTimerMinutes,
-		Rule7Swap:        cfg.Rule7Swap,
-		Rule0Rotate:      cfg.Rule0Rotate,
-		TurnSeconds:      cfg.TurnTimerSeconds,
-		SpecialWin:       cfg.SpecialWin,
-		NowMs:            s.nowMs(),
-	}
-	g, evs, err := engine.NewGame(inits, opts, newRNG())
-	if err != nil {
-		if msg, ok := engineMessage(err); ok {
-			return msg, nil
-		}
-		return "", err
-	}
-	g.TimedUNO = true
-	state, err := json.Marshal(g)
-	if err != nil {
-		return "", err
-	}
-	if _, err := s.st.StartGameAfter(ctx, room.ID, previousID, state, toStoreEvents(evs), string(g.GameMode()), clockState(g)); err != nil {
 		if errors.Is(err, store.ErrConflict) {
-			if previousID > 0 {
+			if vote.GameID > 0 {
 				return msgConflict, nil
 			}
 			return msgStarted, nil
@@ -877,11 +908,70 @@ func (s *Server) beginGame(ctx context.Context, room store.Room, previousID int6
 		if errors.Is(err, store.ErrInvalidConfig) {
 			return msgBadConfig, nil
 		}
+		if errors.Is(err, errTooFew) {
+			return msgFewPlayers, nil
+		}
+		if msg, ok := engineMessage(err); ok {
+			return msg, nil
+		}
 		return "", err
 	}
 	s.hub.Notify(room.ID)
-	s.bots.Kick(room.ID)
+	if started {
+		s.bots.Kick(room.ID)
+	}
 	return "", nil
+}
+
+var errTooFew = errors.New(msgFewPlayers)
+
+// deal solo usa los datos de la transacción. No vuelve a consultar SQLite.
+func (s *Server) deal(cfg store.RoomConfig, players []store.Player) ([]byte, []store.NewEvent, store.ClockState, error) {
+	if len(players) < engine.MinPlayers {
+		return nil, nil, store.ClockState{}, errTooFew
+	}
+	inits := make([]engine.PlayerInit, len(players))
+	for i, p := range players {
+		if p.Seat != i {
+			return nil, nil, store.ClockState{}, fmt.Errorf("asientos no consecutivos en sala %d", p.RoomID)
+		}
+		inits[i] = engine.PlayerInit{Name: p.Name, IsBot: p.IsBot}
+	}
+	opts := engine.Options{
+		Mode: engine.Mode(cfg.GameMode), OutOfTurnPenalty: cfg.OutOfTurnPenalty,
+		TimerMinutes: cfg.MatchTimerMinutes, Rule7Swap: cfg.Rule7Swap, Rule0Rotate: cfg.Rule0Rotate,
+		TurnSeconds: cfg.TurnTimerSeconds, SpecialWin: cfg.SpecialWin, NowMs: s.nowMs(),
+	}
+	g, evs, err := engine.NewGame(inits, opts, newRNG())
+	if err != nil {
+		return nil, nil, store.ClockState{}, err
+	}
+	g.TimedUNO = true
+	state, err := json.Marshal(g)
+	return state, toStoreEvents(evs), clockState(g), err
+}
+
+func (s *Server) handleCancelSeat(w http.ResponseWriter, r *http.Request) {
+	room, me, ok := s.viewer(w, r)
+	if !ok {
+		return
+	}
+	id, err := strconv.ParseInt(r.PostFormValue("game"), 10, 64)
+	if err != nil || me.Seat != spectatorSeat {
+		s.flash(w, r, http.StatusOK, msgConflict)
+		return
+	}
+	err = s.st.ReserveSeat(r.Context(), id, store.Player{RoomID: room.ID, SessionID: sessionFrom(r).ID}, true)
+	if errors.Is(err, store.ErrConflict) {
+		redirect(w, r, "/r/"+room.Code)
+		return
+	}
+	if err != nil {
+		s.internalError(w, r, err)
+		return
+	}
+	s.hub.Notify(room.ID)
+	redirect(w, r, "/r/"+room.Code)
 }
 
 // ---------- acciones de juego ----------

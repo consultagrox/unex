@@ -233,9 +233,10 @@ type Store interface {
 	// partida en curso -> ErrConflict.
 	// gameMode y clock se guardan en las columnas de games.
 	StartGame(ctx context.Context, roomID int64, state []byte, events []NewEvent, gameMode string, clock ClockState) (Game, error)
-	// StartGameAfter ademas exige que la ultima partida terminada tenga previousID.
-	// previousID == 0 exige que sea el primer reparto.
-	StartGameAfter(ctx context.Context, roomID, previousID int64, state []byte, events []NewEvent, gameMode string, clock ClockState) (Game, error)
+	// DecideRound inicia la primera ronda o registra un voto para la siguiente.
+	DecideRound(ctx context.Context, roomID int64, vote RoundVote, deal DealFunc) (bool, error)
+	ReserveSeat(ctx context.Context, gameID int64, p Player, cancel bool) error
+	RoundStatus(ctx context.Context, gameID, sessionID, playerID int64) (RoundStatus, error)
 	// GetCurrentGame devuelve la partida mas reciente de la sala (en curso o
 	// terminada). ErrNotFound si nunca hubo.
 	GetCurrentGame(ctx context.Context, roomID int64) (Game, error)

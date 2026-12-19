@@ -2,6 +2,7 @@ package web
 
 import (
 	"bytes"
+	"errors"
 	"io"
 	"net/http"
 	"time"
@@ -53,6 +54,15 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 				s.log.Printf("web: sse sala %s: %v", room.Code, err)
 			}
 			return ctx.Err() == nil
+		}
+		// Un espectador con reserva pasa a ser miembro al empezar la nueva ronda.
+		if me.Seat == spectatorSeat {
+			player, err := s.st.GetPlayerBySession(ctx, cur.ID, me.SessionID)
+			if err == nil {
+				me = player
+			} else if !errors.Is(err, store.ErrNotFound) {
+				return false
+			}
 		}
 		board, err := s.buildBoard(ctx, cur, me)
 		if err != nil {

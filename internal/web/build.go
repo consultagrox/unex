@@ -165,7 +165,7 @@ func (s *Server) buildBoard(ctx context.Context, room store.Room, me store.Playe
 		b.Lobby.CanTheme = me.ID == room.HostPlayerID
 		if me.Seat == spectatorSeat {
 			b.Lobby.Spectator = true
-			b.Lobby.CanJoin = len(players) < room.Config.MaxPlayers
+			b.Lobby.CanJoin = len(players) < store.MaxRoomPlayers
 		}
 		return b, nil
 	}
@@ -187,6 +187,18 @@ func (s *Server) buildBoard(ctx context.Context, room store.Room, me store.Playe
 	}
 	applyAvatars(t, players)
 	t.GameID = game.ID
+	if t.Finished || t.Spectator {
+		status, err := s.st.RoundStatus(ctx, game.ID, me.SessionID, me.ID)
+		if err != nil {
+			return b, err
+		}
+		t.RematchNeeded = rematchNeeded(g)
+		t.RematchVotes = status.Votes
+		t.RematchVoted = status.Voted
+		t.Reserved = status.Reserved
+		t.Waiting = status.Waiting
+		t.CanReserve = t.Spectator && !status.Reserved && len(players)+status.Waiting < store.MaxRoomPlayers
+	}
 	t.Theme = room.Theme
 	t.Themes = themeOpts(room.Theme)
 	t.CanTheme = me.ID == room.HostPlayerID && !t.Spectator

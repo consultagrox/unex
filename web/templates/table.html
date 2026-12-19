@@ -1,6 +1,6 @@
 {{define "table"}}{{$modal := or .RaceUntil .ChooseColor .RouletteChoose .ChooseSwap .Finished}}
 {{$oot := and .OutOfTurnPenalty (not .Spectator) (not .IAmEliminated) (not .Finished) (not .Me.IsActor)}}
-<section class="table theme-{{.Theme}} mode-{{.Mode}}{{if eq .Mode "no_mercy"}} deck-dark{{end}}" data-version="{{.Version}}" data-theme="{{.Theme}}" data-game="{{.GameID}}" data-avatars="{{.Me.Av.Icon}}/{{.Me.Av.Color}}{{range .Opponents}};{{.Av.Icon}}/{{.Av.Color}}{{end}}"{{if .Expelled}} data-expelled="true"{{end}} data-my-turn="{{.Me.IsActor}}" data-phase="{{.Phase}}" data-mode="{{.Mode}}"{{if .EndReason}} data-end="{{.EndReason}}"{{end}}>
+<section class="table theme-{{.Theme}} mode-{{.Mode}}{{if eq .Mode "no_mercy"}} deck-dark{{end}}" data-version="{{.Version}}" data-theme="{{.Theme}}" data-game="{{.GameID}}" data-next="{{.RematchVotes}}-{{.RematchVoted}}-{{.Waiting}}-{{.Reserved}}" data-avatars="{{.Me.Av.Icon}}/{{.Me.Av.Color}}{{range .Opponents}};{{.Av.Icon}}/{{.Av.Color}}{{end}}"{{if .Expelled}} data-expelled="true"{{end}} data-my-turn="{{.Me.IsActor}}" data-phase="{{.Phase}}" data-mode="{{.Mode}}"{{if .EndReason}} data-end="{{.EndReason}}"{{end}}>
 <div id="anim-meta" hidden data-version="{{.Anim.Version}}" data-play-seat="{{.Anim.PlaySeat}}" data-play-me="{{.Anim.PlayIsMe}}" data-play-card="{{.Anim.PlayCardID}}" data-play-extra="{{.Anim.PlayExtra}}" data-play-fresh="{{.Anim.PlayFresh}}" data-oot-seat="{{.Anim.OOTSeat}}" data-oot-me="{{.Anim.OOTIsMe}}" data-oot-card="{{.Anim.OOTCardID}}" data-paused-until="{{.Anim.PausedUntilMs}}"{{with .DrawAnim}} data-draw-seat="{{.Seat}}" data-draw-count="{{.Count}}" data-draw-per-card-ms="{{.PerCardMs}}" data-draw-left-ms="{{.LeftMs}}" data-draw-delay-ms="{{.DelayMs}}"{{else}} data-draw-seat="-1" data-draw-count="0" data-draw-per-card-ms="0" data-draw-left-ms="0" data-draw-delay-ms="0"{{end}}></div>
 <div class="tbl"{{if $modal}} inert{{end}}>
 
@@ -95,7 +95,7 @@
 </details>
 </div>
 
-{{if .Spectator}}<div class="me me-spect"><p class="spect-banner" role="status"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 12S5.5 5 12 5s10.5 7 10.5 7-4 7-10.5 7S1.5 12 1.5 12z"/><circle cx="12" cy="12" r="3.2"/></svg><span><strong>Modo espectador</strong> Estas mirando la partida en vivo. Nadie ve las cartas de otros jugadores.</span></p></div>
+{{if .Spectator}}<div class="me me-spect"><p class="spect-banner" role="status"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 12S5.5 5 12 5s10.5 7 10.5 7-4 7-10.5 7S1.5 12 1.5 12z"/><circle cx="12" cy="12" r="3.2"/></svg><span><strong>Modo espectador</strong>{{if .Reserved}}Plaza reservada para la próxima partida.{{else if .CanReserve}}Puedes jugar desde el próximo reparto.{{else}}Las 12 plazas están ocupadas.{{end}}</span>{{if not .Finished}}{{template "next-seat" .}}{{end}}</p></div>
 {{else}}<div class="me{{if .Me.Danger}} is-danger{{end}}{{if .Me.IsActor}} is-actor{{end}}">
 {{if and (not .TimedUNO) .Me.Vulnerable}}<p class="warn-last">No cantaste ULTIMA: te pueden acusar. Pulsa ULTIMA!</p>{{end}}
 <div class="hand{{if .MyTurn}} is-turn{{end}}{{if $oot}} is-oot{{end}}" data-keep="hand" data-seat="{{.Me.Seat}}" style="--n: {{len .Hand}}" role="group" aria-label="Tu mano: {{len .Hand}} cartas">
@@ -163,8 +163,15 @@
 <h2 id="m-end">{{if and .IWon (gt (len .WinnerNames) 1)}}&iexcl;Empate!{{else if .IWon}}&iexcl;Ganaste!{{else if .IAmEliminated}}Quedaste fuera{{else}}Fin de la partida{{end}}</h2>
 {{if eq .EndReason "time_up"}}<p class="end-reason"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="13" r="8.5"/><path d="M12 8.5V13l3 2M9.5 2h5"/></svg>Se acabo el tiempo. Gana la mano mas chica.</p>{{end}}
 <p class="modal-text" id="end-summary">{{if gt (len .WinnerNames) 1}}Empate entre <strong>{{.WinnerName}}</strong>{{if .IWon}}: compartes la victoria{{end}}.{{else if and .IWon (eq .EndReason "time_up")}}Ganaste con la mano mas chica.{{else if .IWon}}{{if eq .EndReason "last_alive"}}Sos el &uacute;ltimo en pie.{{else}}Vac&iacute;aste tu mano antes que nadie.{{end}}{{else if .WinnerName}}Gan&oacute; <strong>{{.WinnerName}}</strong>.{{else}}La partida termin&oacute;.{{end}}{{if and .IAmEliminated (not .IWon)}} {{if .Exit}}{{if .Expelled}}Te expulsaron por mayoría.{{else}}Te rendiste.{{end}}{{else}}Quedaste eliminado por la regla de Piedad.{{end}}{{end}}</p>
+<div class="round-poll" role="status">
+<strong>¿Otra partida?</strong><span>{{.RematchVotes}} de {{.RematchNeeded}} votos necesarios</span>
+<small>Empieza al alcanzar la mayoría de la mesa.{{if .Waiting}} Plazas reservadas: {{.Waiting}}.{{end}}</small>
+</div>
+{{if .Spectator}}<p class="hint">{{if .Reserved}}Tienes plaza. Entrarás automáticamente al comenzar.{{else if .CanReserve}}Reserva tu plaza antes de que termine la votación.{{else}}Las 12 plazas están ocupadas. Puedes seguir mirando.{{end}}</p>{{end}}
 <div class="end-actions">
-{{if .Spectator}}<p class="hint">Si el anfitrion pide revancha, la veras en vivo.</p>{{else if .IsHost}}<button type="button" class="btn btn-accent btn-block" hx-post="/r/{{.RoomCode}}/rematch" hx-vals='{"game":{{.GameID}}}' hx-target="#board" hx-swap="innerHTML" hx-disabled-elt="this" autofocus>Jugar otra vez</button>{{else}}<p class="hint">Esperando revancha del anfitrion.</p>{{end}}
+{{if .Spectator}}{{template "next-seat" .}}{{else if not .Expelled}}
+<button type="button" class="btn btn-accent btn-block" hx-post="/r/{{.RoomCode}}/rematch" hx-vals='{"game":{{.GameID}},"withdraw":{{if .RematchVoted}}1{{else}}0{{end}}}' hx-target="#board" hx-swap="innerHTML" hx-disabled-elt="this">{{if .RematchVoted}}Retirar mi voto{{else}}Votar por otra partida{{end}}</button>
+{{end}}
 <a class="btn btn-ghost btn-block" href="/">Volver al inicio</a>
 </div>
 </div>
@@ -173,6 +180,10 @@
 {{end}}
 </section>
 {{end}}
+
+{{define "next-seat"}}{{if .Reserved}}
+<button type="button" class="btn btn-ghost" hx-post="/r/{{.RoomCode}}/cancel-seat" hx-vals='{"game":{{.GameID}}}' hx-swap="none" hx-disabled-elt="this">Cancelar reserva</button>
+{{else if .CanReserve}}<a class="btn btn-accent" href="/?code={{.RoomCode}}">Jugar la siguiente</a>{{end}}{{end}}
 
 {{/* avtxt: contenido de un avatar (v6): el icono elegido o la inicial.
      Dato: view.Seat, view.LobbyPlayer o view.ChatMessage (.Av y .Name). */}}

@@ -36,11 +36,11 @@
 <p class="cfg-note">Si se agota, el turno pasa al siguiente y robas 1 carta de castigo.</p>
 </fieldset>
 <fieldset class="cfg-group">
-<legend class="cfg-legend">Jugadores maximos</legend>
+<legend class="cfg-legend">Capacidad inicial</legend>
 <div class="chips chips-num">
 {{range .PlayersOptions}}<label class="chip"><input class="chip-input" id="cfg-players-{{.Value}}" type="radio" name="players" value="{{.Value}}"{{if .Selected}} checked{{end}}><span class="chip-face">{{.Label}}</span></label>
 {{end}}</div>
-<p class="cfg-note">Cuando la sala se llena, los demas pueden mirar la partida en vivo.</p>
+<p class="cfg-note">La sala crece al entrar más personas, hasta 12 jugadores.</p>
 </fieldset>
 <input type="hidden" name="penalty_present" value="1">
 <label class="switch"><input class="switch-input" id="cfg-penalty" type="checkbox" name="penalty" value="1"{{if .OutOfTurnPenalty}} checked{{end}}><span class="switch-track" aria-hidden="true"></span><span class="switch-text"><strong>Castigo por precoz</strong><span>Tirar fuera de turno: carta devuelta y +2</span></span></label>

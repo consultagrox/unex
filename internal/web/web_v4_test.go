@@ -250,6 +250,7 @@ func TestRematchUsesRules(t *testing.T) {
 	expectBoard(t, a.post("/r/"+code+"/config", url.Values{"rule0": {"1"}, "rules_present": {"1"}}))
 	expectRules(t, e, code, false, true)
 	_, previous, _ := e.state(code)
+	expectBoard(t, b.post("/r/"+code+"/rematch", rematchForm(previous.ID)))
 	r := a.post("/r/"+code+"/rematch", rematchForm(previous.ID))
 	expectBoard(t, r)
 	_, _, g := e.state(code)

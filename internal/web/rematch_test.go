@@ -42,7 +42,10 @@ func TestRematchSameRoomAndFreshRound(t *testing.T) {
 		}
 	}
 	finish()
-	expectFlash(t, b.post(p+"/rematch", rematchForm(original.ID)), msgOnlyHost)
+	if r := c.post(p+"/rematch", rematchForm(original.ID)); r.status != 403 {
+		t.Fatal("expulsado pudo votar")
+	}
+	expectBoard(t, b.post(p+"/rematch", rematchForm(original.ID)))
 	expectFlash(t, a.post(p+"/rematch", nil), msgConflict)
 	expectBoard(t, a.post(p+"/rematch", rematchForm(original.ID)))
 	room, fresh, state := e.state(code)
@@ -73,5 +76,6 @@ func TestRematchSameRoomAndFreshRound(t *testing.T) {
 	if current.ID != fresh.ID {
 		t.Fatal("un boton antiguo inicio otra ronda")
 	}
+	expectBoard(t, b.post(p+"/rematch", rematchForm(fresh.ID)))
 	expectBoard(t, a.post(p+"/rematch", rematchForm(fresh.ID)))
 }

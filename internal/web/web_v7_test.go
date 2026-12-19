@@ -7,6 +7,7 @@ import (
 	"math/rand/v2"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -24,7 +25,7 @@ func TestHomeV7Fields(t *testing.T) {
 	for _, want := range []string{
 		`name="special" value="1"`, `for="cfg-special"`, "Ganar con carta especial",
 		`name="players" value="2"`, `name="players" value="12"`, `name="players" value="6" checked`,
-		"Jugadores maximos",
+		"Capacidad inicial",
 	} {
 		if !strings.Contains(html, want) {
 			t.Fatalf("home sin %q", want)
@@ -161,13 +162,20 @@ func TestSpectatorFullRoom(t *testing.T) {
 	a, b, s := e.newClient(), e.newClient(), e.newClient()
 	code := a.createRoomWith(url.Values{"name": {"Alice"}, "players": {"2"}})
 	b.join("Bob", code)
+	// Las personas amplían la sala aunque la capacidad inicial sea dos.
+	for i := 2; i < store.MaxRoomPlayers; i++ {
+		e.newClient().join("P"+strconv.Itoa(i), code)
+		if got := e.room(code).Config.MaxPlayers; got != i+1 {
+			t.Fatalf("capacidad %d", got)
+		}
+	}
 
 	// Sala llena: unirse redirige a mirar, sin agregar al jugador.
 	r := s.post("/join", url.Values{"name": {"Sara"}, "code": {code}})
 	if r.header.Get("HX-Redirect") != "/r/"+code {
 		t.Fatalf("unirse a sala llena: %d %v %q", r.status, r.header, r.body)
 	}
-	if ps, _ := e.st.ListPlayers(context.Background(), e.room(code).ID); len(ps) != 2 {
+	if ps, _ := e.st.ListPlayers(context.Background(), e.room(code).ID); len(ps) != store.MaxRoomPlayers {
 		t.Fatalf("jugadores %d", len(ps))
 	}
 	html := s.get("/r/" + code).body
@@ -182,20 +190,11 @@ func TestSpectatorFullRoom(t *testing.T) {
 		}
 	}
 
-	// Si se libera lugar, el tablero del espectador ofrece unirse y la
-	// pagina de la sala lo manda al formulario de inicio.
-	expectBoard(t, a.post("/r/"+code+"/config", url.Values{"players": {"3"}}))
+	// No quedan plazas más allá del límite físico.
 	bd, err := e.srv.buildBoard(context.Background(), e.room(code), spectator)
-	if err != nil {
-		t.Fatal(err)
+	if err != nil || bd.Lobby == nil || !bd.Lobby.Spectator || bd.Lobby.CanJoin {
+		t.Fatalf("sala completa: %v", err)
 	}
-	if bd.Lobby == nil || !bd.Lobby.Spectator || !bd.Lobby.CanJoin {
-		t.Fatalf("lobby del espectador con lugar: %+v", bd.Lobby)
-	}
-	if r := s.get("/r/" + code); r.status != http.StatusSeeOther || r.header.Get("Location") != "/?code="+code {
-		t.Fatalf("sala con lugar: %d %q", r.status, r.header.Get("Location"))
-	}
-	expectBoard(t, a.post("/r/"+code+"/config", url.Values{"players": {"2"}}))
 
 	// SSE del espectador: tablero sin mano y chat de solo lectura.
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
@@ -233,7 +232,7 @@ func TestSpectatorFullRoom(t *testing.T) {
 		t.Fatal("el espectador recibe una mano")
 	}
 	if strings.Count(board, `class="opp`) < 2 || !strings.Contains(board, "Alice") || !strings.Contains(board, "Bob") {
-		t.Fatal("el espectador no ve a los dos jugadores")
+		t.Fatal("el espectador no ve a los jugadores")
 	}
 	expectNoForeignIDs(t, e, code, -1, board)
 
