@@ -1,7 +1,7 @@
 // Cargador de la capa de particulas (fx3d.js + three.js, ~1 MB comprimido).
 //
 // window.avalanchaFx expone land/slam/shatter/confetti. La capa se importa
-// poco despues de abrir la sala (o con el primer efecto); hasta entonces
+// al abrir la pagina (o con el primer efecto); hasta entonces
 // los efectos esperan en cola un instante y, si llegan tarde, se descartan
 // (sus coordenadas ya no valdrian). Sin WebGPU three.js usa WebGL2; sin
 // ninguno de los dos, o con movimiento reducido, no hace nada: las
@@ -17,12 +17,29 @@
     return failed || document.hidden || !!(mq && mq.matches);
   }
 
+  // Puente entre paginas: si la anterior dejo una foto del remolino (ver
+  // fx3d.js), se pone de fondo ya, antes de que el remolino arranque, para
+  // que no se note el cambio de pagina.
+  if (!off()) {
+    try {
+      var snap = JSON.parse(sessionStorage.getItem('av-swirl') || 'null');
+      if (snap && snap.img && Date.now() - snap.t < 15000 && /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(snap.img)) {
+        var de = document.documentElement;
+        de.style.backgroundImage = 'url("' + snap.img + '")';
+        de.style.backgroundSize = '100% 100%';
+        de.classList.add('swirl-resume');
+      }
+    } catch (err) {
+      // sin foto: queda el degradado del tapete
+    }
+  }
+
   function load() {
     if (loading || failed) {
       return;
     }
     loading = true;
-    import('/static/fx3d.js?v=4').then(function (m) {
+    import('/static/fx3d.js?v=6').then(function (m) {
       return m.start();
     }).then(function (a) {
       api = a;
@@ -65,12 +82,9 @@
     backend: function () { return api ? api.backend : (failed ? 'none' : 'loading'); }
   };
 
-  // Precarga tranquila: que el primer efecto no espere a la descarga. En la
-  // portada, antes: el remolino es el fondo.
-  var home = document.body && document.body.classList.contains('page-home');
-  setTimeout(function () {
-    if (!off()) {
-      load();
-    }
-  }, home ? 300 : 1500);
+  // Carga inmediata: el remolino es el fondo de todas las paginas y la capa
+  // ya esta en cache tras la primera visita (~0.1 s en arrancar).
+  if (!off()) {
+    load();
+  }
 })();

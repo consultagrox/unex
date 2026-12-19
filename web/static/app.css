@@ -504,6 +504,7 @@ kbd {
 
 /* El remolino aparece fundido sobre el degradado de respaldo. */
 .page-home .fx-swirl { animation: swirl-in 1.2s ease-out both; }
+html.swirl-resume .fx-swirl { animation: none; }
 @keyframes swirl-in { from { opacity: 0; } }
 
 /* ---------- 4. Sala (layout comun) y sala de espera ---------- */
@@ -2095,6 +2096,14 @@ kbd {
   z-index: -1;
   pointer-events: none;
 }
+/* El tapete es el fondo base de todas las paginas: sin remolino (cargando,
+   movimiento reducido o sin WebGPU/WebGL2) queda su degradado, nunca el
+   fondo claro. swirl-resume: foto del remolino de la pagina anterior. */
+html.felt-bg {
+  background: radial-gradient(110% 85% at 50% 40%, var(--felt-1) 0%, var(--felt-2) 38%, var(--felt-3) 70%, var(--felt-4) 100%) fixed;
+  background-color: var(--felt-4);
+}
+html.felt-bg body { background: transparent; }
 html.has-swirl { background: #033621; }
 html.has-swirl body { background: transparent; }
 html.has-swirl .table { background: radial-gradient(ellipse 75% 70% at 50% 52%, transparent 55%, rgb(0 0 0 / 0.35) 100%); }

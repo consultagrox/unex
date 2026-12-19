@@ -41,6 +41,18 @@ function glowTexture() {
 // despacio y, con cada carta de una rafaga, se acelera y se calienta hacia
 // naranja y oro; luego se enfria sola. Shader propio (TSL -> WGSL o GLSL),
 // dibujado a media resolucion porque es suave por naturaleza.
+const SWIRL_KEY = 'av-swirl';
+const SWIRL_FRESH_MS = 15000;
+
+function readSwirl() {
+  try {
+    const v = JSON.parse(sessionStorage.getItem(SWIRL_KEY) || 'null');
+    return v && Date.now() - v.t < SWIRL_FRESH_MS && isFinite(v.phase) ? v : null;
+  } catch (err) {
+    return null;
+  }
+}
+
 async function startSwirl() {
   const canvas = document.createElement('canvas');
   canvas.className = 'fx-swirl';
@@ -97,9 +109,18 @@ async function startSwirl() {
   resize();
   window.addEventListener('resize', resize);
 
+  // Continuidad entre paginas (crear sala, entrar, volver a la portada): la
+  // pagina anterior dejo su fase y calor en sessionStorage; se sigue desde
+  // ahi como si el remolino no se hubiera detenido.
   let heat = 0;
   let target = 0;
   let phase = Math.random() * 50;
+  const prev = readSwirl();
+  if (prev) {
+    const gone = Math.max(0, (Date.now() - prev.t) / 1000);
+    phase = prev.phase + gone * 0.22;
+    heat = target = Math.max(0, prev.heat - gone * 0.3);
+  }
   let last = performance.now();
   let acc = 0;
   const frame = (now) => {
@@ -121,6 +142,20 @@ async function startSwirl() {
   renderer.render(scene, cam);
   document.documentElement.classList.add('has-swirl');
   requestAnimationFrame(frame);
+  // Al salir, foto del ultimo cuadro (jpeg pequeno: se dibuja a media
+  // resolucion) y fase: fx.js la pone de fondo en la pagina siguiente
+  // mientras el remolino vuelve a arrancar.
+  window.addEventListener('pagehide', () => {
+    try {
+      uT.value = phase;
+      uHeat.value = heat;
+      renderer.render(scene, cam);
+      const img = canvas.toDataURL('image/jpeg', 0.82);
+      sessionStorage.setItem(SWIRL_KEY, JSON.stringify({ t: Date.now(), phase, heat, img }));
+    } catch (err) {
+      // sin foto: la pagina siguiente arranca sobre el degradado del tapete
+    }
+  });
   return {
     heat(h) {
       target = Math.min(1, Math.max(target, h));
