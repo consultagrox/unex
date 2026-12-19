@@ -561,8 +561,20 @@ func playFullGame(t *testing.T, e *env, a *client, code string, mode engine.Mode
 	}
 }
 
-// readEvent lee un evento SSE completo (hasta la linea vacia), ignorando pings.
+// readEvent lee un evento SSE completo (hasta la linea vacia), ignorando
+// pings y los eventos "muneco" (efimeros; los prueba munecos_test.go).
 func readEvent(t *testing.T, br *bufio.Reader) (string, []string) {
+	t.Helper()
+	for {
+		ev, data := readAnyEvent(t, br)
+		if ev != "muneco" {
+			return ev, data
+		}
+	}
+}
+
+// readAnyEvent lee el proximo evento SSE, sea cual sea.
+func readAnyEvent(t *testing.T, br *bufio.Reader) (string, []string) {
 	t.Helper()
 	var event string
 	var data []string

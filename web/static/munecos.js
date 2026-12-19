@@ -2,21 +2,27 @@
 // Munecos de la mesa (idea y dibujo adaptados de MeriendaX).
 //
 // Cada jugador tiene un muneco que pasea por el pano, entre los asientos y
-// el pozo, en el sentido de giro de la partida. Engorda con la cantidad de
-// cartas que tiene en la mano (dato publico: el mismo numero que muestra su
-// asiento) y reacciona solo a lo que todos ven en el historial: jugadas,
-// robos, saltos, reversas, ULTIMA, acusaciones, eliminaciones y victorias.
-// Nunca muestra ni sugiere cartas ocultas: las cartas que vuelan son dorsos.
+// el pozo. Engorda con la cantidad de cartas que tiene en la mano (dato
+// publico: el mismo numero que muestra su asiento) y reacciona solo a lo que
+// todos ven en el historial: jugadas, robos, saltos, reversas, ULTIMA,
+// acusaciones, eliminaciones y victorias. Nunca muestra ni sugiere cartas
+// ocultas: las cartas que vuelan son dorsos.
+//
+// En vivo: todos ven lo mismo. El paseo es una funcion de la hora del
+// servidor y de la partida, las reacciones y frases salen de semillas comunes
+// (numero de evento, tramo de tiempo) y lo que hace cada jugador con un
+// muneco (tocarlo, hacerle cosquillas, levantarlo, moverlo y soltarlo) va al
+// servidor, que lo reparte a toda la sala por SSE (evento "muneco"). Como cada
+// pantalla ve la mesa girada, las posiciones viajan relativas a los asientos.
 //
 // La capa (.munecos) vive dentro de .felt, debajo de los asientos y del
 // pozo, asi no tapa nada que haga falta para jugar. htmx reemplaza #board en
 // cada jugada: despues de cada swap la capa se vuelve a colgar del .felt
 // nuevo y los munecos siguen donde estaban (el estado vive en este script).
 //
-// Tocar a un muneco le tira una carta (dorso), arrastrarlo lo levanta y al
-// soltarlo cae sobre el pano. El interruptor "Munecos" del menu los oculta;
-// la eleccion queda en este dispositivo. Con movimiento reducido quedan
-// quietos junto a su asiento.
+// El interruptor "Munecos" del menu los oculta; la eleccion queda en este
+// dispositivo. Los espectadores miran pero no tocan. Con movimiento reducido
+// quedan quietos frente a su asiento.
 (() => {
   const KEY = 'unox-munecos';
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -25,7 +31,7 @@
   const T = [3, 5, 7, 9, 11, 14, 17, 21, 26];
   const stageOf = n => { let s = 0; while (s < T.length && n >= T[s]) s++; return s; };
   const R = 0.72; // radio del paseo en unidades del borde de la mesa
-  const pick = a => a[Math.floor(Math.random() * a.length)];
+  const pick = (a, r = Math.random) => a[Math.floor(r() * a.length)];
   const rnd = (a, b) => a + Math.random() * (b - a);
   const hash = s => { let h = 2166136261; for (const ch of String(s).toLowerCase()) { h ^= ch.codePointAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -132,7 +138,7 @@ ${eyes(look.eyes, g, SK)}${acc}${cheeks}${mouth}${sweat}${halo}</g>
     ['No paso por la puerta', 'Rodar es m\u00e1s f\u00e1cil', 'Mis pies... \u00bfd\u00f3nde est\u00e1n?', 'Soy un mazo con patas', 'Esto ya no es una mano, es una biblioteca'],
     ['Tengo mi propia gravedad', 'Ya tengo sat\u00e9lites', '\u00bfAlguien vio el piso?', 'Perd\u00f3n por el temblor', 'La mesa cruje cuando paso']
   ];
-  const idleLine = s => pick(IDLE[s < 1 ? 0 : s < 3 ? 1 : s < 5 ? 2 : s < 8 ? 3 : 4]);
+  const idleTier = s => s < 1 ? 0 : s < 3 ? 1 : s < 5 ? 2 : s < 8 ? 3 : 4;
   const J = {
     bot: ['Bip bup', 'Calculando...', 'Soy un bot, pero con sentimientos', '01001000 01101111 01101100 01100001'],
     play: ['\u00a1Ah\u00ed va!', '\u00a1Tom\u00e1!', 'Jugada maestra', '\u00a1Pum!', 'Mir\u00e1 y aprend\u00e9'],
@@ -167,9 +173,11 @@ ${eyes(look.eyes, g, SK)}${acc}${cheeks}${mouth}${sweat}${halo}</g>
     thinner: ['\u00a1Menos peso!', 'Me siento m\u00e1s liviano', '\u00a1Adi\u00f3s, carta!'],
     turn: ['\u00a1Me toca!', 'A ver, a ver...', 'Mmm...', 'Ahora ver\u00e1n'],
     danger: ['\u00a1Estoy por explotar!', 'Socorro', 'Una m\u00e1s y me eliminan'],
-    bump: ['\u00a1Permiso!', '\u00a1Ey, pas\u00e1!', 'Perd\u00f3n'],
+    self: ['\u00bfMe pego solo?', 'Autogolpe', '\u00a1Ay! Fui yo', 'Esto me pasa por tocarme'],
     wake: ['\u00bfEh?', '\u00a1Estaba pensando!', 'Cinco minutos m\u00e1s...']
   };
+  // Tocar a un muneco ajeno: a veces se la agarra con quien le tiro la carta.
+  const NAMED = [n => '\u00a1Ey, ' + n + '!', n => n + ', \u00bfqu\u00e9 te hice?', n => '\u00a1Ya vas a ver, ' + n + '!', n => '\u00a1Te vi, ' + n + '!', n => '\u00a1' + n + ' me tir\u00f3 una carta!'];
   const CHATS = [
     ['\u00bfCu\u00e1ntas ten\u00e9s?', 'Secreto profesional'], ['\u00bfMe pas\u00e1s una carta?', 'Ni en sue\u00f1os'],
     ['\u00bfViste esa jugada?', 'La vi y me doli\u00f3'], ['\u00bfQui\u00e9n va ganando?', 'Yo, obvio'],
@@ -178,8 +186,27 @@ ${eyes(look.eyes, g, SK)}${acc}${cheeks}${mouth}${sweat}${halo}</g>
 
   // ---------- Estado ----------
   let on = true, stage = null, talk = null, felt = null, ro = null, ws = new Map(), K = .5, geom = null;
-  let lastSeq = -1, game = '', dirSign = 1, finished = false, running = false, last = 0, chatT = 600;
+  let lastSeq = -1, game = '', finished = false, running = false, last = 0, canTouch = false;
+  let order = [], A = [], G = [], chatSlot = null;
   try { on = localStorage.getItem(KEY) !== '0'; } catch (e) { /* modo privado */ }
+
+  // ---------- Reloj comun y azar con semilla ----------
+  // off: diferencia entre el reloj del servidor y el de este dispositivo. Cada
+  // mensaje "muneco" trae la hora del servidor; el mayor desfase visto es el
+  // que menos demora de red arrastra.
+  let off = 0, synced = false;
+  const now = () => Date.now() + off;
+  const mixi = (a, b) => { let x = (a ^ Math.imul(b | 0, 0x9e3779b1)) >>> 0; x ^= x >>> 16; x = Math.imul(x, 0x85ebca6b); x ^= x >>> 13; x = Math.imul(x, 0xc2b2ae35); x ^= x >>> 16; return x >>> 0; };
+  const r01 = (a, b) => mixi(a, b) / 4294967296;
+  // Generador con semilla: con la misma semilla todas las pantallas eligen
+  // la misma frase y la misma reaccion.
+  const rng = seed => { let s = (seed >>> 0) || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; };
+  const seeded = (...parts) => rng(hash(game + ':' + parts.join(':')));
+  const mod = (v, n) => ((v % n) + n) % n;
+  const ease = u => u * u * (3 - 2 * u);
+  const cid = (Math.random().toString(36).slice(2, 10) || 'x').replace(/[^a-z0-9]/g, '') || 'x';
+  const codeM = /^\/r\/([^/]+)/.exec(location.pathname);
+  const code = codeM ? codeM[1] : '';
 
   const toHex = rgb => { const m = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(rgb || ''); return m ? '#' + [m[1], m[2], m[3]].map(v => (+v).toString(16).padStart(2, '0')).join('') : ''; };
 
@@ -219,12 +246,100 @@ ${eyes(look.eyes, g, SK)}${acc}${cheeks}${mouth}${sweat}${halo}</g>
     geom = { cx: sr.left - fr.left + sr.width / 2, cy: sr.top - fr.top + sr.height / 2, a: sr.width / 2.12 * R, b: sr.height / 2.12 * R, w: fr.width, h: fr.height };
     K = clamp(Math.min(fr.width, fr.height * 1.6) / 1500, .3, .55);
     ws.forEach(size);
+    angles();
   }
-  const posAt = t => [geom.cx + geom.a * Math.cos(t), geom.cy + geom.b * Math.sin(t)];
   const thetaOf = (x, y) => Math.atan2((y - geom.cy) / geom.b, (x - geom.cx) / geom.a);
-  const arc = t => Math.max(8, Math.hypot(geom.a * Math.sin(t), geom.b * Math.cos(t)));
   const norm = t => { t %= 2 * Math.PI; return t < 0 ? t + 2 * Math.PI : t; };
-  const gap = (from, to) => { let d = norm(to - from); if (d > Math.PI) d -= 2 * Math.PI; return d; };
+
+  // ---------- Coordenadas de mesa ----------
+  // Cada pantalla ve la mesa girada (uno mismo siempre abajo), asi que las
+  // posiciones viajan relativas a los asientos: phi = k + f es el asiento k
+  // (por orden de asiento) mas la fraccion f del camino hacia el siguiente.
+  // En pantalla, los asientos van en orden en sentido horario; aca se mide el
+  // angulo de cada uno y phi se interpola entre ellos.
+  function angles() {
+    order = [...ws.keys()].sort((x, y) => x - y);
+    const n = order.length;
+    A = []; G = [];
+    if (!geom || !felt || !n) return;
+    const fr = felt.getBoundingClientRect();
+    order.forEach((seat, k) => {
+      const w = ws.get(seat);
+      w.k = k;
+      const r = w.seatEl && w.seatEl.isConnected ? w.seatEl.getBoundingClientRect() : null;
+      if (r && r.width) { w.sx = r.left - fr.left + r.width / 2; w.sy = r.top - fr.top + r.height / 2; } else { w.sx = geom.cx; w.sy = geom.cy; }
+      A.push(norm(thetaOf(w.sx, w.sy)));
+    });
+    for (let k = 0; k < n; k++) G.push(n === 1 ? 2 * Math.PI : norm(A[(k + 1) % n] - A[k]) || 2 * Math.PI / n);
+    // Si el orden en pantalla no da una sola vuelta, reparto parejo.
+    if (Math.abs(G.reduce((s, g) => s + g, 0) - 2 * Math.PI) > .01) {
+      for (let k = 0; k < n; k++) { A[k] = norm(A[0] + k * 2 * Math.PI / n); G[k] = 2 * Math.PI / n; }
+    }
+  }
+  const N = () => order.length;
+  function thetaAt(phi) {
+    const n = N(); if (!n) return 0;
+    phi = mod(phi, n);
+    const k = Math.min(n - 1, Math.floor(phi));
+    return A[k] + (phi - k) * G[k];
+  }
+  function phiAt(t) {
+    const n = N(); if (!n) return 0;
+    for (let k = 0; k < n; k++) { const d = norm(t - A[k]); if (d <= G[k] + 1e-9) return mod(k + d / G[k], n); }
+    return 0;
+  }
+  // (phi, rho) -> pantalla; rho es la distancia al centro (1 = sobre el paseo).
+  function scr(phi, rho) {
+    const t = thetaAt(phi);
+    return [clamp(geom.cx + rho * geom.a * Math.cos(t), 0, geom.w), clamp(geom.cy + rho * geom.b * Math.sin(t), 0, geom.h)];
+  }
+  function tableOf(x, y) {
+    const t = thetaOf(x, y);
+    return { phi: phiAt(norm(t)), rho: clamp(Math.hypot((x - geom.cx) / geom.a, (y - geom.cy) / geom.b), 0, 3) };
+  }
+  const lerpPhi = (a, b, u) => { const n = N() || 1, d = mod(b - a + n / 2, n) - n / 2; return mod(a + d * u, n); };
+
+  // ---------- Paseo comun ----------
+  // El paseo es una funcion de la hora del servidor: en cada ciclo de Q
+  // segundos el muneco camina un tramo (70% del ciclo) y se queda parado el
+  // resto. Tramos, pausas y sentido salen de la partida y del asiento, asi
+  // que todas las pantallas lo ven en el mismo lugar sin mandar posiciones.
+  const LAP = 75000; // ms que tarda en dar la vuelta a la mesa
+  function walkPhi(w, T) {
+    const n = N(); if (!n) return 0;
+    const h = w.h, Q = (14 + h % 7) * 1000, stepLen = n * Q / LAP, dir = (h >>> 9) & 1 ? 1 : -1;
+    const x = T + (h >>> 4) % Q, c = Math.floor(x / Q), u = (x - c * Q) / Q;
+    const jit = j => (r01(h, j) - .5) * .3 * Math.min(1, stepLen);
+    const m = u < .7 ? ease(u / .7) : 1;
+    const p0 = w.base + dir * c * stepLen + jit(c), p1 = p0 + dir * stepLen + jit(c + 1) - jit(c);
+    return mod(p0 + (p1 - p0) * m, n);
+  }
+  // Ancla: corta el paseo. Va de (f0, r0) a (f1, r1) entre t0 y t1, se queda
+  // hasta hold y vuelve al paseo en back ms.
+  function pos(w, T) {
+    const base = { phi: walkPhi(w, T), rho: 1 }, a = w.anc;
+    if (!a) return base;
+    if (T < a.t1) {
+      const u = clamp((T - a.t0) / Math.max(1, a.t1 - a.t0), 0, 1);
+      return { phi: lerpPhi(a.f0, a.f1, a.fall ? u : ease(u)), rho: a.r0 + (a.r1 - a.r0) * (a.fall ? u * u : ease(u)) };
+    }
+    if (T < a.hold) return { phi: a.f1, rho: a.r1 };
+    if (T < a.hold + a.back) { const u = ease((T - a.hold) / a.back); return { phi: lerpPhi(a.f1, base.phi, u), rho: a.r1 + (1 - a.r1) * u }; }
+    w.anc = null;
+    return base;
+  }
+  // Frena al muneco donde esta durante ms (Infinity: hasta nuevo aviso).
+  function pin(w, ms, back = 1500) {
+    if (!N()) return;
+    const T = now(), p = pos(w, T);
+    w.anc = { f0: p.phi, r0: p.rho, f1: p.phi, r1: p.rho, t0: T, t1: T, hold: T + ms, back };
+  }
+  // Lo lleva a (phi, rho) en ms y lo deja ahi.
+  function travel(w, phi, rho, ms, hold = Infinity) {
+    if (!N()) return;
+    const T = now(), p = w.state === 'drag' && geom ? tableOf(w.x, w.y) : pos(w, T);
+    w.anc = { f0: p.phi, r0: p.rho, f1: mod(phi, N()), r1: rho, t0: T, t1: T + ms, hold: Math.max(T + ms, hold), back: 7000 };
+  }
 
   // ---------- Munecos ----------
   function mk(p) {
@@ -234,11 +349,12 @@ ${eyes(look.eyes, g, SK)}${acc}${cheeks}${mouth}${sweat}${halo}</g>
     // Globo y flecha de turno van en otra capa, encima de los asientos.
     const bub = document.createElement('div'), mark = document.createElement('div');
     bub.className = 'mn-bub'; mark.className = 'mn-mark';
+    const h = hash(game + ':' + p.seat);
     const w = {
-      seat: p.seat, name: p.name, me: p.me, el, fig: el.querySelector('.mn-fig'), bub,
-      tag: el.querySelector('.mn-tag'), mark, t: 0, face: 1, depth: 1, x: 0, y: 0, p: Math.random() * 6, jump: 0, jv: 0,
+      seat: p.seat, name: p.name, me: p.me, el, fig: el.querySelector('.mn-fig'), bub, h, base: p.seat + r01(h, 7), k: 0,
+      tag: el.querySelector('.mn-tag'), mark, face: 1, depth: 1, x: NaN, y: NaN, vel: 0, p: 0, jump: 0, jv: 0,
       rot: 0, rv: 0, state: 'walk', st: 0, dur: 0, next: null, talkT: 0, blink: rnd(60, 240), lids: 0,
-      spd: rnd(.85, 1.15), count: -1, s: -1, key: '', dragged: 0, pend: 0, tickleT: 0
+      count: -1, s: -1, key: '', tickleT: 0, tickleAt: 0, anc: null
     };
     w.tag.textContent = p.me ? 'vos' : p.name;
     el.addEventListener('pointerdown', e => grab(w, e));
@@ -259,12 +375,14 @@ ${eyes(look.eyes, g, SK)}${acc}${cheeks}${mouth}${sweat}${halo}</g>
     size(w);
   }
   function size(w) {
+    if (w.s < 0) return;
     Object.assign(w.fig.style, { width: `${300 * K}px`, height: `${200 * K}px`, left: `${-150 * K}px`, top: `${-191 * K}px`, transformOrigin: `${150 * K}px ${191 * K}px` });
     w.top = (191 - topOf(w.s)) * K;
   }
 
   // Sincroniza los munecos con los asientos de la mesa recien pintada.
-  function sync(root) {
+  // seq: ultimo evento del historial (semilla comun para las frases).
+  function sync(root, seq) {
     const seats = readSeats(root);
     const keep = new Set();
     seats.forEach(p => {
@@ -273,40 +391,37 @@ ${eyes(look.eyes, g, SK)}${acc}${cheeks}${mouth}${sweat}${halo}</g>
       if (!w || w.name !== p.name) {
         if (w) drop(w);
         w = mk(p); ws.set(p.seat, w); fresh = true;
-        place(w, p);
+        if (!reduce) { w.jump = 40 + Math.random() * 40; set(w, 'land', 40, 'walk'); }
       }
+      w.seatEl = p.el;
       const s = stageOf(p.count), key = [s, p.bot, p.win, p.color].join('|');
-      const was = w.count;
       Object.assign(w, { count: p.count, bot: p.bot, win: p.win, color: p.color, danger: p.danger });
       if (key !== w.key) { const old = w.s; w.s = s; w.key = key; rebuild(w); if (!fresh && old >= 0 && s !== old) grow(w, s > old); }
       if (p.out && !w.out) { w.out = true; if (!fresh) die(w); else set(w, 'ghost'); }
       if (!p.out && w.out) { w.out = false; set(w, 'walk'); }
-      if (p.actor && !w.actor && !fresh && !p.out && Math.random() < .12) say(w, pick(J.turn));
-      if (p.danger && !w.dangerSaid && !fresh) { w.dangerSaid = true; say(w, pick(J.danger)); }
+      if (p.actor && !w.actor && !fresh && !p.out) { const r = seeded('turn', p.seat, seq); if (r() < .12) say(w, pick(J.turn, r)); }
+      if (p.danger && !w.dangerSaid && !fresh) { w.dangerSaid = true; say(w, pick(J.danger, seeded('danger', p.seat, p.count))); }
       if (!p.danger) w.dangerSaid = false;
       w.actor = p.actor;
       w.mark.classList.toggle('on', p.actor && !finished && !p.out);
-      if (was >= 0 && p.count !== was) w.pend = 0;
       if (stage && w.el.parentNode !== stage) stage.appendChild(w.el);
       if (talk && w.bub.parentNode !== talk) talk.append(w.bub, w.mark);
     });
     ws.forEach((w, seat) => { if (!keep.has(seat)) { drop(w); ws.delete(seat); } });
+    angles();
+    // Si alguien lo solto hace poco, aparece donde lo dejaron.
+    ws.forEach(w => { const d = drops.get(w.seat); if (d && !w.dropSeen) { w.dropSeen = true; if (now() - d.t < 9500) landAt(w, d, false); } });
   }
 
   function drop(w) { w.el.remove(); w.bub.remove(); w.mark.remove(); }
 
-  // Arranca junto a su asiento.
-  function place(w, p) {
-    if (!geom) return;
-    const fr = felt.getBoundingClientRect(), r = p.el.getBoundingClientRect();
-    w.t = norm(thetaOf(r.left - fr.left + r.width / 2, r.top - fr.top + r.height / 2) + rnd(-.15, .15));
-    w.home = w.t;
-    if (!reduce) { w.jump = 40 + Math.random() * 40; w.jv = 0; set(w, 'land', 40, 'walk'); }
-  }
-
+  // Estados que frenan el paseo mientras duran.
+  const PIN = new Set(['idle', 'cower', 'flat', 'trip', 'dizzy', 'sleep', 'laugh', 'clap', 'dance', 'cheer', 'shout', 'catch']);
   function set(w, state, dur = 0, next = null) {
-    if (w.out && !['ghost', 'drag', 'fall'].includes(state)) state = 'ghost';
+    if (w.out && !['ghost', 'drag', 'fall', 'goto'].includes(state)) state = 'ghost';
+    if (w.state === 'drag' && state !== 'drag' && state !== 'fall') return; // en el aire no se distrae
     w.state = state; w.st = 0; w.dur = dur; w.next = next; w.kick = true;
+    if (PIN.has(state) && dur) pin(w, dur >= 99999 ? Infinity : dur * 1000 / 60);
   }
 
   // Globo de texto: uno por muneco, se borra solo.
@@ -322,21 +437,24 @@ ${eyes(look.eyes, g, SK)}${acc}${cheeks}${mouth}${sweat}${halo}</g>
 
   function grow(w, fatter) {
     w.jv += fatter ? 2.5 : 3.5; w.squash = 10;
-    if (Math.random() < .18) say(w, pick(fatter ? J.fatter : J.thinner));
+    const r = seeded('grow', w.seat, w.count);
+    if (r() < .18) say(w, pick(fatter ? J.fatter : J.thinner, r));
   }
   function die(w) {
-    say(w, pick(J.elim), 2600);
+    const r = seeded('die', w.seat);
+    say(w, pick(J.elim, r), 2600);
     set(w, 'ghost');
     w.rise = 1;
-    setTimeout(() => { const o = alive().filter(x => x !== w); if (o.length) say(pick(o), pick(J.mourn)); }, 1200);
+    setTimeout(() => { const o = alive().filter(x => x !== w); if (o.length) say(pick(o, r), pick(J.mourn, r)); }, 1200);
   }
-  const alive = () => [...ws.values()].filter(w => !w.out);
+  // Orden por asiento: igual en todas las pantallas.
+  const alive = () => [...ws.values()].filter(w => !w.out).sort((x, y) => x.seat - y.seat);
   const bySeat = seat => ws.get(+seat);
   const byName = name => [...ws.values()].find(w => w.name === name);
 
   // ---------- Proyectiles: dorsos de carta ----------
   function fly(w, fromX, fromY, ms, onHit) {
-    if (!stage || reduce) { if (onHit) onHit(); return; }
+    if (!stage || reduce || !geom) { if (onHit) onHit(); return; }
     const c = document.createElement('span');
     c.className = 'mn-card';
     stage.appendChild(c);
@@ -364,22 +482,110 @@ ${eyes(look.eyes, g, SK)}${acc}${cheeks}${mouth}${sweat}${halo}</g>
     setTimeout(() => fly(to, from.x, from.y - from.top * from.depth * .7, 560, then), 220);
   }
 
-  // ---------- Interaccion ----------
+  // ---------- En vivo: lo que hace cada jugador lo ven todos ----------
+  // Tocar, cosquillas, levantar, mover y soltar se mandan al servidor, que
+  // los reparte a toda la sala (evento SSE "muneco"). Tocar y cosquillas se
+  // animan cuando vuelve el eco, asi se ven a la vez en todas las pantallas.
+  const drops = new Map(); // ultimo "drop" por asiento
+  function send(a, w, phi = 0, rho = 1) {
+    if (!code) return Promise.resolve(false);
+    const body = new URLSearchParams({ a, s: String(w.seat), p: clamp(phi, 0, 12).toFixed(3), r: clamp(rho, 0, 3).toFixed(3), c: cid });
+    return fetch('/r/' + encodeURIComponent(code) + '/muneco', { method: 'POST', body, credentials: 'same-origin', keepalive: a === 'drop' })
+      .then(r => r.ok, () => false);
+  }
+  function onToy(m) {
+    if (!m || typeof m !== 'object') return;
+    if (typeof m.t === 'number') { const o = m.t - Date.now(); if (!synced || o > off) { off = o; synced = true; } }
+    if (m.a === 'clock') return;
+    if (m.a === 'drop') drops.set(m.s, m);
+    const w = ws.get(m.s);
+    if (!w || !on || reduce || !geom) return;
+    const mine = m.c === cid;
+    if (drag && drag.w === w && drag.moved) return; // lo tengo yo en la mano
+    switch (m.a) {
+      case 'tap': bonk(w, m); break;
+      case 'tickle': tickled(w, m); break;
+      case 'grab': if (!mine) { lifted(w, m); say(w, pick(J.grab, seeded('grab', m.s, m.p.toFixed(3)))); } break;
+      case 'move': if (!mine) lifted(w, m); break;
+      case 'drop': if (!mine) { w.dropSeen = true; landAt(w, m, true); } break;
+    }
+  }
+  document.addEventListener('htmx:sseBeforeMessage', e => {
+    if (!e.target || e.target.id !== 'muneco-feed') return;
+    e.preventDefault();
+    try { onToy(JSON.parse(e.detail.data)); } catch (_) { /* mensaje roto */ }
+  });
+
+  // Alguien lo tiene levantado: se lo ve colgando donde lo lleva.
+  function lifted(w, m) {
+    if (w.state !== 'drag') set(w, 'drag');
+    w.remote = true; w.dragTo = { phi: m.p, rho: m.r }; w.dragAt = performance.now();
+  }
+  // Lo soltaron: cae sobre el paseo en phi, se queda un rato y vuelve a pasear.
+  function landAt(w, m, animate) {
+    if (!N()) return;
+    const T = now(), phi = mod(m.p, N());
+    w.remote = false;
+    w.landSeed = seeded('land', w.seat, (+m.p).toFixed(3));
+    if (animate) {
+      const p = w.state === 'drag' && isFinite(w.x) ? tableOf(w.x, w.y) : pos(w, T);
+      w.anc = { f0: p.phi, r0: p.rho, f1: phi, r1: 1, t0: T, t1: T + 420, hold: Math.max(T + 420, m.t + 2500), back: 7000, fall: true };
+      w.state = 'drag'; set(w, 'fall');
+    } else {
+      w.anc = { f0: phi, r0: 1, f1: phi, r1: 1, t0: m.t, t1: m.t, hold: m.t + 2500, back: 7000 };
+    }
+  }
+  function land(w) {
+    w.squash = 12; w.jv += 3;
+    w.state = 'fall'; set(w, w.out ? 'ghost' : 'walk');
+    if (!w.out) say(w, pick(J.land, w.landSeed || Math.random));
+  }
+  // Toque (eco): le tiran una carta (dorso) desde el asiento de quien toco.
+  function bonk(w, m) {
+    if (w.state === 'drag' || w.state === 'fall') return;
+    const r = seeded('tap', m.s, m.t);
+    if (w.state === 'sleep') { set(w, 'hop', 26, 'walk'); say(w, pick(J.wake, r)); return; }
+    const from = bySeat(m.b);
+    const fx = from && isFinite(from.sx) ? from.sx : geom.cx, fy = from && isFinite(from.sy) ? from.sy : geom.cy;
+    fly(w, fx, fy, 480, () => {
+      w.jv += 4; w.squash = 10; w.rv += (r() < .5 ? -1 : 1) * 3;
+      if (window.AvSound) window.AvSound.play('golpe', { rate: 1.5, gain: .35 });
+      if (r() < .25) set(w, 'trip', 70, 'dizzy');
+      const who = (m.n || '').trim();
+      let txt;
+      if (w.out) txt = pick(J.ghost, r);
+      else if (m.b === m.s) txt = pick(J.self, r);
+      else if (who && r() < .45) txt = pick(NAMED, r)(who);
+      else txt = r() < .3 ? (w.bot ? pick(J.bot, r) : pick(IDLE[idleTier(w.s)], r)) : pick(J.bonk, r);
+      say(w, txt);
+    });
+  }
+  function tickled(w, m) {
+    if (['laugh', 'drag', 'fall', 'flat', 'trip'].includes(w.state)) return;
+    set(w, 'laugh', 70, 'walk'); say(w, pick(J.tickle, seeded('tickle', m.s, m.t)));
+  }
+
+  // ---------- Interaccion local ----------
   let drag = null;
   function grab(w, e) {
-    if (!on || reduce || e.button > 0 || !e.target.closest('.hit')) return;
+    if (!on || reduce || !canTouch || e.button > 0 || !e.target.closest('.hit')) return;
     e.preventDefault();
-    drag = { w, id: e.pointerId, x0: e.clientX, y0: e.clientY, t0: performance.now(), moved: false };
+    drag = { w, id: e.pointerId, x0: e.clientX, y0: e.clientY, moved: false, sent: 0 };
     try { w.el.setPointerCapture(e.pointerId); } catch (_) { /* sin captura */ }
   }
   function onMove(e) {
-    if (!drag || e.pointerId !== drag.id || !felt) return;
+    if (!drag || e.pointerId !== drag.id || !felt || !geom) return;
     const w = drag.w;
     if (!drag.moved && Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 6) return;
-    if (!drag.moved) { drag.moved = true; set(w, 'drag'); say(w, pick(J.grab)); }
     const fr = felt.getBoundingClientRect();
     w.x = clamp(e.clientX - fr.left, 0, fr.width);
     w.y = clamp(e.clientY - fr.top + w.top * .45, w.top, fr.height);
+    const p = tableOf(w.x, w.y), t = performance.now();
+    if (!drag.moved) {
+      drag.moved = true; w.state = 'walk'; set(w, 'drag'); w.remote = false;
+      say(w, pick(J.grab, seeded('grab', w.seat, p.phi.toFixed(3))));
+      send('grab', w, p.phi, p.rho); drag.sent = t;
+    } else if (t - drag.sent >= 100) { send('move', w, p.phi, p.rho); drag.sent = t; }
   }
   function onUp(e) {
     if (!drag || e.pointerId !== drag.id) return;
@@ -387,85 +593,83 @@ ${eyes(look.eyes, g, SK)}${acc}${cheeks}${mouth}${sweat}${halo}</g>
     drag = null;
     if (moved) {
       if (!geom) return;
-      const t = norm(thetaOf(w.x, w.y));
-      w.fall = { x0: w.x, y0: w.y, t, k: 0 };
-      set(w, 'fall');
-    } else bonk(w);
+      const p = tableOf(w.x, w.y), m = { p: +p.phi.toFixed(3), r: p.rho, t: now() };
+      send('drop', w, m.p, m.r);
+      w.dropSeen = true;
+      landAt(w, m, true);
+    } else {
+      // Sin conexion con el servidor, al menos lo ve quien toco.
+      const m = { s: w.seat, b: myseat(), n: '', t: now() };
+      send('tap', w).then(ok => { if (!ok) bonk(w, m); });
+    }
   }
-  // Toque: le tiran una carta (dorso) desde el pozo.
-  function bonk(w) {
-    if (!geom || w.state === 'drag') return;
-    if (w.state === 'sleep') { set(w, 'hop', 26, 'walk'); say(w, pick(J.wake)); return; }
-    fly(w, geom.cx + rnd(-20, 20), geom.cy, 420, () => {
-      w.jv += 4; w.squash = 10; w.rv += (Math.random() < .5 ? -1 : 1) * 3;
-      if (window.AvSound) window.AvSound.play('golpe', { rate: 1.5, gain: .35 });
-      if (Math.random() < .25) { set(w, 'trip', 70, 'dizzy'); }
-      say(w, w.out ? pick(J.ghost) : Math.random() < .3 ? (w.bot ? pick(J.bot) : idleLine(w.s)) : pick(J.bonk));
-    });
-  }
+  const myseat = () => { const me = [...ws.values()].find(x => x.me); return me ? me.seat : -1; };
   function tickle(w, e) {
-    if (e.pointerType !== 'mouse' || drag || !on || reduce) return;
+    if (e.pointerType !== 'mouse' || drag || !on || reduce || !canTouch) return;
     w.tickleT = (w.tickleT || 0) + Math.hypot(e.movementX || 0, e.movementY || 0);
-    if (w.tickleT > 220 && !['laugh', 'drag', 'fall', 'flat', 'trip'].includes(w.state)) {
-      w.tickleT = 0; set(w, 'laugh', 70, 'walk'); say(w, pick(J.tickle));
+    const t = performance.now();
+    if (w.tickleT > 220 && t - w.tickleAt > 1500) {
+      w.tickleT = 0; w.tickleAt = t;
+      if (!['laugh', 'drag', 'fall', 'flat', 'trip'].includes(w.state)) send('tickle', w).then(ok => { if (!ok) tickled(w, { s: w.seat, t: now() }); });
     }
   }
 
   // ---------- Historial: reacciones a lo publico ----------
+  // Cada evento tiene su semilla (partida + numero de evento): todas las
+  // pantallas eligen la misma reaccion y la misma frase.
   const nameIn = (txt, re) => { const m = re.exec(txt || ''); return m ? byName(m[1].trim()) : null; };
   function react(ev) {
-    const w = bySeat(ev.seat), txt = ev.text;
+    const w = bySeat(ev.seat), txt = ev.text, r = seeded('ev', ev.seq);
     switch (ev.type) {
       case 'start':
-        alive().forEach((o, i) => setTimeout(() => { set(o, 'hop', 26, 'walk'); if (i === 0 || Math.random() < .3) say(o, pick(J.start)); }, i * 160));
+        alive().forEach((o, i) => { const talkIt = i === 0 || r() < .3, line = pick(J.start, r); setTimeout(() => { set(o, 'hop', 26, 'walk'); if (talkIt) say(o, line); }, i * 160); });
         break;
       case 'play':
         if (!w) break;
         set(w, 'throw', 30, 'walk');
-        if (/acumulo \+/.test(txt)) { if (Math.random() < .6) say(w, pick(J.stack)); } else if (Math.random() < .15) say(w, pick(J.play));
+        if (/acumulo \+/.test(txt)) { if (r() < .6) say(w, pick(J.stack, r)); } else if (r() < .15) say(w, pick(J.play, r));
         break;
       case 'draw':
-        if (w) { set(w, 'catch', 34, 'walk'); if (Math.random() < .25) say(w, pick(J.draw)); }
+        if (w) { set(w, 'catch', 34, 'walk'); if (r() < .25) say(w, pick(J.draw, r)); }
         break;
       case 'stack_taken': {
         if (!w) break;
         const n = clamp(parseInt((/robo (\d+)|\+(\d+)/.exec(txt) || []).slice(1).find(Boolean), 10) || 4, 2, 10);
+        const buried = pick(J.buried, r);
+        const o = alive().filter(x => x !== w).map(x => [r(), x]).sort((a, b) => a[0] - b[0]).map(a => a[1]).slice(0, 2);
+        const laugh = pick(J.laugh, r);
         set(w, 'cower', 999);
-        rain(w, n, () => { set(w, 'flat', 110, 'dizzy'); say(w, pick(J.buried)); });
-        setTimeout(() => {
-          const o = alive().filter(x => x !== w).sort(() => Math.random() - .5).slice(0, 2);
-          o.forEach((x, i) => setTimeout(() => { set(x, 'laugh', 80, 'walk'); if (i === 0) say(x, pick(J.laugh)); }, i * 300));
-        }, n * 110 + 500);
+        rain(w, n, () => { set(w, 'flat', 110, 'dizzy'); say(w, buried); });
+        setTimeout(() => o.forEach((x, i) => setTimeout(() => { set(x, 'laugh', 80, 'walk'); if (i === 0) say(x, laugh); }, i * 300)), n * 110 + 500);
         break;
       }
       case 'skip':
         if (!w) break;
-        if (/salta a todos/.test(txt)) { set(w, 'cheer', 60, 'walk'); say(w, pick(J.skipAll)); alive().filter(x => x !== w).forEach(x => set(x, 'dizzy', 60, 'walk')); }
-        else { set(w, 'trip', 80, 'dizzy'); say(w, pick(J.skipped)); }
+        if (/salta a todos/.test(txt)) { set(w, 'cheer', 60, 'walk'); say(w, pick(J.skipAll, r)); alive().filter(x => x !== w).forEach(x => set(x, 'dizzy', 60, 'walk')); }
+        else { set(w, 'trip', 80, 'dizzy'); say(w, pick(J.skipped, r)); }
         break;
       case 'reverse':
-        dirSign = -dirSign;
         alive().forEach((o, i) => setTimeout(() => set(o, 'spin', 40, 'walk'), i * 70));
-        if (w) say(w, pick(J.reverse)); else { const o = pick(alive()); if (o) say(o, pick(J.reverse)); }
+        { const o = w || pick(alive(), r); if (o) say(o, pick(J.reverse, r)); }
         break;
       case 'swap': {
         const o = nameIn(txt, /intercambia mano con (.+)$/);
         if (!w || !o) break;
-        const a = w.t, b = o.t;
-        say(w, pick(J.swap));
-        setTimeout(() => say(o, pick(J.swapped)), 500);
-        go(w, b); go(o, a);
+        const a = pick(J.swap, r), b = pick(J.swapped, r);
+        say(w, a);
+        throwAt(w, o);
+        setTimeout(() => { say(o, b); throwAt(o, w); }, 500);
         break;
       }
       case 'rotate':
-        alive().forEach(o => set(o, 'run', 110, 'walk'));
-        { const o = w || pick(alive()); if (o) say(o, pick(J.rotate)); }
+        alive().forEach((o, i) => setTimeout(() => set(o, 'spin', 50, 'walk'), i * 90));
+        { const o = w || pick(alive(), r); if (o) say(o, pick(J.rotate, r)); }
         break;
       case 'roulette':
-        if (w && /debe elegir/.test(txt)) { set(w, 'spin', 70, 'dizzy'); say(w, pick(J.roulette)); }
+        if (w && /debe elegir/.test(txt)) { set(w, 'spin', 70, 'dizzy'); say(w, pick(J.roulette, r)); }
         break;
       case 'discard_all':
-        if (w) { set(w, 'cheer', 70, 'walk'); say(w, pick(J.discardAll)); for (let i = 0; i < 5; i++) setTimeout(() => confettiCard(w), i * 90); }
+        if (w) { set(w, 'cheer', 70, 'walk'); say(w, pick(J.discardAll, r)); for (let i = 0; i < 5; i++) setTimeout(() => confettiCard(w), i * 90); }
         break;
       case 'call_last':
         if (w) { set(w, 'shout', 80, 'walk'); say(w, '\u00a1\u00daLTIMA!', 2200, true); }
@@ -473,30 +677,45 @@ ${eyes(look.eyes, g, SK)}${acc}${cheeks}${mouth}${sweat}${halo}</g>
       case 'accuse': {
         const o = nameIn(txt, /acuso a (.+?):/);
         if (!w) break;
-        say(w, pick(J.accuse));
-        if (o) throwAt(w, o, () => { set(o, 'trip', 70, 'dizzy'); say(o, pick(J.accused)); });
+        say(w, pick(J.accuse, r));
+        const b = pick(J.accused, r);
+        if (o) throwAt(w, o, () => { set(o, 'trip', 70, 'dizzy'); say(o, b); });
         break;
       }
       case 'out_of_turn_penalty':
-        if (w) { set(w, 'trip', 80, 'dizzy'); say(w, pick(J.oot)); }
+        if (w) { set(w, 'trip', 80, 'dizzy'); say(w, pick(J.oot, r)); }
         break;
       case 'turn_timeout':
-        if (w) { set(w, 'sleep', 90, 'hop'); setTimeout(() => say(w, pick(J.timeout)), 1300); }
+        if (w) { const line = pick(J.timeout, r); set(w, 'sleep', 90, 'hop'); setTimeout(() => say(w, line), 1300); }
         break;
       case 'time_up':
-        { const o = pick(alive()); if (o) say(o, pick(J.timeUp)); }
+        { const o = pick(alive(), r); if (o) say(o, pick(J.timeUp, r)); }
         break;
       case 'win':
         if (w) celebrate(w);
         break;
     }
   }
+  // Fin de partida: el ganador va a bailar al pano libre junto a su asiento
+  // (a mitad de camino del siguiente, asi el asiento no lo tapa) y los demas
+  // lo rodean aplaudiendo. Las posiciones salen de los asientos: iguales para
+  // todos.
   function celebrate(w) {
-    if (w.party) return;
+    if (w.party || !N()) return;
     w.party = true;
-    set(w, 'dance', 99999);
-    say(w, pick(J.win), 3200, true);
-    alive().filter(o => o !== w).forEach((o, i) => setTimeout(() => { go(o, w.t + (i % 2 ? 1 : -1) * (.35 + .15 * Math.floor(i / 2)), 'clap'); if (i < 2) setTimeout(() => say(o, pick(J.clap)), 900); }, 300 + i * 150));
+    const r = seeded('win', w.seat), n = N(), u = n / (2 * Math.PI);
+    const spot = w.k + .5;
+    goTo(w, spot, 1, 1600, 'dance');
+    say(w, pick(J.win, r), 3200, true);
+    alive().filter(o => o !== w).forEach((o, i) => {
+      const line = pick(J.clap, r);
+      setTimeout(() => { goTo(o, spot + (i % 2 ? 1 : -1) * (.34 + .16 * Math.floor(i / 2)) * u, 1, 1600, 'clap'); if (i < 2) setTimeout(() => say(o, line), 900); }, 300 + i * 150);
+    });
+  }
+  function goTo(w, phi, rho, ms, after) {
+    if (w.state === 'drag') { w.state = 'walk'; w.remote = false; }
+    travel(w, phi, rho, ms);
+    w.after = after; w.state = 'walk'; set(w, 'goto');
   }
   function confettiCard(w) {
     if (!stage || reduce) return;
@@ -510,59 +729,40 @@ ${eyes(look.eyes, g, SK)}${acc}${cheeks}${mouth}${sweat}${halo}</g>
       { transform: `translate(${x + dx}px, ${y - up * .2}px) rotate(${rnd(-600, 600)}deg)`, opacity: 0 }
     ], { duration: 1100, easing: 'ease-out' }).onfinish = () => c.remove();
   }
-  // Ir corriendo a un punto del paseo por el camino mas corto.
-  function go(w, t, then = 'walk') { w.goal = norm(t); w.after = then; set(w, 'goto'); }
 
   // ---------- Bucle ----------
-  function step(w, f) {
+  function step(w, f, T) {
     w.st += f;
-    const s = w.s, base = (34 - s * 2.6) * w.spd * (K / .5);
-    let v = 0;
-    switch (w.state) {
-      case 'walk': {
-        v = base * dirSign;
-        // No se pisan: el que alcanza a otro espera o le pide permiso.
-        for (const o of ws.values()) {
-          if (o === w || o.out !== w.out) continue;
-          const d = gap(w.t, o.t) * arc(w.t) * dirSign;
-          if (d > 0 && d < 34 * K * 2) { v *= .2; if (Math.random() < .002 * f) say(w, pick(J.bump)); break; }
-        }
-        if (Math.random() < .0016 * f) set(w, 'idle', rnd(80, 200), 'walk');
-        break;
-      }
-      case 'run': v = base * 2.6 * dirSign; break;
-      case 'goto': {
-        const d = gap(w.t, w.goal);
-        v = Math.sign(d) * base * 2.8;
-        if (Math.abs(d) * arc(w.t) < 6) { w.t = w.goal; set(w, w.after === 'clap' ? 'clap' : w.after, w.after === 'clap' ? 99999 : 0, 'walk'); }
-        break;
-      }
-      case 'ghost': v = base * .45 * dirSign; break;
-      case 'fall': {
-        const F = w.fall; F.k = Math.min(1, F.k + f / 24);
-        const [tx, ty] = posAt(F.t), u = F.k * F.k;
-        w.x = F.x0 + (tx - F.x0) * F.k; w.y = F.y0 + (ty - F.y0) * u;
-        if (F.k >= 1) { w.t = F.t; w.squash = 12; w.jv += 3; set(w, w.out ? 'ghost' : 'walk'); if (!w.out) say(w, pick(J.land)); }
+    if (w.state === 'drag') {
+      if (!w.remote) return; // lo lleva el puntero de esta pantalla
+      // Si quien lo llevaba se fue sin soltarlo, cae solo.
+      if (performance.now() - w.dragAt > 3000) { const d = w.dragTo; landAt(w, { p: d.phi, r: d.rho, t: T }, true); }
+      else {
+        const [tx, ty] = scr(w.dragTo.phi, w.dragTo.rho), k = Math.min(1, .3 * f);
+        if (!isFinite(w.x)) { w.x = tx; w.y = ty; }
+        w.x += (tx - w.x) * k; w.y += (ty - w.y) * k;
         return;
       }
-      case 'drag': return;
     }
+    const p = pos(w, T), [x, y] = scr(p.phi, p.rho);
+    if (!isFinite(w.x)) { w.x = x; w.y = y; }
+    const dx = x - w.x, v = Math.hypot(dx, y - w.y) * 60 / Math.max(f, .1);
+    w.x = x; w.y = y;
+    w.vel += (Math.min(v, 400) - w.vel) * Math.min(1, .2 * f);
+    if (Math.abs(dx) > .05 * f && w.state !== 'fall') w.face = dx > 0 ? 1 : -1;
+    if (w.vel > 4) w.p += f * (.16 + w.vel / 260);
+    if (w.state === 'fall' && (!w.anc || T >= w.anc.t1)) { land(w); return; }
+    if (w.state === 'goto' && (!w.anc || T >= w.anc.t1)) { set(w, w.after || 'walk', 99999); return; }
     if (w.dur && w.st >= w.dur && !['goto', 'fall', 'drag'].includes(w.state)) {
       const n = w.next || 'walk';
       set(w, n, n === 'dizzy' ? 60 : n === 'hop' ? 26 : 0, 'walk');
     }
-    if (v) {
-      const dt = v * f / 60 / arc(w.t);
-      w.t = norm(w.t + dt);
-      const dx = -Math.sin(w.t) * dt;
-      if (Math.abs(dx) > 1e-5) w.face = dx > 0 ? 1 : -1;
-      w.p += f * (.16 + Math.abs(v) / 260);
-    }
-    if (geom) { [w.x, w.y] = posAt(w.t); }
   }
 
   function render(w, f) {
-    const r = w.r, g = w.g, s = w.s, st = w.state, moving = ['walk', 'run', 'goto'].includes(st);
+    const r = w.r, g = w.g, s = w.s, st = w.state;
+    if (!r || !isFinite(w.x)) return;
+    const moving = !['drag', 'fall'].includes(st) && !PIN.has(st) && w.vel > 4, run = moving && w.vel > 70;
     const sp = Math.sin(w.p), a = moving ? 1 : 0;
     const lift = Math.abs(sp) * Math.max(1, 5 - s * .45) * a;
     // Salto: resorte simple; los estados de salto lo empujan.
@@ -588,7 +788,7 @@ ${eyes(look.eyes, g, SK)}${acc}${cheeks}${mouth}${sweat}${halo}</g>
     let ghostY = 0, op = 1;
     if (w.out) { ghostY = 14 + Math.sin(w.st * .06) * 6; op = .55; if (w.rise > 0) { w.rise = Math.max(0, w.rise - f / 90); ghostY += w.rise * 60; } }
     // Profundidad: lo de arriba queda mas lejos (mas chico y detras).
-    w.depth = .78 + .22 * (Math.sin(w.t) + 1) / 2;
+    w.depth = .78 + .22 * clamp(((w.y - geom.cy) / geom.b + 1) / 2, 0, 1);
     const d = w.depth * (st === 'drag' ? 1.12 : 1);
     w.el.style.transform = `translate(${w.x.toFixed(1)}px, ${(w.y - (w.jump + ghostY) * K * 2).toFixed(1)}px)`;
     w.el.style.zIndex = String(Math.round(w.y) + (st === 'drag' ? 5000 : 0));
@@ -598,20 +798,20 @@ ${eyes(look.eyes, g, SK)}${acc}${cheeks}${mouth}${sweat}${halo}</g>
     w.mark.style.transform = `translate(${w.x.toFixed(1)}px, ${(headY - 4).toFixed(1)}px)`;
     if (w.bub.classList.contains('on')) w.bub.style.transform = `translate(${w.x.toFixed(1)}px, ${(headY - (w.actor && !finished ? 20 : 8)).toFixed(1)}px) translate(-50%, -100%)`;
     r.body.setAttribute('transform', `translate(0 ${-lift}) translate(${X} ${g.fl}) scale(${sx} ${sy}) translate(${-X} ${-g.fl})`);
-    let legA = sp * 26 * a;
-    if (st === 'run' || st === 'goto') legA = sp * 38;
-    if (st === 'drag' || st === 'flat' || st === 'trip' || st === 'cower') legA = Math.sin(w.st * .7) * 22;
+    let legA = sp * (run ? 38 : 26) * a;
+    if (st === 'drag' || st === 'fall' || st === 'flat' || st === 'trip' || st === 'cower') legA = Math.sin(w.st * .7) * 22;
     if (st === 'dance') legA = Math.sin(w.st * .35) * 24;
     const legs = w.out ? 0 : 1;
     r.lL.setAttribute('transform', `rotate(${legA} 145 ${g.ly})`); r.lR.setAttribute('transform', `rotate(${-legA} 155 ${g.ly})`);
     r.lL.setAttribute('opacity', legs); r.lR.setAttribute('opacity', legs); r.shadow.setAttribute('opacity', w.out ? .3 : 1);
-    const headT = `rotate(${Math.sin(w.p + 1) * 4 * a + (st === 'dizzy' ? Math.sin(w.st * .3) * 10 : 0) + (st === 'idle' ? Math.sin(w.st * .04) * 7 : 0)} ${X} ${g.hy + g.hr})`;
+    const idle = st === 'idle' || (st === 'walk' && !moving);
+    const headT = `rotate(${Math.sin(w.p + 1) * 4 * a + (st === 'dizzy' ? Math.sin(w.st * .3) * 10 : 0) + (idle ? Math.sin(w.st * .04) * 7 : 0)} ${X} ${g.hy + g.hr})`;
     r.head.setAttribute('transform', headT); r.hairBack.setAttribute('transform', headT);
     let armF = sp * 20 * a, armB = 0;
-    if (st === 'run' || st === 'goto') armF = -50 + sp * 25;
+    if (run) armF = -50 + sp * 25;
     if (st === 'throw') armF = w.st < 12 ? 40 + w.st * 4 : -150 + Math.min(1, (w.st - 12) / 10) * 120;
     if (st === 'catch') { armF = -70; armB = 70; }
-    if (st === 'cheer' || st === 'shout' || st === 'drag') { armF = -150 + Math.sin(w.st * .5) * 20; armB = 150 - Math.sin(w.st * .5) * 20; }
+    if (st === 'cheer' || st === 'shout' || st === 'drag' || st === 'fall') { armF = -150 + Math.sin(w.st * .5) * 20; armB = 150 - Math.sin(w.st * .5) * 20; }
     if (st === 'dance') { armF = -100 + Math.sin(w.st * .2) * 60; armB = 100 + Math.sin(w.st * .2 + 1.5) * 60; }
     if (st === 'laugh') { armF = 50 + Math.sin(w.st * .8) * 15; armB = -50; }
     if (st === 'clap') { const u = Math.abs(Math.sin(w.st * .3)); armF = -60 - u * 20; armB = 60 + u * 20; }
@@ -641,35 +841,42 @@ ${eyes(look.eyes, g, SK)}${acc}${cheeks}${mouth}${sweat}${halo}</g>
     z.animate([{ transform: `translate(${x}px, ${y}px) scale(.6)`, opacity: 0 }, { transform: `translate(${x + 14}px, ${y - 24}px) scale(1)`, opacity: 1, offset: .4 }, { transform: `translate(${x + 26}px, ${y - 48}px) scale(1.3)`, opacity: 0 }], { duration: 1600 }).onfinish = () => z.remove();
   }
 
-  function chat() {
-    const a = alive().filter(w => w.state === 'walk' || w.state === 'idle');
-    if (a.length < 2 || Math.random() < .35) { const w = pick(a.length ? a : alive()); if (w) say(w, w.bot && Math.random() < .5 ? pick(J.bot) : idleLine(w.s)); return; }
-    const w = pick(a), o = a.filter(x => x !== w).sort((x, y) => Math.abs(gap(w.t, x.t)) - Math.abs(gap(w.t, y.t)))[0];
-    const [q, ans] = pick(CHATS);
-    set(w, 'idle', 140, 'walk'); set(o, 'idle', 140, 'walk');
-    w.face = gap(w.t, o.t) * -Math.sin(w.t) > 0 ? 1 : -1; o.face = -w.face;
+  // Charla: la hora del servidor se parte en tramos de 9 s; cada tramo tiene
+  // su semilla, asi que en todas las pantallas habla el mismo muneco y dice
+  // lo mismo.
+  const CHAT_MS = 9000;
+  function chat(slot) {
+    const r = rng(mixi(hash(game), slot)), a = alive();
+    if (r() < .62 || !a.length) return;
+    if (a.length < 2 || r() < .35) { const w = pick(a, r); say(w, w.bot && r() < .5 ? pick(J.bot, r) : pick(IDLE[idleTier(w.s)], r)); return; }
+    const T = now(), w = pick(a, r), wp = pos(w, T).phi, n = N();
+    const dist = x => { const d = mod(pos(x, T).phi - wp, n); return Math.min(d, n - d); };
+    const o = a.filter(x => x !== w).sort((x, y) => dist(x) - dist(y) || x.seat - y.seat)[0];
+    const [q, ans] = pick(CHATS, r);
+    set(w, 'idle', 240, 'walk'); set(o, 'idle', 240, 'walk');
+    w.face = o.x > w.x ? 1 : -1; o.face = -w.face;
     say(w, q, 2200);
     setTimeout(() => say(o, ans, 2400), 1700);
   }
 
-  function loop(now) {
+  function loop(t) {
     if (!running) return;
-    const f = Math.min(3, (now - last) / 16.67 || 1); last = now;
-    if (geom && stage && stage.isConnected) {
-      ws.forEach(w => { step(w, f); render(w, f); });
-      chatT -= f;
-      if (chatT < 0) { chatT = rnd(1100, 2000); if (!finished) chat(); }
-      if (drag && drag.w.state === 'drag') drag.w.st += f;
+    const f = Math.min(3, (t - last) / 16.67 || 1); last = t;
+    if (geom && stage && stage.isConnected && N()) {
+      const T = now();
+      ws.forEach(w => { step(w, f, T); render(w, f); });
+      const slot = Math.floor(T / CHAT_MS);
+      if (slot !== chatSlot) { if (chatSlot !== null && !finished) chat(slot); chatSlot = slot; }
     }
     requestAnimationFrame(loop);
   }
   function start() {
     if (running || reduce || !on || document.hidden) return;
-    running = true; last = performance.now(); requestAnimationFrame(loop);
+    running = true; last = performance.now(); chatSlot = null; requestAnimationFrame(loop);
   }
   function stop() { running = false; }
-  // Movimiento reducido: quietos junto a su asiento, sin bucle.
-  function still() { if (!reduce || !geom) return; ws.forEach(w => { [w.x, w.y] = posAt(w.t); render(w, 0); }); }
+  // Movimiento reducido: quietos frente a su asiento, sin bucle.
+  function still() { if (!reduce || !geom || !N()) return; ws.forEach(w => { w.vel = 0; [w.x, w.y] = scr(w.k, 1); render(w, 0); }); }
 
   // ---------- Montaje sobre la mesa ----------
   function attach() {
@@ -690,21 +897,17 @@ ${eyes(look.eyes, g, SK)}${acc}${cheeks}${mouth}${sweat}${halo}</g>
     measure();
     const g = table.dataset.game || '';
     finished = table.dataset.phase === 'finished';
-    const flip = (felt.querySelector('#felt-ring') || {}).classList;
-    const ccw = flip && flip.contains('dir-ccw');
-    if (g !== game) {
-      game = g; lastSeq = -1; ws.forEach(drop); ws.clear(); dirSign = ccw ? -1 : 1;
-    }
-    sync(table);
+    canTouch = !!table.querySelector('#me-seat');
+    if (g !== game) { game = g; lastSeq = -1; ws.forEach(drop); ws.clear(); drops.clear(); }
     // Historial: solo lo nuevo; al entrar a la sala no se repite lo viejo.
     const items = [...table.querySelectorAll('.log-list li[data-seq]')].map(li => ({ seq: +li.dataset.seq, type: li.dataset.event, seat: +li.dataset.player, text: li.textContent }));
+    const top = items.reduce((m, i) => Math.max(m, i.seq), lastSeq);
+    sync(table, top);
     const fresh = items.filter(i => i.seq > lastSeq).sort((x, y) => x.seq - y.seq);
     const live = lastSeq >= 0 && !reduce;
     if (live) fresh.forEach((ev, i) => setTimeout(() => { if (on) react(ev); }, 120 + i * 320));
-    if (items.length) lastSeq = Math.max(lastSeq, ...items.map(i => i.seq));
-    // El sentido de giro de la mesa manda; si llega una reversa, la aplica react().
-    if (!live || !fresh.some(e => e.type === 'reverse')) dirSign = ccw ? -1 : 1;
-    if (finished) { const w = [...ws.values()].find(x => x.win); if (w && w.state !== 'dance') celebrate(w); }
+    lastSeq = top;
+    if (finished) { const w = [...ws.values()].find(x => x.win); if (w) celebrate(w); }
     if (reduce) still(); else start();
   }
 

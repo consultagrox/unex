@@ -46,6 +46,8 @@ type Server struct {
 	bots   *botRunner
 
 	chatRate *chatLimiter
+	toys     *toyHub // munecos en vivo: acciones de los jugadores por sala
+	toyRate  *toyLimiter
 
 	ctx       context.Context // se cancela en Close: corta SSE, bots y vigilante
 	cancel    context.CancelFunc
@@ -126,6 +128,8 @@ func NewServer(st store.Store, opts Options) (*Server, error) {
 		cancel: cancel,
 
 		chatRate: newChatLimiter(),
+		toys:     newToyHub(),
+		toyRate:  newToyLimiter(),
 	}
 	s.bots = newBotRunner(s)
 	if opts.ClockInterval > 0 {
@@ -175,6 +179,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("POST /r/{code}/call", page(s.handleCall))
 	mux.Handle("POST /r/{code}/accuse", page(s.handleAccuse))
 	mux.Handle("POST /r/{code}/chat", page(s.handleChat))
+	mux.Handle("POST /r/{code}/muneco", page(s.handleMuneco))
 	mux.Handle("POST /r/{code}/avatar", page(s.handleAvatar))
 
 	return s.securityHeaders(s.checkOrigin(mux))

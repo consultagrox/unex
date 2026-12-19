@@ -400,8 +400,7 @@ El control de sonido de la sala tambien silencia los efectos de mesa.
 ## Munecos de la mesa
 
 Cada jugador tiene un muneco (idea y dibujo tomados de MeriendaX) que pasea
-por el pano, entre los asientos y el pozo, en el sentido de giro de la
-partida. Viste el color del avatar de su jugador y engorda con la cantidad
+por el pano, entre los asientos y el pozo. Viste el color del avatar de su jugador y engorda con la cantidad
 de cartas que tiene en la mano: flaco con una o dos, redondo con muchas y,
 pasadas las 26, con dorsos de carta girando alrededor como satelites.
 
@@ -415,10 +414,14 @@ vuelve fantasma con aureola y el ganador baila con corona mientras los
 demas aplauden. A veces charlan entre ellos.
 
 Tocar a un muneco le tira una carta, arrastrarlo lo levanta y al soltarlo
-cae sobre el pano; con el mouse, moverlo encima le hace cosquillas. Van
+cae sobre el pano; con el mouse, moverlo encima le hace cosquillas. Todo
+pasa en vivo y todos ven lo mismo: los munecos estan en el mismo lugar de
+la mesa en cada pantalla, dicen las mismas frases y, si alguien toca,
+levanta o suelta un muneco, el resto lo ve al instante (con su nombre en la
+queja del muneco). Los espectadores miran pero no tocan. Van
 debajo de asientos, pozo e indicadores, asi nunca tapan nada que haga falta
 para jugar. El interruptor "Munecos" del menu los oculta (queda guardado en
-el dispositivo). Con movimiento reducido quedan quietos junto a su asiento.
+el dispositivo). Con movimiento reducido quedan quietos frente a su asiento.
 
 ## Identidad visual
 

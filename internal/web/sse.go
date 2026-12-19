@@ -20,6 +20,9 @@ const ssePingEvery = 20 * time.Second
 //
 // v7: quien no es miembro tambien se conecta, como espectador (Seat -1): ve
 // el tablero sin ninguna mano y el chat.
+//
+// Munecos en vivo: evento "muneco" con JSON (ver munecos.go). Al conectar va
+// la hora del servidor y los munecos que alguien solto hace poco.
 func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 	room, me, ok := s.viewer(w, r)
 	if !ok {
@@ -31,6 +34,8 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	chatCh, cancelChat := s.chat.Subscribe(room.ID)
 	defer cancelChat()
+	toyCh, toyReplayMsgs, cancelToys := s.toys.Subscribe(room.ID, time.Now())
+	defer cancelToys()
 
 	rc := http.NewResponseController(w)
 	_ = rc.SetWriteDeadline(time.Time{}) // sin limite de escritura para el stream
@@ -104,8 +109,20 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 		return rc.Flush() == nil
 	}
 
-	if !send() || !sendChat(true) {
+	sendToy := func(b []byte) bool {
+		if err := writeSSE(w, "muneco", b); err != nil {
+			return false
+		}
+		return rc.Flush() == nil
+	}
+
+	if !send() || !sendChat(true) || !sendToy(toyClock(time.Now())) {
 		return
+	}
+	for _, b := range toyReplayMsgs {
+		if !sendToy(b) {
+			return
+		}
 	}
 	if room.Status == store.RoomPlaying {
 		s.bots.Kick(room.ID)
@@ -125,6 +142,10 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 			}
 		case <-chatCh:
 			if !sendChat(false) {
+				return
+			}
+		case b := <-toyCh:
+			if !sendToy(b) {
 				return
 			}
 		case <-ping.C:
