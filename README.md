@@ -406,12 +406,19 @@ pasadas las 26, con dorsos de carta girando alrededor como satelites.
 
 Solo usan lo que todos ven en la mesa (la cantidad de cartas de cada
 asiento y el historial). Nunca muestran ni sugieren cartas ocultas: las
-cartas que vuelan son dorsos. Reaccionan a lo que pasa: celebran al jugar,
-quedan sepultados bajo una lluvia de cartas cuando se llevan un acumulado
-(y los demas se rien), tropiezan al ser salteados, todos dan media vuelta
-con una reversa, gritan ULTIMA, se tiran cartas al acusar, el eliminado se
-vuelve fantasma con aureola y el ganador baila con corona mientras los
-demas aplauden. A veces charlan entre ellos.
+cartas que vuelan son dorsos. Cada uno lleva su nombre debajo de los pies
+(el tuyo en amarillo) y se presenta al empezar la partida. Reaccionan a lo
+que pasa: celebran al jugar, quedan sepultados bajo una lluvia de cartas
+cuando se llevan un acumulado (el que se lo mando se burla con nombre y la
+victima se enoja y a veces le devuelve una carta), tropiezan al ser
+salteados, todos dan media vuelta con una reversa, gritan ULTIMA, se tiran
+cartas al acusar y el ganador baila con corona mientras los demas aplauden
+(alguno pide revancha). El eliminado hace un berrinche, salta y rompe la
+mesa de un golpe: el pano se agrieta, vuelan astillas y la mesa tiembla; a
+los pocos segundos otro muneco la arregla y las grietas se cierran solas.
+Entre ellos charlan, se pelean a los cartazos y se burlan del mas gordo o
+avisan cuando a alguien le quedan pocas cartas (solo con la cantidad de
+cartas, que todos ven).
 
 Tocar a un muneco le tira una carta, arrastrarlo lo levanta y al soltarlo
 cae sobre el pano; con el mouse, moverlo encima le hace cosquillas. Todo
