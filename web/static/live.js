@@ -418,7 +418,7 @@
       showPicker(!!(p && p.hidden));
       return;
     }
-    var e = t.closest('[data-emoji]');
+    var e = t.closest('button[data-emoji]');
     if (e) {
       insertEmoji(e.getAttribute('data-emoji'));
     }

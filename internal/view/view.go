@@ -25,6 +25,7 @@ type Card struct {
 // resuelto (vacio = inicial del nombre); Color es la clave de color
 // (vacio = color del asiento), que la plantilla usa como clase avc-<Color>.
 type Avatar struct {
+	Key   string // clave validada del dibujo en avatars.svg
 	Icon  string
 	Color string
 }

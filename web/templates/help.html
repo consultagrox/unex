@@ -45,16 +45,16 @@
 {{define "avatarpick"}}<dialog id="avatar-dlg" class="dlg dlg-avatar" aria-labelledby="h-avatar">
 <div class="dlg-head"><h2 id="h-avatar" class="dlg-title">Tu avatar</h2><button type="button" class="btn btn-ghost btn-small" data-dlg-close>Listo</button></div>
 <form class="dlg-body av-form" hx-post="/r/{{.RoomCode}}/avatar" hx-trigger="change" hx-sync="this:replace" hx-swap="none">
-<div class="av-preview"><span class="seat-av av-{{.Seat}}{{with .Av.Color}} avc-{{.}}{{end}}" data-my-av data-initial="{{if .Name}}{{slice .Name 0 1}}{{end}}" data-seat="{{.Seat}}" aria-hidden="true">{{template "avtxt" .}}</span><strong class="av-name">{{.Name}}</strong></div>
+<div class="av-preview"><span class="seat-av av-{{.Seat}}{{with .Av.Color}} avc-{{.}}{{end}}" data-my-av data-initial="{{if .Name}}{{slice .Name 0 1}}{{end}}" data-seat="{{.Seat}}" aria-hidden="true">{{template "avtxt" .}}</span><div><strong class="av-name">{{.Name}}</strong><span class="av-choice">{{range .Icons}}{{if .Selected}}{{.Label}}{{end}}{{end}}</span></div></div>
 {{template "avatarfields" .}}
-<p class="hint">Se guarda al instante y lo ven todos. Tambien se usa en tus proximas salas.</p>
+<p class="hint">Se guarda al instante y lo ven todos. También se usa en tus próximas salas.</p>
 </form>
 </dialog>{{end}}
 
 {{/* avatarfields: iconos y colores del avatar (sala y dialogo de unirse). */}}
 {{define "avatarfields"}}<fieldset class="av-set">
 <legend>Icono</legend>
-<div class="av-grid">{{range .Icons}}<label class="av-opt" title="{{.Label}}"><input type="radio" name="icon" value="{{.Key}}" data-emoji="{{.Emoji}}"{{if .Selected}} checked{{end}}><span class="av-chip{{if not .Emoji}} is-txt{{end}}" aria-hidden="true">{{if .Emoji}}{{.Emoji}}{{else}}Aa{{end}}</span><span class="sr-only">{{.Label}}</span></label>{{end}}</div>
+<div class="av-grid">{{range .Icons}}<label class="av-opt" title="{{.Label}}"><input type="radio" name="icon" value="{{.Key}}" data-emoji="{{.Emoji}}"{{if .Selected}} checked{{end}}><span class="av-chip{{if not .Emoji}} is-txt{{end}}" aria-hidden="true">{{if .Key}}{{template "mascot" .Key}}{{else}}Aa{{end}}</span><span class="sr-only">{{.Label}}</span></label>{{end}}</div>
 </fieldset>
 <fieldset class="av-set">
 <legend>Color</legend>

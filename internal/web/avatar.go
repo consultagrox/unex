@@ -16,24 +16,25 @@ import (
 type avatarIcon struct{ key, emoji, label string }
 
 var avatarIcons = []avatarIcon{
+	{"bull", "\U0001F402", "Toro"},
 	{"fox", "\U0001F98A", "Zorro"},
 	{"bear", "\U0001F43B", "Oso"},
 	{"panda", "\U0001F43C", "Panda"},
 	{"koala", "\U0001F428", "Koala"},
 	{"tiger", "\U0001F42F", "Tigre"},
-	{"lion", "\U0001F981", "Leon"},
+	{"lion", "\U0001F981", "Le\u00f3n"},
 	{"frog", "\U0001F438", "Rana"},
 	{"monkey", "\U0001F435", "Mono"},
-	{"penguin", "\U0001F427", "Pinguino"},
-	{"owl", "\U0001F989", "Buho"},
+	{"penguin", "\U0001F427", "Ping\u00fcino"},
+	{"owl", "\U0001F989", "B\u00faho"},
 	{"wolf", "\U0001F43A", "Lobo"},
 	{"cat", "\U0001F431", "Gato"},
 	{"unicorn", "\U0001F984", "Unicornio"},
 	{"octopus", "\U0001F419", "Pulpo"},
-	{"dragon", "\U0001F432", "Dragon"},
+	{"dragon", "\U0001F432", "Drag\u00f3n"},
 	{"alien", "\U0001F47D", "Alien"},
 	{"robot", "\U0001F916", "Robot"},
-	{"snowman", "\u26C4", "Muneco de nieve"},
+	{"snowman", "\u26C4", "Mu\u00f1eco de nieve"},
 }
 
 type avatarColor struct{ key, label string }
@@ -88,6 +89,9 @@ func parseAvatar(icon, color string) (string, string, error) {
 // viewAvatar resuelve las claves guardadas (las desconocidas se ignoran).
 func viewAvatar(icon, color string) view.Avatar {
 	av := view.Avatar{Icon: avatarEmoji(icon)}
+	if av.Icon != "" {
+		av.Key = icon
+	}
 	if validColor(color) {
 		av.Color = color
 	}

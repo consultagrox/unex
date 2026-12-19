@@ -330,19 +330,19 @@
     }
     var icon = form.querySelector('input[name="icon"]:checked');
     var color = form.querySelector('input[name="color"]:checked');
-    var emoji = icon ? icon.getAttribute('data-emoji') : '';
+    var mascot = icon && icon.parentNode.querySelector('.av-mascot');
     var key = color ? color.value : '';
+    var choice = form.querySelector('.av-choice');
+    if (choice && icon) {
+      choice.textContent = icon.parentNode.title;
+    }
     var avs = document.querySelectorAll('[data-my-av]');
     for (var i = 0; i < avs.length; i++) {
       var av = avs[i];
       var cls = av.className.replace(/\s*\bavc-[a-z]+\b/g, '');
       av.className = key ? cls + ' avc-' + key : cls;
-      av.textContent = '';
-      if (emoji) {
-        var s = document.createElement('span');
-        s.className = 'av-emo';
-        s.textContent = emoji;
-        av.appendChild(s);
+      if (mascot) {
+        av.replaceChildren(mascot.cloneNode(true));
       } else {
         av.textContent = av.getAttribute('data-initial') || '';
       }
@@ -362,7 +362,7 @@
     }
     var ini = (t.value || '').trim().slice(0, 1);
     av.setAttribute('data-initial', ini);
-    if (!av.querySelector('.av-emo')) {
+    if (!av.querySelector('.av-mascot')) {
       av.textContent = ini;
     }
   });

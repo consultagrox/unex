@@ -12,6 +12,7 @@ import (
 	"avalancha/internal/engine"
 	"avalancha/internal/store"
 	"avalancha/internal/view"
+	assets "avalancha/web"
 )
 
 // ---------- v6: ayuda y texto de las cartas ----------
@@ -192,6 +193,34 @@ func TestParseAvatar(t *testing.T) {
 	}
 	if av := viewAvatar("fox", "teal"); av.Icon != "\U0001F98A" || av.Color != "teal" {
 		t.Fatalf("fox/teal: %+v", av)
+	}
+}
+
+func TestAvatarDrawings(t *testing.T) {
+	sprite, err := assets.FS.ReadFile("static/avatars.svg")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, a := range avatarIcons {
+		if viewAvatar(a.key, "").Key != a.key || strings.Count(string(sprite), `id="`+a.key+`"`) != 1 {
+			t.Errorf("dibujo ausente o duplicado: %s", a.key)
+		}
+	}
+}
+
+func TestBullAvatar(t *testing.T) {
+	e := newEnv(t)
+	a := e.newClient()
+	code := a.createRoom("Alice")
+	r := a.post("/r/"+code+"/avatar", url.Values{"icon": {"bull"}, "color": {"teal"}})
+	if r.status != http.StatusNoContent {
+		t.Fatalf("avatar: status %d", r.status)
+	}
+	page := a.get("/r/" + code).body
+	for _, want := range []string{`title="Toro"`, `class="av-choice">Toro<`, `avc-teal`, `#bull"`} {
+		if !strings.Contains(page, want) {
+			t.Errorf("falta %s en el perfil", want)
+		}
 	}
 }
 
