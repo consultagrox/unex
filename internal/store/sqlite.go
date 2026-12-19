@@ -319,7 +319,7 @@ func (s *SQLiteStore) GetSessionByTokenHash(ctx context.Context, tokenHash strin
 
 const roomCols = `id, code, status, COALESCE(host_player_id, 0),
 	game_mode, match_timer_minutes, out_of_turn_penalty, rule_7_swap, rule_0_rotate,
-	turn_timer_seconds, special_win, max_players, created_at, updated_at`
+	turn_timer_seconds, special_win, max_players, table_theme, created_at, updated_at`
 
 type rowScanner interface {
 	Scan(dest ...any) error
@@ -332,7 +332,7 @@ func scanRoom(r rowScanner) (Room, error) {
 	if err := r.Scan(&room.ID, &room.Code, &room.Status, &room.HostPlayerID,
 		&room.Config.GameMode, &room.Config.MatchTimerMinutes, &penalty,
 		&rule7, &rule0, &room.Config.TurnTimerSeconds, &special, &room.Config.MaxPlayers,
-		&created, &updated); err != nil {
+		&room.Theme, &created, &updated); err != nil {
 		return Room{}, err
 	}
 	room.Config.OutOfTurnPenalty = penalty != 0
@@ -414,7 +414,7 @@ func (s *SQLiteStore) CreateRoom(ctx context.Context, code string, hostSessionID
 		return Room{}, Player{}, fmt.Errorf("store: confirmar sala: %w", err)
 	}
 	room := Room{
-		ID: roomID, Code: code, Status: RoomLobby, HostPlayerID: playerID, Config: cfg,
+		ID: roomID, Code: code, Status: RoomLobby, HostPlayerID: playerID, Config: cfg, Theme: Themes[0],
 		CreatedAt: fromMs(now), UpdatedAt: fromMs(now),
 	}
 	host := Player{
@@ -465,6 +465,30 @@ func (s *SQLiteStore) UpdateRoomConfig(ctx context.Context, roomID int64, cfg Ro
 	}
 	if err := tx.Commit(); err != nil {
 		return Room{}, fmt.Errorf("store: confirmar configuracion: %w", err)
+	}
+	return room, nil
+}
+
+// SetRoomTheme cambia el diseno de la mesa (v11).
+func (s *SQLiteStore) SetRoomTheme(ctx context.Context, roomID int64, theme string) (Room, error) {
+	if roomID <= 0 {
+		return Room{}, ErrNotFound
+	}
+	if !ValidTheme(theme) {
+		return Room{}, ErrInvalidConfig
+	}
+	res, err := s.db.ExecContext(ctx,
+		`UPDATE rooms SET table_theme = ?, updated_at = ? WHERE id = ?`, theme, nowMs(), roomID)
+	if err != nil {
+		return Room{}, fmt.Errorf("store: cambiar diseno de mesa: %w", err)
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return Room{}, ErrNotFound
+	}
+	room, err := scanRoom(s.db.QueryRowContext(ctx,
+		`SELECT `+roomCols+` FROM rooms WHERE id = ?`, roomID))
+	if err != nil {
+		return Room{}, notFound(err)
 	}
 	return room, nil
 }

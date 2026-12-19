@@ -95,9 +95,12 @@ type LogEntry struct {
 // Table es la mesa de juego personalizada para un espectador.
 type Table struct {
 	RoomCode string
-	GameID   int64  // v5: id de la partida (el cliente detecta un reparto nuevo)
-	Version  int64  // version del estado (games.version)
-	Phase    string // engine.Phase
+	Theme    string     // v11: diseno de la mesa (pano | aurora | nebulosa | eclipse)
+	Themes   []ThemeOpt // v11: opciones del selector
+	CanTheme bool       // v11: anfitrion jugando: puede cambiar el diseno
+	GameID   int64      // v5: id de la partida (el cliente detecta un reparto nuevo)
+	Version  int64      // version del estado (games.version)
+	Phase    string     // engine.Phase
 
 	Spectator bool   // v7: quien mira no juega: Me vacio, todos en Opponents, sin mano ni acciones
 	Me        Seat   // el espectador
@@ -251,6 +254,9 @@ type LobbyPlayer struct {
 // Lobby es la sala de espera.
 type Lobby struct {
 	RoomCode   string
+	Theme      string     // v11: diseno de la mesa
+	Themes     []ThemeOpt // v11: opciones del selector
+	CanTheme   bool       // v11: anfitrion: puede cambiar el diseno
 	Players    []LobbyPlayer
 	IsHost     bool
 	CanStart   bool // host y al menos MinPlayers
@@ -295,6 +301,13 @@ type ModeCard struct {
 // Board es el contenido intercambiable de la sala: exactamente uno de Lobby
 // o Table es no nulo. Es el dato de la plantilla "board", que se usa en la
 // pagina completa, en cada evento SSE y en las respuestas de los POST.
+// ThemeOpt es un diseno de mesa del selector del anfitrion (v11).
+type ThemeOpt struct {
+	Value    string
+	Label    string
+	Selected bool
+}
+
 type Board struct {
 	RoomCode string
 	Lobby    *Lobby

@@ -570,3 +570,31 @@ una mesa con otro `data-game` (inicio o revancha) y `turn` cuando
   ubica el asiento en el arco.
 - Con `prefers-reduced-motion` no hay movimiento: queda el cometa quieto y
   el avatar agrandado.
+
+
+## v11: cartas de dos estilos, minicartas y disenos de mesa
+
+Inspirado en la parte grafica de otro proyecto basado en Avalancha, rehecho
+con dibujos y estilos propios (sin el ovalo inclinado ni otras senas de un
+juego comercial) y sin cambiar el stack.
+
+- Cartas (app.css seccion 5): marco blanco (`--frame`) con canto oscuro
+  (`--frame-edge`) y sombreado radial (`--sh-hi`, `--sh-lo`); paleta
+  `--red-k #f53c3e`, `--blue-k #009fec`, `--green-k #42ad50`,
+  `--yellow-k #ffab00`.
+- Extremo: la clase `.deck-dark` (en `.table` con modo no_mercy, en la
+  tarjeta de Extremo del inicio, en las entradas de ayuda solo de Extremo y
+  en `#fly-layer`, que anim.js marca segun el tablero) cambia a marco negro,
+  colores profundos, grano por gradientes y medallon con contorno.
+- Emblemas (cards.html, plantilla `icon`): los robos y la ruleta son
+  montones de minicartas `.mc` (canto blanco); `.mc-k` toma el color de la
+  carta, los comodines usan `ic-red`... La cara de Reversa toma 4/8 usa su
+  propio emblema (flechas + minicartas).
+- Disenos de mesa: migracion `007_table_theme.sql` (`rooms.table_theme`,
+  CHECK pano | aurora | nebulosa | eclipse), `store.Themes`,
+  `Store.SetRoomTheme` (cualquier estado de la sala) y
+  `POST /r/{code}/theme` (solo anfitrion, `Notify` a la sala). La vista
+  lleva `Theme`, `Themes` y `CanTheme` en `Lobby` y `Table`; la plantilla
+  `themepick` (board.html) dibuja el selector y `.table.theme-*` cambia el
+  pano. El tablero lleva `data-theme`: anim.js no descarta un board de la
+  misma version de partida si cambio el diseno.

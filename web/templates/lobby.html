@@ -17,6 +17,7 @@
 {{template "configfields" .Config}}
 <p class="hint">Eres el anfitrion: los cambios se guardan al instante y todos los ven.</p>
 </form>
+{{template "themepick" .}}
 {{else}}{{template "configsummary" .Config}}
 <p class="hint">Solo el anfitrion puede cambiar la configuracion.</p>
 {{end}}</section>

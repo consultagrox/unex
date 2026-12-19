@@ -107,8 +107,22 @@ type Room struct {
 	Status       string // RoomLobby | RoomPlaying | RoomFinished
 	HostPlayerID int64
 	Config       RoomConfig
+	Theme        string // v11: diseno de la mesa (uno de Themes)
 	CreatedAt    time.Time
 	UpdatedAt    time.Time
+}
+
+// Themes son los disenos de mesa (v11); el primero es el de por defecto.
+var Themes = []string{"pano", "aurora", "nebulosa", "eclipse"}
+
+// ValidTheme dice si t es un diseno de mesa conocido.
+func ValidTheme(t string) bool {
+	for _, v := range Themes {
+		if v == t {
+			return true
+		}
+	}
+	return false
 }
 
 // Player es un asiento en una sala. SessionID es 0 para bots.
@@ -198,6 +212,9 @@ type Store interface {
 	// finished (si no, ErrRoomStarted). cfg invalida -> ErrInvalidConfig.
 	UpdateRoomConfig(ctx context.Context, roomID int64, cfg RoomConfig) (Room, error)
 	GetRoomByCode(ctx context.Context, code string) (Room, error)
+	// SetRoomTheme cambia el diseno de la mesa en cualquier estado de la
+	// sala (v11). Tema desconocido -> ErrInvalidConfig.
+	SetRoomTheme(ctx context.Context, roomID int64, theme string) (Room, error)
 	// AddPlayer agrega humano (sessionID > 0) o bot (sessionID == 0, isBot) con
 	// el siguiente Seat libre, en transaccion. Errores: ErrRoomFull (maxPlayers),
 	// ErrNameTaken, ErrRoomStarted (sala no esta en lobby), ErrConflict si esa

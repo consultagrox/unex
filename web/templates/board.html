@@ -1,1 +1,5 @@
 {{define "board"}}{{if .Lobby}}{{template "lobby" .Lobby}}{{else if .Table}}{{template "table" .Table}}{{end}}{{end}}
+
+{{/* themepick: selector del diseno de mesa (v11). Dato: view.Lobby o
+     view.Table (usa RoomCode, Themes y CanTheme). Solo el anfitrion. */}}
+{{define "themepick"}}{{if .CanTheme}}<div class="theme-pick" role="group" aria-label="Diseno de la mesa"><span class="theme-lbl">Mesa</span>{{range .Themes}}<button type="button" class="theme-sw th-{{.Value}}" hx-post="/r/{{$.RoomCode}}/theme" hx-vals='{"theme": "{{.Value}}"}' hx-target="#board" hx-swap="innerHTML" hx-disabled-elt="this" aria-pressed="{{.Selected}}" title="Mesa {{.Label}}"><span class="sr-only">Mesa {{.Label}}</span></button>{{end}}</div>{{end}}{{end}}

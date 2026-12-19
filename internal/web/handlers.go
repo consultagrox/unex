@@ -29,6 +29,7 @@ const (
 	msgNotStarted    = "La partida aun no empezo."
 	msgNotFinished   = "La partida aun no termino."
 	msgOnlyHost      = "Solo el anfitrion puede hacer eso."
+	msgBadTheme      = "Ese diseno de mesa no existe."
 	msgRoomFull      = "La sala esta llena."
 	msgNameTaken     = "Ese nombre ya esta en uso en la sala."
 	msgFewPlayers    = "Se necesitan al menos 2 jugadores."
@@ -663,6 +664,31 @@ func (s *Server) handleConfig(w http.ResponseWriter, r *http.Request) {
 		return
 	case errors.Is(err, store.ErrInvalidConfig):
 		s.flash(w, r, http.StatusOK, msgBadConfig)
+		return
+	default:
+		s.internalError(w, r, err)
+		return
+	}
+	s.hub.Notify(room.ID)
+	s.respondBoard(w, r, room.Code, me)
+}
+
+// handleTheme cambia el diseno de la mesa (v11). Solo el anfitrion; vale en
+// la sala de espera y durante la partida, y todos lo ven por SSE.
+func (s *Server) handleTheme(w http.ResponseWriter, r *http.Request) {
+	room, me, ok := s.member(w, r)
+	if !ok {
+		return
+	}
+	if me.ID != room.HostPlayerID {
+		s.flash(w, r, http.StatusForbidden, msgOnlyHost)
+		return
+	}
+	_, err := s.st.SetRoomTheme(r.Context(), room.ID, r.PostFormValue("theme"))
+	switch {
+	case err == nil:
+	case errors.Is(err, store.ErrInvalidConfig):
+		s.flash(w, r, http.StatusBadRequest, msgBadTheme)
 		return
 	default:
 		s.internalError(w, r, err)

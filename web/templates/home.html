@@ -8,11 +8,11 @@
 <meta name="theme-color" content="#1a0f45">
 <meta name="htmx-config" content='{"allowEval":false,"responseHandling":[{"code":"204","swap":false},{"code":"[23]..","swap":true},{"code":"[45]..","swap":true,"error":true,"target":"#flash"}]}'>
 <title>Avalancha</title>
-<link rel="stylesheet" href="/static/app.css?v=10">
+<link rel="stylesheet" href="/static/app.css?v=11">
 <script src="/static/htmx.min.js"></script>
-<script src="/static/app.js?v=10" defer></script>
-<script src="/static/sound.js?v=10" defer></script>
-<script src="/static/help.js?v=10" defer></script>
+<script src="/static/app.js?v=11" defer></script>
+<script src="/static/sound.js?v=11" defer></script>
+<script src="/static/help.js?v=11" defer></script>
 </head>
 <body class="page-home">
 <div class="sky" aria-hidden="true"><span class="planet"></span><span class="shoot s1"></span><span class="shoot s2"></span><span class="shoot s3"></span><span class="twinkle t1"></span><span class="twinkle t2"></span><span class="twinkle t3"></span><span class="twinkle t4"></span></div>
@@ -27,7 +27,7 @@
 <fieldset class="mode-hero">
 <legend class="sr-only">Modo de juego</legend>
 {{range .ModeCards}}<label class="mh mh-{{.Value}}"><input class="mode-input" id="cfg-mode-{{.Value}}" type="radio" name="mode" value="{{.Value}}"{{if .Selected}} checked{{end}}>
-<span class="mh-card"><span class="mh-check" aria-hidden="true"></span><span class="mh-art" aria-hidden="true">{{range .Art}}<span class="card c-{{.Color}} k-{{.Kind}}">{{template "cardface" .}}</span>{{end}}</span>
+<span class="mh-card"><span class="mh-check" aria-hidden="true"></span><span class="mh-art{{if eq .Value "no_mercy"}} deck-dark{{end}}" aria-hidden="true">{{range .Art}}<span class="card c-{{.Color}} k-{{.Kind}}">{{template "cardface" .}}</span>{{end}}</span>
 <span class="mh-title">{{.Title}}</span><span class="mh-sub">{{.Sub}}</span>
 <span class="mh-deck">{{if eq .Value "classic"}}Mazo de 108 - apila cualquier robo{{else}}Mazo de 176 - eliminacion a 30 cartas{{end}}</span></span></label>
 {{end}}</fieldset>
