@@ -109,6 +109,9 @@ func cardHint(g *engine.Game, seat int, c engine.Card, playable bool) string {
 	if g.Phase != engine.PhasePlay {
 		return ""
 	}
+	if !playable && g.ClosesWithSpecial(seat, c) {
+		return "No se puede ganar con una carta especial: la ultima tiene que ser un numero."
+	}
 	if playable {
 		if g.PendingDraw > 0 {
 			return "Puedes apilarla sobre el +" + strconv.Itoa(g.PendingDraw) + "."
@@ -119,6 +122,13 @@ func cardHint(g *engine.Game, seat int, c engine.Card, playable bool) string {
 		return "Hay +" + strconv.Itoa(g.PendingDraw) + " acumulado: solo sirve " + stackText(g) + "."
 	}
 	return "No combina con el tope: necesitas " + matchText(g) + "."
+}
+
+// lastSpecial indica si a seat le queda una sola carta y es especial (no
+// puede cerrar la partida con ella).
+func lastSpecial(g *engine.Game, seat int) bool {
+	h := g.Players[seat].Hand
+	return len(h) == 1 && g.ClosesWithSpecial(seat, h[0])
 }
 
 // turnHint es la pista breve de que hacer en el propio turno de juego.
@@ -141,6 +151,8 @@ func turnHint(g *engine.Game, seat int, playable map[int]bool, canCallLast bool)
 		b.WriteString("Ya robaste y nada combina: pasa el turno.")
 	case has:
 		b.WriteString("Juega " + matchText(g) + ", o roba.")
+	case lastSpecial(g, seat):
+		b.WriteString("Tu ultima carta es especial y no se puede ganar con ella: roba.")
 	default:
 		b.WriteString("Nada combina con " + matchText(g) + ": roba.")
 	}

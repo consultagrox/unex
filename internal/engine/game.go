@@ -167,6 +167,9 @@ func (g *Game) CanPlay(seat int, c Card) bool {
 	if g.Phase != PhasePlay || !g.validSeat(seat) || seat != g.Turn || g.Players[seat].Eliminated {
 		return false
 	}
+	if g.ClosesWithSpecial(seat, c) {
+		return false
+	}
 	if g.PendingDraw > 0 {
 		v := c.DrawValue()
 		if g.GameMode() == ModeClassic {
@@ -187,6 +190,27 @@ func (g *Game) CanPlay(seat int, c Card) bool {
 		return top.Kind == KindNumber && top.Number == c.Number
 	}
 	return c.Kind == top.Kind
+}
+
+// ClosesWithSpecial indica si jugar c dejaria vacia la mano de seat siendo
+// c una carta especial (cualquiera que no sea un numero). No se puede ganar
+// con una especial: la ultima carta debe ser un numero. Cuenta tambien
+// Descartar todo cuando se llevaria el resto de la mano.
+func (g *Game) ClosesWithSpecial(seat int, c Card) bool {
+	if c.Kind == KindNumber || !g.validSeat(seat) {
+		return false
+	}
+	left := 0
+	for _, h := range g.Players[seat].Hand {
+		if h.ID == c.ID {
+			continue
+		}
+		if c.Kind == KindDiscardAll && h.Color == c.Color {
+			continue
+		}
+		left++
+	}
+	return left == 0
 }
 
 // PlayableIDs devuelve los IDs de las cartas de la mano de seat jugables ahora.

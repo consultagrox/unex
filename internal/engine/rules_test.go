@@ -378,14 +378,13 @@ func TestDescartarTodo(t *testing.T) {
 	}
 }
 
-func TestDescartarTodoVaciaManoGana(t *testing.T) {
+// Descartar todo que vaciaria la mano no se puede jugar (no se gana con
+// una especial).
+func TestDescartarTodoVaciaManoNoGana(t *testing.T) {
 	b := newCB()
 	da := b.act(KindDiscardAll, Blue)
 	g := mkGame([][]Card{{b.num(Blue, 1), da, b.act(KindDraw2, Blue)}, {b.num(Green, 1)}}, b.num(Blue, 5), nil)
-	mustApply(t, g, 0, play(da.ID))
-	if g.Phase != PhaseFinished || g.Winner != 0 || g.PendingDraw != 0 {
-		t.Fatalf("phase=%s winner=%d", g.Phase, g.Winner)
-	}
+	mustFail(t, g, 0, play(da.ID), ErrIllegalMove)
 }
 
 // ---------- Salto, Reversa, Salta a todos ----------
@@ -629,13 +628,47 @@ func TestValidacionesNoMutan(t *testing.T) {
 	}
 }
 
-func TestComodinUltimaCartaGanaSinColor(t *testing.T) {
+// No se puede ganar con una carta especial: la ultima carta debe ser un
+// numero. Una especial sola en la mano no se puede jugar (hay que robar).
+func TestNoSeGanaConEspecial(t *testing.T) {
 	b := newCB()
-	w := b.wild(KindDraw10)
-	g := mkGame([][]Card{{w}, {b.num(Green, 1)}}, b.num(Red, 5), nil)
-	mustApply(t, g, 0, play(w.ID))
-	if g.Phase != PhaseFinished || g.Winner != 0 || g.PendingDraw != 0 {
-		t.Fatalf("phase=%s winner=%d", g.Phase, g.Winner)
+	for _, last := range []Card{b.wild(KindDraw10), b.wild(KindWild), b.act(KindSkip, Red), b.act(KindDraw2, Red), b.act(KindReverse, Red)} {
+		g := mkGame([][]Card{{last}, {b.num(Green, 1)}}, b.num(Red, 5), b.many(3, Blue, 4))
+		if g.CanPlay(0, last) || !g.ClosesWithSpecial(0, last) {
+			t.Errorf("%s como ultima carta: CanPlay deberia ser false", last.Kind)
+		}
+		if len(g.PlayableIDs(0)) != 0 {
+			t.Errorf("%s: PlayableIDs deberia estar vacio", last.Kind)
+		}
+		mustFail(t, g, 0, play(last.ID), ErrIllegalMove)
+		mustApply(t, g, 0, Action{Type: ActDraw})
+		if g.Phase == PhaseFinished {
+			t.Errorf("%s: la partida termino", last.Kind)
+		}
+	}
+}
+
+// Con dos cartas, la especial si se juega (deja un numero para cerrar).
+func TestEspecialPenultimaSePuedeJugar(t *testing.T) {
+	b := newCB()
+	sk := b.act(KindSkip, Red)
+	g := mkGame([][]Card{{sk, b.num(Blue, 2)}, {b.num(Green, 1)}, {b.num(Green, 3)}}, b.num(Red, 5), nil)
+	if !g.CanPlay(0, sk) || g.ClosesWithSpecial(0, sk) {
+		t.Fatal("la especial penultima deberia poder jugarse")
+	}
+}
+
+// Descartar todo que vaciaria la mano tambien cerraria con una especial.
+func TestDescartarTodoNoCierra(t *testing.T) {
+	b := newCB()
+	da := b.act(KindDiscardAll, Red)
+	g := mkGame([][]Card{{da, b.num(Red, 2), b.num(Red, 8)}, {b.num(Green, 1)}}, b.num(Red, 5), nil)
+	if g.CanPlay(0, da) {
+		t.Fatal("descartar todo vaciaria la mano: no deberia poder jugarse")
+	}
+	g2 := mkGame([][]Card{{da, b.num(Red, 2), b.num(Blue, 8)}, {b.num(Green, 1)}}, b.num(Red, 5), nil)
+	if !g2.CanPlay(0, da) {
+		t.Fatal("descartar todo que deja una carta deberia poder jugarse")
 	}
 }
 

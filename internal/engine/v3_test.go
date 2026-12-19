@@ -143,13 +143,11 @@ func TestReversaMasOcho(t *testing.T) {
 	if g.Turn != 0 || g.CurrentColor != Yellow || g.PendingDraw != 14 || g.Phase != PhasePlay {
 		t.Fatalf("el acumulado debia ir a Ana (sentido nuevo): turn=%d pending=%d", g.Turn, g.PendingDraw)
 	}
-	// Reversa +8 como ultima carta gana sin pedir color.
+	// Reversa +8 como ultima carta no se puede jugar (no se gana con una
+	// especial).
 	rd8 = b.wild(KindReverseDraw8)
 	g = mkGame([][]Card{{rd8}, {b.num(Red, 2)}}, b.num(Red, 5), nil)
-	mustApply(t, g, 0, play(rd8.ID))
-	if g.Phase != PhaseFinished || g.Winner != 0 || g.PendingDraw != 0 {
-		t.Fatalf("ultima carta: phase=%s winner=%d", g.Phase, g.Winner)
-	}
+	mustFail(t, g, 0, play(rd8.ID), ErrIllegalMove)
 }
 
 func TestBotUsaMasOcho(t *testing.T) {
@@ -221,14 +219,6 @@ func TestLastPlayDescartarTodo(t *testing.T) {
 	mustApply(t, g, 0, play(da2.ID))
 	if g.LastPlay == nil || g.LastPlay.ExtraIDs != nil || strings.Contains(toJSON(t, g), `"extra"`) {
 		t.Fatalf("sin extras: %+v", g.LastPlay)
-	}
-	// Descartar todo que vacia la mano y gana: igual deja LastPlay.
-	da3 := b.act(KindDiscardAll, Blue)
-	b1 := b.num(Blue, 1)
-	g = mkGame([][]Card{{b1, da3}, {b.num(Green, 1)}}, b.num(Blue, 5), nil)
-	mustApply(t, g, 0, play(da3.ID))
-	if g.Phase != PhaseFinished || g.LastPlay == nil || g.LastPlay.CardID != da3.ID || !reflect.DeepEqual(g.LastPlay.ExtraIDs, []int{b1.ID}) {
-		t.Fatalf("victoria con descartar todo: %+v", g.LastPlay)
 	}
 }
 

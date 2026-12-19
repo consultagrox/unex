@@ -317,9 +317,13 @@ func TestClassicComodinYReversa(t *testing.T) {
 	if g.Turn != 0 || g.Direction != -1 {
 		t.Fatalf("reversa con 2 vivos = salto: turn=%d", g.Turn)
 	}
-	// Ultima carta comodin: gana sin elegir color.
+	// Ultima carta comodin: no se puede jugar (no se gana con una especial).
 	g.Players[0].Hand = []Card{b.wild(KindWildDraw4)}
-	mustApply(t, g, 0, play(g.Players[0].Hand[0].ID))
+	mustFail(t, g, 0, play(g.Players[0].Hand[0].ID), ErrIllegalMove)
+	// Con un numero como ultima carta si se gana.
+	last := b.num(Blue, 4)
+	g.Players[0].Hand = []Card{last}
+	mustApply(t, g, 0, play(last.ID))
 	if g.Phase != PhaseFinished || g.Winner != 0 || g.EndReason != EndEmptyHand || !reflect.DeepEqual(g.Winners, []int{0}) {
 		t.Fatalf("fin: phase=%s winner=%d end=%s winners=%v", g.Phase, g.Winner, g.EndReason, g.Winners)
 	}

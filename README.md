@@ -54,6 +54,10 @@ por que no. En tu turno, una linea sobre la mano resume que puedes hacer.
 - **Acumulacion**: sobre una carta de robo se puede apilar otra; quien no
   puede o no quiere, roba todo el acumulado y pierde el turno.
 - **ULTIMA**: obligatorio al quedar con 1 carta (o pre-declararlo con 2 en tu turno).
+- **Se cierra con un numero**: no se puede ganar con una carta especial
+  (cualquiera que no sea un numero, comodines incluidos). Si tu ultima carta
+  es especial no se puede jugar y toca robar; tampoco vale un Descartar todo
+  que se llevaria el resto de la mano.
 - **Castigo por precoz** (opcional): si tiras una carta fuera de turno, la
   carta vuelve a tu mano y robas 2. Toda la sala ve el aviso.
 - **Tiempo por turno** (opcional): si se te acaba, robas y pasas

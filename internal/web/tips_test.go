@@ -82,6 +82,22 @@ func TestCardHintExplainsWhyNot(t *testing.T) {
 	}
 }
 
+// Una especial como ultima carta no se puede jugar: la ayuda lo explica.
+func TestHintLastSpecial(t *testing.T) {
+	skip := engine.Card{ID: 1, Kind: engine.KindSkip, Color: engine.Green}
+	g := tipGame(engine.ModeNoMercy, skip)
+	if got := cardHint(g, 0, skip, false); got != "No se puede ganar con una carta especial: la ultima tiene que ser un numero." {
+		t.Fatalf("hint de la carta: %q", got)
+	}
+	if got := turnHint(g, 0, g.PlayableIDs(0), false); got != "Tu ultima carta es especial y no se puede ganar con ella: roba." {
+		t.Fatalf("hint del turno: %q", got)
+	}
+	g.DrewThisTurn = true
+	if got := turnHint(g, 0, g.PlayableIDs(0), false); got != "Ya robaste y nada combina: pasa el turno." {
+		t.Fatalf("hint tras robar: %q", got)
+	}
+}
+
 func TestTurnHint(t *testing.T) {
 	green5 := engine.Card{ID: 1, Kind: engine.KindNumber, Color: engine.Green, Number: 5}
 	red3 := engine.Card{ID: 2, Kind: engine.KindNumber, Color: engine.Red, Number: 3}
