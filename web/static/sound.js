@@ -47,7 +47,7 @@
       sfxGain.gain.value = SFX_VOL;
       sfxGain.connect(ctx.destination);
       // Precarga de los efectos (pesan pocos KB).
-      ['jugar', 'robar', 'turno', 'especial', 'golpe', 'tic', 'clic', 'opcion'].forEach(load);
+      ['jugar', 'robar', 'turno', 'especial', 'golpe', 'tic', 'clic', 'opcion', 'carta', 'ficha', 'roce', 'mult', 'fuego', 'estallido', 'sello'].forEach(load);
     }
     if (ctx.state === 'suspended' && !document.hidden) {
       ctx.resume();
@@ -72,14 +72,16 @@
 
   var played = []; // ultimos efectos (para pruebas desde la consola)
 
-  function play(name) {
+  // play(nombre, {rate, gain}): rate cambia velocidad y tono (1 = original);
+  // gain atenua (1 = original). La rafaga de cartas usa los dos.
+  function play(name, o) {
     if (!prefs.sfx || !ctx) {
       return;
     }
     if (ctx.state !== 'running') {
       // Recien creado en este mismo gesto: suena en cuanto arranque.
       if (!document.hidden) {
-        ctx.resume().then(function () { if (ctx.state === 'running') { play(name); } });
+        ctx.resume().then(function () { if (ctx.state === 'running') { play(name, o); } });
       }
       return;
     }
@@ -88,7 +90,15 @@
     load(name).then(function (buf) {
       var s = ctx.createBufferSource();
       s.buffer = buf;
-      s.connect(sfxGain);
+      if (o && o.rate) { s.playbackRate.value = o.rate; }
+      if (o && o.gain !== undefined && o.gain !== 1) {
+        var g = ctx.createGain();
+        g.gain.value = o.gain;
+        s.connect(g);
+        g.connect(sfxGain);
+      } else {
+        s.connect(sfxGain);
+      }
       s.start();
     }, function () { /* sin audio: el juego sigue igual */ });
   }
@@ -221,23 +231,34 @@
     if (!last || !cur.table || !last.table) {
       return; // primera vista o cambio de pantalla: sin efectos
     }
+    // anim.js puede pedir que los efectos de esta version esperen (la pila
+    // de un robo que elimina a alguien termina antes del golpe).
+    var wait = Math.max(0, (window.avalanchaEspera || 0) - Date.now());
+    window.avalanchaEspera = 0;
+    var later = function (name) {
+      if (wait) { setTimeout(function () { play(name); }, wait); } else { play(name); }
+    };
     if (cur.phase === 'finished') {
-      if (last.phase !== 'finished') { play(cur.won ? 'victoria' : 'fin'); }
+      if (last.phase !== 'finished') { later(cur.won ? 'victoria' : 'fin'); }
       return;
     }
+    // anim.js ya suena carta a carta cuando anima un robo (rafaga): el
+    // 'robar' unico sobraria.
+    var burst = window.avalanchaRafaga && Date.now() - window.avalanchaRafaga < 300;
+    window.avalanchaRafaga = 0;
     var fx = '';
     if (cur.notice && cur.notice !== last.notice) {
       fx = noticeSound(cur.kind, cur.tone);
     } else if (cur.anim !== last.anim && cur.oot && cur.oot !== '0') {
       fx = 'precoz';
     } else if (cur.anim !== last.anim && cur.draw > 1) {
-      fx = 'robar';
+      fx = burst ? '' : 'robar';
     } else if (cur.anim !== last.anim && cur.play && cur.play !== last.play && cur.play !== '0') {
       fx = 'jugar';
-    } else if (cur.hand > last.hand) {
+    } else if (cur.hand > last.hand && !burst) {
       fx = 'robar';
     }
-    if (fx) { play(fx); }
+    if (fx) { later(fx); }
     if (cur.mine && !last.mine) {
       setTimeout(function () { play('turno'); }, fx ? 220 : 0);
     }

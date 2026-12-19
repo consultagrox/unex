@@ -13,13 +13,36 @@
 </div>
 
 <div class="felt n-{{len .Opponents}} cur-{{.CurrentColor}}">
-<div class="felt-ring" aria-hidden="true"></div>
+
+{{/* Mesa: ovalo con borde, tapete repartido en un sector por asiento (su
+   color, costuras entre sectores) y pozo central neutro. SVG en espacio
+   unidad estirado al ovalo (preserveAspectRatio none); los trazados salen de
+   zones.go. Puramente visual: la informacion accesible esta en .opps. */}}
+<svg class="table-svg" viewBox="-1.06 -1.06 2.12 2.12" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+<defs><radialGradient id="tbl-shadow-g"><stop offset="0.9" stop-color="#000" stop-opacity="0.35"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient></defs>
+<ellipse class="tbl-shadow" cx="0" cy="0.02" rx="1.07" ry="1.07" fill="url(#tbl-shadow-g)"/>
+<ellipse class="tbl-cloth" cx="0" cy="0" rx="1" ry="1"/>
+{{range $i, $o := .Opponents}}<path class="zp zc-{{.Seat}}{{if .IsActor}} is-actor{{end}}{{if .Danger}} is-danger{{end}}{{if .Eliminated}} is-out{{end}}{{if .IsWinner}} is-winner{{end}}" data-seat="{{.Seat}}" d="{{zonePath (len $.Opponents) $i}}"/>
+{{end}}<path class="zp zc-{{.Me.Seat}}{{if .Me.IsActor}} is-actor{{end}}{{if .Me.Danger}} is-danger{{end}}{{if .IAmEliminated}} is-out{{end}}{{if .IWon}} is-winner{{end}}" data-seat="me" d="{{zonePath (len .Opponents) -1}}"/>
+<ellipse class="tbl-pot" cx="0" cy="0" rx="0.47" ry="0.47"/>
+<ellipse class="tbl-rail" cx="0" cy="0" rx="1" ry="1"/>
+{{range $i, $o := .Opponents}}<path class="zr zc-{{.Seat}}{{if .IsActor}} is-actor{{end}}{{if .Eliminated}} is-out{{end}}" d="{{zoneRail (len $.Opponents) $i}}"/>
+{{end}}<path class="zr zc-{{.Me.Seat}}{{if .Me.IsActor}} is-actor{{end}}{{if .IAmEliminated}} is-out{{end}}" d="{{zoneRail (len .Opponents) -1}}"/>
+{{/* Sector elevado: el de quien juega (o el del ganador al terminar) se
+   dibuja otra vez como una losa: sombra, dos cantos y la cara de arriba,
+   desplazada hacia arriba (la animacion "rise" la levanta al aparecer). */}}
+{{range $i, $o := .Opponents}}{{if or .IsActor .IsWinner}}{{template "lift" (dict "d" (zonePath (len $.Opponents) $i) "r" (zoneRail (len $.Opponents) $i) "seat" .Seat "win" .IsWinner)}}{{end}}{{end}}
+{{if or .Me.IsActor .IWon}}{{template "lift" (dict "d" (zonePath (len .Opponents) -1) "r" (zoneRail (len .Opponents) -1) "seat" .Me.Seat "win" .IWon)}}{{end}}
+</svg>
+<ul class="zones" aria-hidden="true">
+{{range $i, $o := .Opponents}}<li class="zone slot-{{$i}}" data-seat="{{.Seat}}"><span class="opp-stack">{{if not .Eliminated}}{{range $k := seq .CardCount}}{{if lt $k 12}}<span class="stack-card"></span>{{end}}{{end}}{{end}}</span></li>
+{{end}}</ul>
 
 <ul class="opps" aria-label="Rivales">
 {{range $i, $o := .Opponents}}<li class="opp slot-{{$i}}{{if .IsActor}} is-actor{{end}}{{if .Danger}} is-danger{{end}}{{if .Eliminated}} is-out{{end}}{{if .IsWinner}} is-winner{{end}}{{if .Hit}} is-hit{{end}}" data-seat="{{.Seat}}">
 <div class="opp-seat">
 <span class="seat-av av-{{.Seat}}" aria-hidden="true">{{if and .IsBot (gt (len .Name) 4)}}{{slice .Name 4 5}}{{else if .Name}}{{slice .Name 0 1}}{{end}}{{if .IsBot}}{{template "boticon"}}{{end}}</span>
-{{if not .Eliminated}}<span class="backs" aria-hidden="true">{{range $k := seq .CardCount}}{{if lt $k 5}}<span class="back-mini"></span>{{end}}{{end}}</span><span class="opp-count" aria-label="{{.CardCount}} carta{{if ne .CardCount 1}}s{{end}}">{{.CardCount}}</span>{{end}}
+{{if not .Eliminated}}<span class="opp-count" aria-label="{{.CardCount}} carta{{if ne .CardCount 1}}s{{end}}">{{.CardCount}}</span>{{end}}
 </div>
 <div class="opp-head"><span class="opp-name">{{.Name}}</span>{{if .IsBot}}<span class="sr-only"> (bot)</span>{{end}}</div>
 {{if .Eliminated}}<div class="opp-state">ELIMINADO</div>
@@ -40,7 +63,7 @@
 <p class="turn{{if .Me.IsActor}} is-mine{{end}}" role="status">{{if .Finished}}Partida terminada{{else if .Me.IsActor}}<strong>Tu turno</strong>{{if .ChooseColor}}: elige color{{else if .RouletteChoose}}: ruleta{{else if .ChooseSwap}}: elige jugador{{end}}{{else}}Turno de <strong>{{.ActorName}}</strong>{{end}}{{if and (gt .TurnLimitMs 0) (not .Finished)}}<span class="turn-timer{{if le .TurnLeftMs 10000}} is-low{{end}}" aria-hidden="true" data-turn-deadline="{{.TurnDeadlineMs}}" data-turn-limit="{{.TurnLimitMs}}" data-server-now="{{.ServerNowMs}}" style="--turn-frac: {{turnFrac .TurnLeftMs .TurnLimitMs}}"><span class="turn-secs">{{turnSecs .TurnLeftMs}}</span><span class="turn-bar" aria-hidden="true"></span></span>{{end}}</p>
 </div>
 
-<div class="me-seat{{if .Me.Danger}} is-danger{{end}}{{if .Me.IsActor}} is-actor{{end}}{{if .Me.Hit}} is-hit{{end}}">
+<div class="me-seat{{if .IAmEliminated}} is-out{{end}}{{if .IWon}} is-winner{{end}}{{if .Me.Danger}} is-danger{{end}}{{if .Me.IsActor}} is-actor{{end}}{{if .Me.Hit}} is-hit{{end}}">
 <span class="seat-av av-{{.Me.Seat}}" aria-hidden="true">{{if .Me.Name}}{{slice .Me.Name 0 1}}{{end}}</span>
 <div class="me-info">
 <span class="me-name">{{.Me.Name}}</span>
@@ -65,7 +88,7 @@
 </details>
 </div>
 
-<div class="me{{if .Me.Danger}} is-danger{{end}}{{if .Me.IsActor}} is-actor{{end}}">
+<div class="me zc-{{.Me.Seat}}{{if .Me.Danger}} is-danger{{end}}{{if .Me.IsActor}} is-actor{{end}}">
 {{if .Me.Vulnerable}}<p class="warn-last">No cantaste ULTIMA: te pueden acusar. Pulsa ULTIMA!</p>{{end}}
 {{if .TurnHint}}<p class="turn-hint">{{.TurnHint}}</p>{{end}}
 <div class="hand{{if .MyTurn}} is-turn{{end}}{{if $oot}} is-oot{{end}}" data-keep="hand" data-seat="{{.Me.Seat}}" style="--n: {{len .Hand}}" role="group" aria-label="Tu mano: {{len .Hand}} cartas">
@@ -155,3 +178,5 @@
 {{- end}}</svg>
 {{- end}}
 {{- end}}
+
+{{define "lift"}}<g class="lift zc-{{.seat}}{{if .win}} is-winner{{end}}"><path class="lift-shadow" d="{{.d}}"/><path class="lift-side" d="{{.d}}" transform="translate(0 0.03)"/><path class="lift-side" d="{{.d}}" transform="translate(0 0.015)"/><path class="lift-top" d="{{.d}}"/><path class="lift-rail" d="{{.r}}"/></g>{{end}}

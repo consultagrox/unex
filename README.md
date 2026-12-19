@@ -118,7 +118,75 @@ los intercambios de htmx por POST y por SSE:
   jugada de un bot, y se anuncia una sola vez al lector de pantalla
   (`#notice-live`, fuera de `#board`).
 - La mano se reacomoda con transiciones suaves (FLIP).
-- Respeta `prefers-reduced-motion` y nunca bloquea el scroll tactil.
+- Reparto al empezar (y en la revancha): las cartas salen del mazo una
+  vuelta por jugador, las tuyas se dan vuelta al llegar a la mano, los
+  dorsos van a cada rival y al final se descubre la primera del descarte.
+  Todo en ~1,2 s; si un bot juega antes, las cartas quedan en su sitio.
+- Rafaga al robar varias cartas: llegan una cada 65 ms, cada una con su
+  golpecito de papel (tono algo al azar) y, desde 3 cartas, un tono que sube
+  un semitono por carta. Al aterrizar la carta se pasa, gira y se asienta, y
+  tu contador sube de uno en uno.
+- Robo de un rival: los dorsos salen del mazo mas despacio (dentro de la
+  pausa del servidor, hasta ~260 ms por carta) y se apilan al lado de su
+  ficha, cada uno algo mas alto y torcido, con golpe de papel y tono que sube
+  un semitono por carta; su contador sube con cada carta y al final la pila
+  se recoge en su avatar con un remolino 3D.
+- Dramatismo en rafagas (tuyas o de un rival): cada carta inclina y sacude
+  la mesa en 3D, mas fuerte cuanto mas larga es la rafaga; un "+N" gigante
+  crece y pasa de amarillo a rojo; los dorsos del rival dan una vuelta de
+  campana 3D en el aire y la pila brilla cada vez mas. Desde 4 cartas, un
+  golpe grave final sacude la mesa y hace latir el avatar.
+- Robo que elimina (Piedad): la pila se ve entera, con el contador subiendo
+  hasta el limite, y la eliminacion llega como remate tras el golpe final:
+  el rotulo ELIMINADO, el aviso, su sonido y, si era el penultimo, el cartel
+  de fin esperan a la pila. Vale tambien si el eliminado eres tu. Efectos `carta` y `ficha` en `tools/sonidos/sintetizar.py`.
+- Ruleta de color: las cartas reveladas llegan una a una (170-420 ms entre
+  cada una, dentro de la pausa del servidor), tuyas o de un rival, y el
+  aviso "roba N hasta sacar ...", el rotulo "Robas N cartas" y la ultima
+  linea del historial esperan a la ultima carta para no adelantar el final.
+- Eliminado (rival o tu): la ficha tiembla con un brillo rojo creciente y
+  entonces cae un sello ELIMINADO con un golpe pesado (`sello`), la ficha
+  se rompe en trozos, la mesa salta y su sector se tine de rojo antes de
+  quedar gris. El aviso y su sonido llegan con el sello.
+- Turno: el sector de quien juega se eleva como una losa (cantos y sombra
+  debajo, borde amarillo) y su ficha sube con el.
+- Victoria: la losa del ganador se vuelve dorada, su ficha recibe un golpe
+  de oro, el tapete arde, aparece GANA ... (o GANASTE!) y estallan fuegos
+  artificiales (`estallido`); si ganaste tu, ademas confeti. El cartel
+  final espera a que termine la celebracion (~2.6 s).
+- Fin de partida: el cartel espera a que la carta ganadora aterrice.
+- Sala de espera: quien entra aparece con un pequeno rebote.
+- Mesa con zonas: el tapete ovalado se reparte en un sector por jugador
+  (tinte y franja del borde con su color, costuras entre sectores, pozo
+  central neutro). El sector se ilumina en su turno, late en rojo en
+  peligro y se apaga al quedar eliminado. Cada rival tiene en su sector un
+  taquito de dorsos que crece con sus cartas (hasta 12; el numero exacto va
+  en la ficha) y sus robos caen sobre el. Geometria en `internal/web/zones.go`.
+- Rafagas al estilo "puntuacion de cartas" (medido en un video de
+  referencia): las cartas salen cada vez mas rapido (~380 ms a ~110 ms
+  entre cada una en la pila de un rival; 210 a 70 ms en tu mano), cada una
+  con un roce de papel al despegar y, al aterrizar, una ficha que sube un
+  3.7 % de tono (2/3 de semitono) por carta; cada 5 cartas, un acento grave
+  (`mult`). Sobre cada carta salta una etiqueta "+k" que va de azul a rojo,
+  la carta da un salto con rebote y el contador de la ficha late; al final,
+  "+N" grande, golpe y, desde 6 cartas, un soplido de fuego (`fuego`). La
+  ruleta conserva el paso fijo (suspense). Sonidos en
+  `tools/sonidos/sintetizar.py` (`ficha`, `roce`, `mult`, `fuego`).
+- Tapete en remolino (WebGPU/WebGL2, shader TSL propio en `fx3d.js`):
+  pintura verde que gira despacio detras de la mesa y, con cada carta de
+  una rafaga, se acelera y se calienta hacia naranja y oro; luego se enfria.
+  Sin la capa (o con movimiento reducido), la mesa usa su degradado de
+  siempre.
+- Particulas (three.js 0.187.0, en `web/static/vendor/`, MIT): chispas del
+  color del jugador en cada carta de una rafaga, cada vez mas calientes;
+  estallido con doble onda en el golpe final; la ficha del eliminado se
+  rompe en trozos; confeti al ganar. Usa WebGPU y, si el navegador no lo
+  ofrece, WebGL2; sin ninguno, o con movimiento reducido, no hay particulas
+  y el resto de animaciones sigue igual. `fx.js` precarga la capa
+  (`fx3d.js` + three.js, ~3.9 MB sin comprimir, cacheado) al abrir la sala.
+- Con `prefers-reduced-motion` no hay vuelos ni sacudidas: lo nuevo (cartas
+  recibidas, tope del descarte, rival eliminado) aparece con un fundido
+  breve. Nunca bloquea el scroll tactil.
 
 ### Sonido y musica
 

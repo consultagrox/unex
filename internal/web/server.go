@@ -91,6 +91,26 @@ func templateFuncs() template.FuncMap {
 			return strconv.FormatFloat(min(max(float64(left)/float64(limit), 0), 1), 'f', 3, 64)
 		},
 		"sub": func(a, b int) int { return a - b },
+		// zonePath/zoneRail: sector de la mesa y arco del borde de un asiento
+		// (ranura de rival o -1 = yo) con n rivales (zones.go).
+		"zonePath": zonePath,
+		"zoneRail": zoneRail,
+		// dict: mapa con pares clave (texto), valor; para pasar varios datos
+		// a una subplantilla ({{template "lift" (dict "d" ... "seat" ...)}}).
+		"dict": func(kv ...any) (map[string]any, error) {
+			if len(kv)%2 != 0 {
+				return nil, errors.New("dict: numero impar de argumentos")
+			}
+			m := make(map[string]any, len(kv)/2)
+			for i := 0; i < len(kv); i += 2 {
+				k, ok := kv[i].(string)
+				if !ok {
+					return nil, errors.New("dict: la clave debe ser texto")
+				}
+				m[k] = kv[i+1]
+			}
+			return m, nil
+		},
 		"seq": func(n int) []int {
 			if n < 0 {
 				n = 0

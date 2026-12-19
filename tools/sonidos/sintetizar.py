@@ -245,8 +245,89 @@ def s_empieza():
     return at(0.85, (0, sw), (0.22, chord * 0.5))
 
 
+# --- Rafaga de cartas: una muestra por carta, el cliente varia el tono -------
+
+
+def s_carta():
+    """Una carta entra en la mano: golpecito grave de papel, muy corto (~35 ms
+    de cola) para poder encadenar uno cada ~55 ms sin empastarse."""
+    n = noise(0.07)
+    thump = lowp(n, 260) * expdecay(len(n), 0.012) * 3.0
+    body = tone((150, 95), 0.07, tau=0.014) * 0.7
+    paper = band(n, 700, 3200) * expdecay(len(n), 0.006) * 0.35
+    return at(0.075, (0, thump), (0, body), (0.001, paper))
+
+
+def s_ficha():
+    """Escalada (medida en un juego de cartas de referencia: ~280 Hz con
+    tercer armonico y un brillo metalico ~15.5x que se apaga enseguida, cola
+    ~350 ms). El cliente la sube un 3.7 % por carta (2/3 de semitono)."""
+    f0 = 280.0
+    t = t_of(0.4)
+    ph = 2 * np.pi * f0 * t
+    body = (np.sin(ph) + 0.5 * np.sin(3 * ph) * expdecay(len(t), 0.07)) * expdecay(len(t), 0.13)
+    shine = np.sin(15.5 * ph) * expdecay(len(t), 0.025) * 0.28
+    att = np.minimum(1, np.arange(len(t)) / (SR * 0.0015))
+    tick = band(noise(0.012), 3000, 9000) * expdecay(int(SR * 0.012), 0.002) * 0.3
+    return at(0.4, (0, (body + shine) * att), (0, tick))
+
+
+def s_roce():
+    """La carta sale del mazo: roce agudo de papel (~7 kHz, 40 ms)."""
+    n = noise(0.045)
+    x = sweep_band(n, 4800, 8500, q=1.4, steps=8)
+    e = np.minimum(1, np.arange(len(n)) / (SR * 0.004)) * expdecay(len(n), 0.011)
+    return x * e
+
+
+def s_mult():
+    """Acento cada 5 cartas: tono mas grave y brillante (~237 Hz con parcial
+    2.5x), como el aviso de multiplicador; marca los hitos de la rafaga."""
+    f0 = 237.0
+    t = t_of(0.45)
+    ph = 2 * np.pi * f0 * t
+    x = (np.sin(ph) + 0.7 * np.sin(2.5 * ph) * expdecay(len(t), 0.09) + 0.25 * np.sin(5 * ph) * expdecay(len(t), 0.04))
+    x = x * expdecay(len(t), 0.16) * np.minimum(1, np.arange(len(t)) / (SR * 0.002))
+    thump = lowp(noise(0.06), 200) * expdecay(int(SR * 0.06), 0.015) * 2.0
+    return at(0.45, (0, x), (0, thump))
+
+
+def s_fuego():
+    """Rafaga larga al rojo: soplido de fuego que sube y estalla (~0.8 s)."""
+    n = noise(0.8)
+    x = sweep_band(n, 220, 3200, q=1.6, steps=32)
+    t = t_of(0.8)
+    e = np.minimum(1, t / 0.35) ** 2 * np.exp(-np.maximum(0, t - 0.35) / 0.16)
+    crack = band(noise(0.8), 1500, 6000) * (RNG.uniform(0, 1, len(t)) > 0.997) * 4.0
+    return lowp(x * e + crack * e, 7000)
+
+
+def s_estallido():
+    """Fuego artificial de victoria: estampido grave y una cola de chispas
+    crepitando que se apaga (~1.2 s)."""
+    total = 1.2
+    t = t_of(total)
+    boom = lowp(noise(0.3), 160) * expdecay(int(SR * 0.3), 0.07) * 3.0
+    sub = tone((90, 45), 0.35, tau=0.1) * 0.9
+    dens = 0.004 * np.exp(-t / 0.35)
+    clicks = (RNG.uniform(0, 1, len(t)) < dens).astype(float) * RNG.uniform(0.3, 1, len(t))
+    crackle = band(clicks, 1800, 7500) * 3.5 * np.exp(-t / 0.45)
+    hiss = band(noise(total), 3000, 9000) * np.exp(-t / 0.25) * 0.12
+    return at(total, (0, boom), (0, sub), (0.04, crackle), (0.02, hiss))
+
+
+def s_sello():
+    """Eliminado: golpe de sello pesado (grave que cae, madera y temblor)."""
+    total = 0.5
+    thud = tone((70, 38), total, tau=0.11) * 1.0
+    knock = band(noise(0.08), 250, 1300) * expdecay(int(SR * 0.08), 0.02) * 1.4
+    slap = band(noise(0.03), 1500, 5000) * expdecay(int(SR * 0.03), 0.006) * 0.5
+    rattle = band(noise(0.25), 120, 500) * expdecay(int(SR * 0.25), 0.06) * 0.5
+    return at(total, (0, thud), (0, knock), (0, slap), (0.015, rattle))
+
+
 # Pico por efecto en dBFS (por defecto -3): los de menu, mas bajos.
-PICO = {"clic": -14.0, "opcion": -11.0, "entra": -7.0, "sale": -8.0, "empieza": -4.0}
+PICO = {"clic": -14.0, "opcion": -11.0, "entra": -7.0, "sale": -8.0, "empieza": -4.0, "carta": -7.0, "ficha": -11.0, "roce": -16.0, "mult": -9.0, "fuego": -8.0, "estallido": -6.0, "sello": -4.0}
 
 EFECTOS = {
     "jugar": s_jugar, "robar": s_robar, "turno": s_turno, "especial": s_especial,
@@ -254,7 +335,9 @@ EFECTOS = {
     "tiempo": s_tiempo, "precoz": s_precoz, "eliminado": s_eliminado,
     "victoria": s_victoria, "fin": s_fin,
     "clic": s_clic, "opcion": s_opcion, "entra": s_entra, "sale": s_sale,
-    "empieza": s_empieza,
+    "empieza": s_empieza, "carta": s_carta, "ficha": s_ficha,
+    "roce": s_roce, "mult": s_mult, "fuego": s_fuego,
+    "estallido": s_estallido, "sello": s_sello,
 }
 
 
