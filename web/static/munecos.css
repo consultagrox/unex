@@ -1,0 +1,130 @@
+/* Munecos de la mesa (munecos.js). La capa va dentro de .felt, encima del
+   tapete y debajo de asientos, pozo e indicadores (todos con z-index >= 1
+   y despues en el DOM), asi nunca tapa nada que haga falta para jugar. */
+.munecos {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+.mn {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  will-change: transform;
+}
+.mn-fig { position: absolute; }
+.mn-fig svg { display: block; overflow: visible; pointer-events: none; }
+/* Solo el cuerpo pintado recibe toques: el resto del cuadro deja pasar los clics. */
+.mn-fig .hit { pointer-events: visiblePainted; cursor: grab; touch-action: none; }
+.mn-fig .hit:active { cursor: grabbing; }
+.mn .orbit { transform-box: view-box; animation: mn-orbit 4s linear infinite; }
+@keyframes mn-orbit { to { transform: rotate(360deg); } }
+.mn .drip { animation: mn-drip 1.6s ease-in infinite; }
+.mn .drip.late { animation-delay: .8s; }
+@keyframes mn-drip { 0% { transform: translateY(0); opacity: 0; } 15% { opacity: 1; } 100% { transform: translateY(14px); opacity: 0; } }
+.mn .blip { animation: mn-blip 1.1s steps(2) infinite; }
+@keyframes mn-blip { 50% { fill: #69db7c; } }
+
+/* Globo de texto y nombre (el nombre solo al pasar el mouse; el propio dice "vos"). */
+.munecos-talk {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+.mn-bub, .mn-tag, .mn-mark {
+  position: absolute;
+  left: 0;
+  top: 0;
+  white-space: nowrap;
+  pointer-events: none;
+  font-weight: 800;
+  line-height: 1.15;
+}
+.mn-tag { translate: -50% 0; }
+.mn-bub {
+  max-width: 220px;
+  padding: .32em .6em;
+  border-radius: .9em;
+  background: #fffdf5;
+  color: #1d1630;
+  font-size: 12px;
+  white-space: normal;
+  width: max-content;
+  text-align: center;
+  box-shadow: 0 2px 0 rgb(0 0 0 / .25), 0 4px 10px rgb(0 0 0 / .25);
+  opacity: 0;
+  transition: opacity .18s ease;
+}
+.mn-bub::after {
+  content: "";
+  position: absolute;
+  left: calc(50% - 5px);
+  bottom: -5px;
+  border: 5px solid transparent;
+  border-bottom: 0;
+  border-top-color: #fffdf5;
+}
+.mn-bub.on { opacity: 1; }
+.mn-bub.is-big { font-size: 16px; background: #ffd43b; letter-spacing: .03em; }
+.mn-bub.is-big::after { border-top-color: #ffd43b; }
+.mn-tag {
+  top: 4px;
+  padding: .1em .45em;
+  border-radius: .6em;
+  background: rgb(0 0 0 / .55);
+  color: #fff;
+  font-size: 10px;
+  opacity: 0;
+  transition: opacity .2s ease;
+}
+.mn.is-hover .mn-tag { opacity: 1; }
+.mn.is-me .mn-tag { animation: mn-tag-me 6s ease both; }
+@keyframes mn-tag-me { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }
+
+/* Turno: flechita que rebota sobre la cabeza del muneco de quien juega. */
+.mn-mark {
+  margin: -10px 0 0 -6px;
+  width: 12px;
+  height: 10px;
+  background: var(--turn, #ffd43b);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+  opacity: 0;
+  pointer-events: none;
+}
+.mn-mark.on { opacity: 1; animation: mn-mark .7s ease-in-out infinite alternate; }
+@keyframes mn-mark { to { translate: 0 -6px; } }
+
+/* Dorsos que vuelan (mismos colores que el dorso de la mesa). */
+.mn-card {
+  position: absolute;
+  left: -6px;
+  top: -9px;
+  width: 12px;
+  height: 18px;
+  border: 1.5px solid #fff;
+  border-radius: 3px;
+  background:
+    linear-gradient(125deg, transparent 40%, #ab76ff 40% 60%, transparent 60%),
+    radial-gradient(ellipse, #603ec6, #150b44);
+  box-shadow: 0 1px 3px rgb(0 0 0 / .4);
+  pointer-events: none;
+  z-index: 9999;
+}
+.mn-z {
+  position: absolute;
+  left: 0;
+  top: 0;
+  color: #fff;
+  font: 900 14px/1 system-ui, sans-serif;
+  text-shadow: 0 1px 2px rgb(0 0 0 / .5);
+  pointer-events: none;
+  z-index: 9999;
+}
+@media (max-width: 599px) {
+  .mn-bub { font-size: 11px; max-width: 150px; }
+  .mn-bub.is-big { font-size: 14px; }
+}

@@ -53,7 +53,7 @@
 <p class="turn{{if .Me.IsActor}} is-mine{{end}}" role="status">{{if .Finished}}Partida terminada{{else if .Me.IsActor}}<strong>Tu turno</strong>{{if .ChooseColor}}: elige color{{else if .RouletteChoose}}: ruleta{{else if .ChooseSwap}}: elige jugador{{end}}{{else}}Turno de <strong>{{.ActorName}}</strong>{{end}}{{if and .TurnTimerOn (not .Finished)}} <span class="turn-timer{{if le .TurnLeftMs 10000}} is-low{{end}}" role="timer" aria-label="Segundos para decidir" data-turn-left="{{.TurnLeftMs}}" data-turn-ms="{{.TurnMs}}" data-turn-deadline="{{.TurnDeadlineMs}}" data-server-now="{{.ServerNowMs}}">{{template "hourglass"}}<span class="tt-num">{{.TurnSecText}}</span><span class="tt-bar" aria-hidden="true"><span class="tt-fill"></span></span></span>{{end}}</p>
 </div>
 
-{{if not .Spectator}}<div id="me-seat" class="me-seat{{if .IAmEliminated}} is-out{{end}}{{if .IWon}} is-winner{{end}}{{if .Me.Danger}} is-danger{{end}}{{if .Me.IsActor}} is-actor{{end}}">
+{{if not .Spectator}}<div id="me-seat" class="me-seat{{if .IAmEliminated}} is-out{{end}}{{if .IWon}} is-winner{{end}}{{if .Me.Danger}} is-danger{{end}}{{if .Me.IsActor}} is-actor{{end}}" data-seat="{{.Me.Seat}}">
 <span class="seat-av av-{{.Me.Seat}}{{with .Me.Av.Color}} avc-{{.}}{{end}}" aria-hidden="true">{{template "avtxt" .Me}}</span>
 <div class="me-info">
 <span class="me-name">{{.Me.Name}}</span>
