@@ -119,9 +119,13 @@ en segundo plano, parpadea el titulo.
 
 ### Sonido
 
-Web Audio reproduce las tres pistas y los 25 efectos locales de edu-avalancha.
-La portada y la sala usan sala.mp3. Al empezar suena mesa.mp3 y durante el
-ultimo minuto, urgente.mp3. En los ultimos cinco segundos de tu turno
+Web Audio reproduce la musica y los 25 efectos locales de edu-avalancha.
+Cada pantalla tiene sus pistas y al entrar suena una distinta de la ultima
+(se recuerda en el navegador): la portada tiene su tema propio
+(portada_b), la sala de espera alterna sala y sala_b, la mesa rota entre
+mesa, mesa_d, mesa_f y mesa_g, y el ultimo minuto entre urgente y
+urgente_b. Los efectos y la musica se generaron con los scripts de
+tools/sonidos (sintesis por codigo y ACE-Step). En los ultimos cinco segundos de tu turno
 la musica acelera y suena un tic por segundo. Se conserva el aviso de chat
 sintetizado de UNOX. Los efectos de robo y fin se sincronizan con la mesa.
 
