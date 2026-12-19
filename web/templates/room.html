@@ -10,7 +10,7 @@
 <title>UNOX - Sala {{.RoomCode}}</title>
 <link rel="stylesheet" href="/static/app.css?v=17">
 <link rel="stylesheet" href="/static/mesa.css?v=1">
-<link rel="stylesheet" href="/static/munecos.css?v=1">
+<link rel="stylesheet" href="/static/munecos.css?v=2">
 <script src="/static/htmx.min.js"></script>
 <script src="/static/sse.js"></script>
 <script src="/static/app.js?v=14" defer></script>
@@ -19,7 +19,7 @@
 <script src="/static/sound.js?v=22" defer></script>
 <script src="/static/live.js?v=15" defer></script>
 <script src="/static/help.js?v=14" defer></script>
-<script src="/static/munecos.js?v=1" defer></script>
+<script src="/static/munecos.js?v=2" defer></script>
 </head>
 <body class="page-room" hx-ext="sse" sse-connect="/r/{{.RoomCode}}/events">
 <header class="topbar">
@@ -34,6 +34,7 @@
 <main id="board" sse-swap="board">
 {{template "board" .Board}}
 </main>
+<div id="muneco-feed" sse-swap="muneco" hx-swap="none" hidden></div>
 {{template "chat" .}}
 {{template "roommenu" .}}
 {{template "help" .Help}}

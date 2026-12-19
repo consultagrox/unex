@@ -145,6 +145,7 @@ Cookie `avs` HttpOnly, SameSite=Lax, Path=/, token aleatorio 32 bytes
 | POST `/r/{code}/accuse` | `target` | jugador | fragmento `board` |
 | POST `/r/{code}/chat` | `text` | jugador | 204 (el mensaje llega por SSE) o `flash` |
 | POST `/r/{code}/avatar` | `icon`, `color` | jugador | v6: 204 (el cambio llega por SSE) o `flash` |
+| POST `/r/{code}/muneco` | `a`, `s`, `p`, `r`, `c` | jugador | 204 (llega a todos por SSE, evento `muneco`) o 400 |
 | GET `/static/*` | | todos | embebidos |
 
 Errores de accion: HTTP 200 con `HX-Retarget: #flash` y `HX-Reswap: innerHTML`,
@@ -641,21 +642,50 @@ juego comercial) y sin cambiar el stack.
 - Estilos en app.css, seccion "v13" al final.
 
 ## Munecos de la mesa
-- web/static/munecos.js y munecos.css, cargados por room.html. Todo es del
-  lado del cliente: el servidor no cambia, salvo `data-seat` en `#me-seat`.
+- web/static/munecos.js y munecos.css, cargados por room.html; el relevo en
+  vivo esta en internal/web/munecos.go.
 - Capas dentro de `.felt`: `.munecos` (z-index 1, justo despues del SVG
   de la mesa, debajo de asientos, pozo e indicadores) y `.munecos-talk`
   (z-index 3: globos y flecha de turno, debajo del historial y los avisos).
   Un MutationObserver sobre `#board` las vuelve a colgar del `.felt` nuevo
   despues de cada swap (htmx o SSE); el estado vive en el script.
-- Paseo: elipse con centro y semiejes del `.table-svg` (R = 0.72 del borde).
-  Profundidad por la altura: arriba mas chicos y detras.
+- Todos ven lo mismo, sin que el servidor guarde nada:
+  - Coordenadas de mesa: cada pantalla ve la mesa girada (uno mismo abajo),
+    asi que las posiciones son `phi = k + f`: el asiento k (en orden de
+    asiento) mas la fraccion f del camino al siguiente, y `rho`, la
+    distancia al centro (1 = sobre el paseo). Cada cliente mide el angulo de
+    cada asiento en su pantalla e interpola.
+  - Reloj comun: cada evento SSE "muneco" trae `t`, la hora del servidor en
+    ms; el cliente se queda con el mayor `t - Date.now()` como desfase.
+  - Paseo: funcion pura de la hora del servidor, la partida (`data-game`) y
+    el asiento: ciclos de 14 a 20 s, camina el 70% y se para el resto,
+    vuelta completa en unos 75 s. No viaja ninguna posicion.
+  - Azar con semilla: reacciones al historial (partida + seq), charlas
+    (tramos de 9 s de la hora del servidor), toques (asiento + `t`), etc.
+    Las anclas (quedar tirado, aplaudir, aterrizar) frenan el paseo y lo
+    retoman con una transicion.
+  - Acciones de los jugadores: `POST /r/{code}/muneco` (solo miembros; en
+    la sala de espera se ignora) con `a` = tap | tickle | grab | move | drop,
+    `s` asiento del muneco, `p` phi en [0, 12], `r` rho en [0, 3] y `c` id
+    de la pestana ([a-z0-9]{1,16}). Cupo por jugador: 30 seguidos, uno cada
+    50 ms. El servidor agrega `t`, `n` (nombre) y `b` (asiento de quien lo
+    hizo) y lo reparte a todas las conexiones de la sala (toyHub, sin
+    bloquear: si una conexion no da abasto se descarta). Al conectar, el SSE
+    manda `{"a":"clock"}` y los "drop" de los ultimos 25 s.
+  - Toque y cosquillas se animan al llegar el eco (a la vez en todas las
+    pantallas; si el POST falla, solo localmente). Al arrastrar se manda
+    grab, move cada 100 ms y drop; los demas ignoran el eco de su propia
+    pestana. Si un muneco queda 3 s levantado sin noticias, cae solo.
+  - En la pagina, `#muneco-feed` (sse-swap="muneco") recibe los mensajes;
+    el script los toma en `htmx:sseBeforeMessage` y cancela el swap.
+- Profundidad por la altura: arriba mas chicos y detras.
 - Datos que lee (solo publicos): nombre, `.opp-count` / `.me-count`, clases
   is-actor, is-out, is-winner, is-danger, `.bot-ico`, color de `.seat-av`,
-  `#felt-ring` (sentido) y `.log-list li[data-seq][data-event][data-player]`.
+  `data-seat` de cada asiento y `.log-list li[data-seq][data-event][data-player]`.
   Reacciona solo a entradas con seq mayor que la ultima vista (al entrar no
   repite el historial). `data-game` distinto reinicia los munecos.
 - Tamano 0-9 por cartas en mano (umbrales 3, 5, 7, 9, 11, 14, 17, 21, 26).
   Apariencia estable por hash del nombre; los bots llevan antena.
 - Preferencia en localStorage `unox-munecos` ('0' oculta). Movimiento
-  reducido: sin bucle ni proyectiles. Textos con escapes \uXXXX (ASCII).
+  reducido: sin bucle ni proyectiles, quietos frente a su asiento. Textos
+  con escapes \uXXXX (ASCII).
