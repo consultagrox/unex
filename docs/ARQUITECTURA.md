@@ -585,7 +585,8 @@ juego comercial) y sin cambiar el stack.
 - Extremo: la clase `.deck-dark` (en `.table` con modo no_mercy, en la
   tarjeta de Extremo del inicio, en las entradas de ayuda solo de Extremo y
   en `#fly-layer`, que anim.js marca segun el tablero) cambia a marco negro,
-  colores profundos, grano por gradientes y medallon con contorno.
+  colores profundos, rafagas de nieve por gradientes y aro de hielo azulado
+  (v12).
 - Emblemas (cards.html, plantilla `icon`): los robos y la ruleta son
   montones de minicartas `.mc` (canto blanco); `.mc-k` toma el color de la
   carta, los comodines usan `ic-red`... La cara de Reversa toma 4/8 usa su
@@ -598,3 +599,20 @@ juego comercial) y sin cambiar el stack.
   `themepick` (board.html) dibuja el selector y `.table.theme-*` cambia el
   pano. El tablero lleva `data-theme`: anim.js no descarta un board de la
   misma version de partida si cambio el diseno.
+
+## v12: cartas "Cumbre"
+
+- Solo CSS (app.css seccion 5); cards.html, view y motor sin cambios.
+- `--peaks` y `--peaks-night` (en `:root`) son la cordillera nevada como SVG
+  en data URI: dos cadenas en negro translucido (oscurecen el color del
+  campo sin depender de el) con cumbres blancas, y la version nocturna con
+  colores fijos para comodines y dorso. Van al pie del campo con
+  `100% 40%` (el SVG usa `preserveAspectRatio='none'`).
+- El campo de `.card` apila: bruma de nieve al pie, la cordillera, tres
+  capas de copos (radial-gradient con tamanos coprimos para que no se vea
+  una grilla), el sombreado radial y el cielo (degrade del color).
+- `.cf-mid::after` es el cristal facetado: `conic-gradient` de 6 sectores
+  de 60 grados (uno por cara del hexagono) sobre `--kd`, con un destello.
+- `.c-wild`: noche con estrellas, cuatro elipses de aurora (una por color)
+  y `--peaks-night`. Extremo (`.deck-dark`): rafagas en diagonal
+  (`repeating-linear-gradient`) y `--edge` como degrade de hielo.
