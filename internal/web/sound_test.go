@@ -35,3 +35,36 @@ func TestSoundAssetsAndControls(t *testing.T) {
 		}
 	}
 }
+
+// Musica por pantalla: sound.js rota entre varias pistas (var PISTAS) y
+// cada una existe. La portada tiene su propia musica.
+func TestMusicPlaylists(t *testing.T) {
+	e := newEnv(t)
+	a := e.newClient()
+	js := a.get("/static/sound.js").body
+	i := strings.Index(js, "var PISTAS = {")
+	if i < 0 {
+		t.Fatal("sound.js sin var PISTAS")
+	}
+	block := js[i : i+strings.Index(js[i:], "};")]
+	want := map[string]int{"portada": 1, "sala": 2, "mesa": 4, "urgente": 2}
+	for kind, min := range want {
+		k := strings.Index(block, kind+":")
+		if k < 0 {
+			t.Errorf("sin pistas de %s", kind)
+			continue
+		}
+		line := block[k : k+strings.Index(block[k:], "]")]
+		names := strings.Split(line[strings.Index(line, "[")+1:], ",")
+		if len(names) < min {
+			t.Errorf("%s: %d pistas, quiero al menos %d", kind, len(names), min)
+		}
+		for _, n := range names {
+			n = strings.Trim(strings.TrimSpace(n), "'")
+			r := a.get("/static/audio/" + n + ".mp3")
+			if r.status != 200 || r.header.Get("Content-Type") != "audio/mpeg" || len(r.body) < 100000 {
+				t.Errorf("%s: pista %q no servida (%d, %d bytes)", kind, n, r.status, len(r.body))
+			}
+		}
+	}
+}

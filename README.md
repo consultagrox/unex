@@ -233,13 +233,17 @@ musica y efectos, que se recuerdan en el navegador. Nada suena hasta el
 primer click o tecla (regla de los navegadores) y todo se pausa con la
 pestana oculta.
 
-- Musica de fondo en bucle sin corte: funk en la sala de espera y drum and
-  bass en la mesa. En el ultimo minuto de la partida cambia a una pista de
-  cuenta atras mas frenetica, y en tus ultimos 5 s de turno se acelera un
-  8 %. Se apaga en la pantalla final.
+- Musica de fondo en bucle sin corte: funk y big beat en la portada, funk
+  en la sala de espera y drum and bass en la mesa. En el ultimo minuto de
+  la partida cambia a una pista de cuenta atras mas frenetica, y en tus
+  ultimos 5 s de turno se acelera un 8 %. Se apaga en la pantalla final.
+  Cada pantalla tiene varias pistas (`PISTAS` en `sound.js`: 1 de portada,
+  2 de sala, 4 de mesa, 2 de ultimo minuto); al entrar suena una distinta
+  de la ultima que sono ahi.
   Generada con ACE-Step 1.5 XL (licencia MIT) en una RTX 3080 Ti
-  (`tools/sonidos/gen_musica.py`), recortada en bucle y normalizada a
-  -20 LUFS (`tools/sonidos/codificar.sh`).
+  (`tools/sonidos/gen_musica.py`, `gen_mas_musica.py`; `prueba_modelos.py`
+  compara XL turbo y XL sft), recortada en bucle y normalizada a -20 LUFS
+  (`tools/sonidos/codificar.sh`).
 - Efectos sintetizados por codigo, sin muestras de terceros
   (`tools/sonidos/sintetizar.py`): jugar, robar, empieza tu turno, evento
   especial, te afecta, robas el acumulado, ULTIMA, tic en los ultimos 5 s

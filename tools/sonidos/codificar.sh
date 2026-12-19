@@ -17,6 +17,7 @@ sfx=$1; shift
 out=$(eval echo "\${$#}")
 mkdir -p "$out"
 for w in "$sfx"/*.wav; do
+  [ -e "$w" ] || continue # carpeta sin efectos: solo musica
   n=$(basename "$w" .wav)
   ffmpeg -loglevel error -y -i "$w" -ac 1 -ar 44100 -c:a libmp3lame -b:a 96k "$out/$n.mp3"
 done
