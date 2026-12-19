@@ -12,10 +12,18 @@ func TestSoundAssetsAndControls(t *testing.T) {
 	e := newEnv(t)
 	a := e.newClient()
 	for _, n := range []string{"jugar", "robar", "turno", "especial", "golpe", "acumulado", "ultima", "tic",
-		"tiempo", "precoz", "eliminado", "victoria", "fin", "sala", "mesa", "urgente", "clic", "opcion", "entra", "sale", "empieza", "carta", "ficha", "roce", "mult", "fuego", "estallido", "sello"} {
+		"tiempo", "precoz", "eliminado", "victoria", "fin", "sala", "mesa", "urgente", "clic",
+		"portada_b", "sala_b", "mesa_d", "mesa_f", "mesa_g", "urgente_b", "opcion", "entra", "sale", "empieza", "carta", "ficha", "roce", "mult", "fuego", "estallido", "sello"} {
 		r := a.get("/static/audio/" + n + ".mp3")
 		if r.status != 200 || r.header.Get("Content-Type") != "audio/mpeg" || len(r.body) < 1000 {
 			t.Errorf("%s: status %d tipo %q %d bytes", n, r.status, r.header.Get("Content-Type"), len(r.body))
+		}
+	}
+	// Cada pantalla rota entre sus pistas (PISTAS en sound.js).
+	js := a.get("/static/sound.js").body
+	for _, want := range []string{"portada: ['portada_b']", "sala: ['sala', 'sala_b']", "mesa: ['mesa', 'mesa_d', 'mesa_f', 'mesa_g']", "urgente: ['urgente', 'urgente_b']"} {
+		if !strings.Contains(js, want) {
+			t.Errorf("sound.js sin %q", want)
 		}
 	}
 	code := a.createRoomWith(map[string][]string{"name": {"Ana"}})

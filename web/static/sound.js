@@ -9,6 +9,9 @@
 //
 // Se usan las secuencias publicas del historial para evitar repetir
 // sonidos al recibir el eco SSE o cambiar el tema de la mesa.
+//
+// Musica: cada pantalla (portada, sala, mesa, ultimo minuto) tiene varias
+// pistas (PISTAS) y al entrar en ella suena una distinta de la ultima.
 (function () {
   'use strict';
 
@@ -26,7 +29,7 @@
   var musicGain = null;
   var sfxGain = null;
   var buffers = {};
-  var music = { want: '', name: '', src: null, gain: null };
+  var music = { kind: '', want: '', name: '', src: null, gain: null };
 
   // La navegacion a una sala nueva recarga el documento. Si ya hubo un
   // gesto en la portada, reanudar cuando el navegador lo permita.
@@ -160,8 +163,36 @@
     }, function () { if (music.name === want) music.name = ''; });
   }
 
-  function setMusic(name) {
-    music.want = name;
+  // Pistas por pantalla (de la rama edu-avalancha). Al entrar en una
+  // pantalla suena una al azar, distinta de la ultima que sono ahi (tambien
+  // entre visitas: se recuerda en localStorage).
+  var PISTAS = {
+    portada: ['portada_b'],
+    sala: ['sala', 'sala_b'],
+    mesa: ['mesa', 'mesa_d', 'mesa_f', 'mesa_g'],
+    urgente: ['urgente', 'urgente_b']
+  };
+  var PISTAS_KEY = 'av-pistas';
+  var ultima = {};
+  try { ultima = JSON.parse(localStorage.getItem(PISTAS_KEY) || '{}') || {}; } catch (e) { ultima = {}; }
+
+  function pickTrack(kind) {
+    var list = PISTAS[kind] || [kind];
+    var opts = list.filter(function (n) { return n !== ultima[kind]; });
+    if (!opts.length) { opts = list; }
+    var name = opts[Math.floor(Math.random() * opts.length)];
+    ultima[kind] = name;
+    try { localStorage.setItem(PISTAS_KEY, JSON.stringify(ultima)); } catch (e) { /* modo privado */ }
+    return name;
+  }
+
+  // setMusic(pantalla): 'portada' | 'sala' | 'mesa' | 'urgente' | '' (nada).
+  // Mientras no cambie la pantalla sigue la misma pista.
+  function setMusic(kind) {
+    if (kind !== music.kind) {
+      music.kind = kind;
+      music.want = kind ? pickTrack(kind) : '';
+    }
     applyMusic();
   }
 
@@ -236,9 +267,9 @@
     var last = prev;
     prev = cur;
 
-    // Musica segun la pantalla: sala de espera, mesa o fin.
+    // Musica segun la pantalla: portada, sala de espera, mesa o fin.
     if (!cur.table) {
-      setMusic('sala');
+      setMusic(document.getElementById('board') ? 'sala' : 'portada');
     } else if (cur.phase === 'finished') {
       setMusic('');
     } else {
