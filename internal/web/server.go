@@ -64,8 +64,9 @@ var requiredTemplates = []string{"home", "room", "board", "lobby", "table", "fla
 //	             n se limita a 0..200)
 func templateFuncs() template.FuncMap {
 	return template.FuncMap{
-		"add": func(a, b int) int { return a + b },
-		"sub": func(a, b int) int { return a - b },
+		"tableZones": tableZones,
+		"add":        func(a, b int) int { return a + b },
+		"sub":        func(a, b int) int { return a - b },
 		"seq": func(n int) []int {
 			if n < 0 {
 				n = 0

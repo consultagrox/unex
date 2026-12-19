@@ -14,6 +14,18 @@
 </div>
 
 <div class="felt n-{{len .Opponents}}{{if gt (len .Opponents) 5}} is-crowd{{end}} cur-{{.CurrentColor}}">
+<svg class="table-svg" viewBox="-1.06 -1.06 2.12 2.12" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+<defs><radialGradient id="tbl-shadow-g"><stop offset="0.9" stop-color="#000" stop-opacity="0.35"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient></defs>
+<ellipse class="tbl-shadow" cx="0" cy="0.02" rx="1.07" ry="1.07" fill="url(#tbl-shadow-g)"/>
+<ellipse class="tbl-cloth" cx="0" cy="0" rx="1" ry="1"/>
+<ellipse class="tbl-pot" cx="0" cy="0" rx="0.47" ry="0.47"/>
+<ellipse class="tbl-rail" cx="0" cy="0" rx="1" ry="1"/>
+<g class="zone-wide">{{template "zones" (tableZones .Opponents .Me .Spectator false)}}</g>
+<g class="zone-phone">{{template "zones" (tableZones .Opponents .Me .Spectator true)}}</g>
+</svg>
+<ul class="zones" aria-hidden="true">
+{{range $i, $o := .Opponents}}<li class="zone slot-{{$i}}" data-seat="{{.Seat}}"{{with .Pos}} style="--zx: {{.DCos}}; --zy: {{.DSin}}; --px: {{.MCos}}; --py: {{.MSin}}"{{end}}><span class="opp-stack">{{if not .Eliminated}}{{range $k := seq .CardCount}}{{if lt $k 12}}<span class="stack-card"></span>{{end}}{{end}}{{end}}</span></li>
+{{end}}</ul>
 <div id="felt-ring" class="felt-ring {{if lt .Direction 0}}dir-ccw{{else}}dir-cw{{end}}" aria-hidden="true"></div>
 
 <ul class="opps" aria-label="Rivales">
@@ -22,7 +34,7 @@
 <span class="seat-av av-{{.Seat}}{{with .Av.Color}} avc-{{.}}{{end}}" aria-hidden="true">{{if and .IsBot (gt (len .Name) 4)}}{{slice .Name 4 5}}{{else}}{{template "avtxt" .}}{{end}}{{if .IsBot}}{{template "boticon"}}{{end}}</span>
 {{if not .Eliminated}}<span class="backs" aria-hidden="true">{{range $k := seq .CardCount}}{{if lt $k 5}}<span class="back-mini"></span>{{end}}{{end}}</span><span class="opp-count" aria-label="{{.CardCount}} carta{{if ne .CardCount 1}}s{{end}}">{{.CardCount}}</span>{{end}}
 </div>
-<div class="opp-head"><span class="opp-name">{{.Name}}</span>{{if .IsBot}}<span class="sr-only"> (bot)</span>{{end}}</div>
+<div class="opp-head"><span class="opp-name" title="{{.Name}}">{{.Name}}</span>{{if .IsBot}}<span class="sr-only"> (bot)</span>{{end}}</div>
 {{if .Eliminated}}<div class="opp-state">ELIMINADO</div>
 {{else if gt $.MercyLimit 0}}<div class="mercy" style="--c: {{.CardCount}}; --max: {{$.MercyLimit}}" aria-hidden="true"><span></span></div>
 {{end}}<div class="opp-badges">{{if .IsWinner}}<span class="tag tag-win">gano</span>{{end}}{{if .IsActor}}<span class="tag tag-turn">juega</span>{{end}}{{if .CalledLast}}<span class="tag tag-last">ULTIMA</span>{{end}}{{if .Danger}}<span class="tag tag-danger">peligro</span>{{end}}</div>
@@ -41,7 +53,7 @@
 <p class="turn{{if .Me.IsActor}} is-mine{{end}}" role="status">{{if .Finished}}Partida terminada{{else if .Me.IsActor}}<strong>Tu turno</strong>{{if .ChooseColor}}: elige color{{else if .RouletteChoose}}: ruleta{{else if .ChooseSwap}}: elige jugador{{end}}{{else}}Turno de <strong>{{.ActorName}}</strong>{{end}}{{if and .TurnTimerOn (not .Finished)}} <span class="turn-timer{{if le .TurnLeftMs 10000}} is-low{{end}}" role="timer" aria-label="Segundos para decidir" data-turn-left="{{.TurnLeftMs}}" data-turn-ms="{{.TurnMs}}" data-turn-deadline="{{.TurnDeadlineMs}}" data-server-now="{{.ServerNowMs}}">{{template "hourglass"}}<span class="tt-num">{{.TurnSecText}}</span><span class="tt-bar" aria-hidden="true"><span class="tt-fill"></span></span></span>{{end}}</p>
 </div>
 
-{{if not .Spectator}}<div id="me-seat" class="me-seat{{if .Me.Danger}} is-danger{{end}}{{if .Me.IsActor}} is-actor{{end}}">
+{{if not .Spectator}}<div id="me-seat" class="me-seat{{if .IAmEliminated}} is-out{{end}}{{if .IWon}} is-winner{{end}}{{if .Me.Danger}} is-danger{{end}}{{if .Me.IsActor}} is-actor{{end}}">
 <span class="seat-av av-{{.Me.Seat}}{{with .Me.Av.Color}} avc-{{.}}{{end}}" aria-hidden="true">{{template "avtxt" .Me}}</span>
 <div class="me-info">
 <span class="me-name">{{.Me.Name}}</span>
@@ -139,3 +151,10 @@
      horario la izquierda sube y la derecha baja; #dir-arrows se espeja en
      antihorario. */}}
 {{define "dirarrow"}}<svg class="dir-arrow {{.}}" viewBox="0 0 40 120" focusable="false"><path d="M33 112C4 97 4 23 31 9" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round"/><path d="M40 4.5 34.6 16.2 27.6 2.6z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>{{end}}
+
+{{define "zones"}}
+{{range .}}<path class="zp zc-{{.Player.Seat}}{{if .Player.IsActor}} active{{end}}{{if .Player.Danger}} is-danger{{end}}{{if .Player.Eliminated}} is-out{{end}}{{if .Player.IsWinner}} is-winner{{end}}" d="{{.Path}}"/>
+<path class="zr zc-{{.Player.Seat}}{{if .Player.IsActor}} active{{end}}{{if .Player.Eliminated}} is-out{{end}}" d="{{.Rail}}"/>{{end}}
+{{range .}}{{if or .Player.IsActor .Player.IsWinner}}<g class="lift zc-{{.Player.Seat}}{{if .Player.IsWinner}} is-winner{{end}}">
+<path class="lift-shadow" d="{{.Path}}"/><path class="lift-side" d="{{.Path}}" transform="translate(0 0.03)"/><path class="lift-side" d="{{.Path}}" transform="translate(0 0.015)"/><path class="lift-top" d="{{.Path}}"/><path class="lift-rail" d="{{.Rail}}"/></g>{{end}}{{end}}
+{{end}}

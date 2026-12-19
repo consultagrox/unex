@@ -32,8 +32,8 @@ Juega todas tus cartas antes que tus rivales.
 | Interaccion | [htmx](https://htmx.org) 2.0.4 | botones `hx-post`, intercambio de fragmentos HTML, sin SPA |
 | Tiempo real | Server-Sent Events + `htmx-ext-sse` 2.2.2 | la mesa se actualiza sin recargar para todos los jugadores |
 | Estilos | CSS puro | mobile-first, `100dvh`, `env(safe-area-inset-*)`, tema claro/oscuro, `prefers-reduced-motion` |
-| Graficos | CSS + SVG inline | cartas, iconos y paisajes sin imagenes externas |
-| JS propio | `web/static/app.js` + `web/static/anim.js` | atajos, reloj interpolado y animaciones de cartas con Web Animations API (FLIP, giro 3D); sin dependencias ni `eval` |
+| Graficos | CSS + SVG inline | cartas, iconos y sectores de mesa |
+| JS propio | `web/static/app.js` + `web/static/anim.js` | atajos, reloj interpolado y animaciones de cartas con Web Animations API (FLIP, giro 3D); Three.js local para efectos opcionales |
 
 htmx y su extension SSE estan incluidos en `web/static/` (licencia 0BSD), asi
 que el juego funciona sin conexion a internet.
@@ -386,6 +386,19 @@ Estandar de codigo: todo el codigo, comentarios, mensajes y textos de la
 interfaz estan en ASCII puro de 7 bits (sin tildes ni enes). Los emojis del
 chat se escriben con escapes (`\U0001F602`, `&#x1F60A;`); los mensajes de
 los jugadores si admiten UTF-8.
+
+## Mesa animada
+
+La mesa integra los sectores y efectos de edu-avalancha (7449076) sobre
+UNOX. El tema Pano muestra el remolino. Aurora, Nebulosa y Eclipse
+conservan sus fondos. Los cuatro usan los sectores por jugador, el reparto
+y las animaciones de robo, eliminacion y victoria.
+
+Los efectos se sirven desde web/static, incluida la licencia de Three.js
+en vendor. Se cargan al entrar en una partida. Sin WebGPU o WebGL2 se
+mantienen los vuelos de cartas y el fondo estatico. La preferencia de
+movimiento reducido del sistema desactiva los vuelos y las particulas.
+El control de sonido de la sala tambien silencia los efectos de mesa.
 
 ## Identidad visual
 

@@ -25,6 +25,7 @@ func TestTableV10Motion(t *testing.T) {
 		`id="me-seat" class="me-seat is-actor"`,
 		`id="seat-1" class="opp slot-0"`,
 		`id="seat-3" class="opp slot-2"`,
+		`class="table-svg"`, `class="lift zc-0"`, `class="opp-stack"`,
 	} {
 		if !strings.Contains(html, want) {
 			t.Fatalf("falta %q en la mesa", want)
@@ -39,6 +40,7 @@ func TestTableV10Motion(t *testing.T) {
 		`id="felt-ring" class="felt-ring dir-ccw"`,
 		`id="me-seat" class="me-seat"`,
 		`id="seat-2" class="opp slot-1 is-actor"`,
+		`class="lift zc-2"`,
 	} {
 		if !strings.Contains(html, want) {
 			t.Fatalf("falta %q en la mesa", want)

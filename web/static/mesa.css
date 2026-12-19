@@ -1,0 +1,269 @@
+/* Mesa: ovalo (SVG en espacio unidad, estirado) que envuelve el arco de
+   asientos con margen; tapete con un sector por jugador y borde de la mesa
+   pintado de su color frente a cada asiento. */
+.zc-0 { --zc: #4dabf7; }
+.zc-1 { --zc: #f06595; }
+.zc-2 { --zc: #ff922b; }
+.zc-3 { --zc: #9775fa; }
+.zc-4 { --zc: #22b8cf; }
+.zc-5 { --zc: #adb5bd; }
+.table-svg {
+  --tk: 1.18;
+  position: absolute;
+  z-index: 0;
+  left: calc(50% - var(--ox) * var(--tk) * 1.06);
+  top: calc(var(--cy) - var(--oy) * var(--tk) * 1.06);
+  width: calc(var(--ox) * var(--tk) * 2.12);
+  height: calc(var(--oy) * var(--tk) * 2.12);
+  overflow: visible;
+  pointer-events: none;
+}
+.table-svg * { vector-effect: non-scaling-stroke; }
+/* Movil: los asientos ya rozan el borde del tapete; la mesa se cine mas. */
+@media (max-width: 599px) {
+  .table-svg { --tk: 1.1; }
+  .tbl-rail { stroke-width: 10px; }
+  .zr { stroke-width: 5px; }
+}
+/* Sombra con degradado, no con filter: blur (un filtro dentro del tapete
+   que tiembla en 3D se repinta a trozos y deja rectangulos). */
+.tbl-cloth { fill: rgb(255 255 255 / 0.035); }
+.tbl-rail { fill: none; stroke: var(--plate-solid); stroke-width: 14px; }
+.tbl-pot { fill: rgb(0 0 0 / 0.08); stroke: rgb(255 255 255 / 0.28); stroke-width: 2px; stroke-dasharray: 2 7; stroke-linecap: round; }
+/* Sector de cada jugador: tinte de su color y costura clara. */
+.zp {
+  fill: var(--zc);
+  fill-opacity: 0.13;
+  stroke: var(--zc);
+  stroke-opacity: 0.5;
+  stroke-width: 1.5px;
+  stroke-dasharray: 6 4;
+  transition: fill-opacity 0.3s ease, stroke-opacity 0.3s ease;
+}
+.zp.active { fill-opacity: 0.26; stroke: var(--turn); stroke-opacity: 0.95; stroke-width: 2.5px; stroke-dasharray: none; }
+.zp.is-danger { fill: #ff4040; animation: zone-danger 1.2s ease-in-out infinite; }
+.zp.is-out { fill: #868e96; fill-opacity: 0.05; stroke: #868e96; stroke-opacity: 0.35; }
+@keyframes zone-danger { 50% { fill-opacity: 0.3; } }
+/* Sector elevado (plantilla "lift"): losa del jugador en turno o del
+   ganador. En el SVG 1 unidad ~ un tercio del alto de la mesa: la losa sube
+   0.03 (unos 10 px) y sus cantos y su sombra quedan debajo. */
+.lift { transform: translateY(-0.03px); animation: lift-rise 0.42s cubic-bezier(.2,1.4,.4,1) both; }
+@keyframes lift-rise {
+  from { transform: translateY(0); }
+}
+.lift-shadow { fill: rgb(0 0 0 / 0.38); transform: translateY(0.06px); }
+.lift-side { fill: color-mix(in srgb, var(--zc) 35%, #021a10); stroke: rgb(0 0 0 / 0.35); stroke-width: 1px; }
+.lift-top {
+  fill: color-mix(in srgb, var(--zc) 34%, var(--felt-2));
+  stroke: var(--turn);
+  stroke-width: 2.5px;
+}
+.lift-rail { fill: none; stroke: var(--turn); stroke-width: 9px; stroke-linecap: round; }
+.lift.is-winner .lift-top { fill: color-mix(in srgb, #ffd43b 30%, var(--felt-2)); stroke: #ffd43b; stroke-width: 3.5px; }
+.lift.is-winner .lift-rail { stroke: #ffd43b; }
+.zp.is-winner { fill: #ffd43b; fill-opacity: 0.3; }
+.me-seat.is-out { opacity: 0.6; filter: grayscale(0.85); }
+/* Borde de la mesa frente a cada asiento: franja de su color. */
+.zr { fill: none; stroke: var(--zc); stroke-width: 7px; stroke-linecap: round; stroke-opacity: 0.85; }
+.zr.active { stroke: var(--turn); stroke-width: 9px; stroke-opacity: 1; }
+.zr.is-out { stroke: #5c636a; stroke-opacity: 0.6; }
+/* Taquito de cada rival, dentro de su sector entre la ficha y el pozo. */
+.zones { list-style: none; margin: 0; padding: 0; }
+.zone {
+  position: absolute;
+  z-index: 1;
+  left: calc(50% + var(--ox) * var(--cos, 0) * 0.66);
+  top: calc(var(--cy) + var(--oy) * var(--sin, -1) * 0.62);
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+/* Taquito: dorsos apilados, cada uno 3.4 px mas alto, levemente torcidos;
+   contrarrotado para quedar derecho sobre la capsula. */
+.opp-stack {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 30px;
+  height: 43px;
+  transform: translate(-50%, -50%);
+}
+.stack-card {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 30px;
+  height: 43px;
+  border: 1.5px solid var(--rim);
+  border-radius: 4px;
+  background: url("unox.svg") center / contain no-repeat,
+    linear-gradient(125deg, #211053, #7640cc 48%, #291459);
+  /* Canto oscuro abajo: se lee el grosor del taco. */
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.3), 0 2px 0 #08101f, 0 3px 4px rgb(0 0 0 / 0.4);
+}
+.stack-card:nth-child(1) { transform: translate(0px, -0.0px) rotate(-2deg); }
+.stack-card:nth-child(2) { transform: translate(1.5px, -3.4px) rotate(3deg); }
+.stack-card:nth-child(3) { transform: translate(-1px, -6.8px) rotate(-4deg); }
+.stack-card:nth-child(4) { transform: translate(1px, -10.2px) rotate(1deg); }
+.stack-card:nth-child(5) { transform: translate(-1.5px, -13.6px) rotate(4deg); }
+.stack-card:nth-child(6) { transform: translate(0.5px, -17.0px) rotate(-3deg); }
+.stack-card:nth-child(7) { transform: translate(1px, -20.4px) rotate(2deg); }
+.stack-card:nth-child(8) { transform: translate(-1px, -23.8px) rotate(-5deg); }
+.stack-card:nth-child(9) { transform: translate(1.5px, -27.2px) rotate(3deg); }
+.stack-card:nth-child(10) { transform: translate(-0.5px, -30.6px) rotate(-1deg); }
+.stack-card:nth-child(11) { transform: translate(1px, -34.0px) rotate(5deg); }
+.zc-6 { --zc: #69db7c; }
+.zc-7 { --zc: #ffd166; }
+.zc-8 { --zc: #b197fc; }
+.zc-9 { --zc: #91a7ff; }
+.zc-10 { --zc: #e599f7; }
+.zc-11 { --zc: #b2f277; }
+/* Sello de eliminado: cae sobre la ficha, torcido, como un sello de goma. */
+.stamp {
+  position: absolute;
+  padding: 0.08em 0.35em;
+  border: 4px solid #ff3b3b;
+  border-radius: 0.2em;
+  color: #ff3b3b;
+  font-weight: 900;
+  font-size: clamp(22px, 7vw, 34px);
+  letter-spacing: 0.06em;
+  line-height: 1.05;
+  white-space: nowrap;
+  background: rgb(40 0 0 / 0.55);
+  box-shadow: 0 0 0 2px rgb(40 0 0 / 0.6), 0 10px 30px rgb(0 0 0 / 0.5);
+  text-shadow: 0 2px 0 rgb(0 0 0 / 0.5);
+  transform: translate(-50%, -50%) rotate(-10deg);
+}
+/* Rotulo de victoria en el centro de la pantalla. */
+.win-banner {
+  position: absolute;
+  left: 50%;
+  top: 40%;
+  font-weight: 900;
+  font-size: clamp(44px, 9vw, 110px);
+  line-height: 1;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  color: #ffd43b;
+  -webkit-text-stroke: 3px #3d2200;
+  paint-order: stroke fill;
+  text-shadow: 0 6px 0 #3d2200, 0 0 40px rgb(255 190 40 / 0.8), 0 14px 40px rgb(0 0 0 / 0.6);
+  transform: translate(-50%, -50%);
+}
+/* Etiqueta "+k" sobre cada carta de una rafaga: ficha redondeada que salta,
+   de azul (frio) a rojo (caliente) segun --hue; cada 5, mas grande. */
+.chip-badge {
+  position: absolute;
+  padding: 0.12em 0.45em 0.16em;
+  border-radius: 0.5em;
+  font-weight: 900;
+  font-size: 19px;
+  line-height: 1;
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  background: hsl(var(--hue, 212) 85% 50%);
+  border: 2px solid hsl(var(--hue, 212) 90% 75%);
+  box-shadow: 0 3px 0 hsl(var(--hue, 212) 80% 25%), 0 6px 14px rgb(0 0 0 / 0.45);
+  text-shadow: 0 2px 0 rgb(0 0 0 / 0.35);
+  transform: translate(-50%, -50%);
+  will-change: transform, opacity;
+}
+.chip-badge.is-mult { font-size: 25px; }
+.chip-badge.is-big { font-size: 40px; padding: 0.1em 0.4em 0.14em; border-width: 3px; }
+/* Capa de particulas (fx3d.js): encima de las cartas en vuelo. */
+.fx-layer {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 61;
+  pointer-events: none;
+}
+
+/* La capa se conserva entre los cambios de tablero de htmx. */
+.page-room { isolation: isolate; }
+.fx-swirl {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: -1;
+  visibility: hidden;
+}
+.has-swirl .page-room:has(.table.theme-pano) .fx-swirl { visibility: visible; }
+.has-swirl .table.theme-pano {
+  background: radial-gradient(ellipse at center, #00191120, #0017108c);
+}
+.felt-ring { --ring: .56; box-shadow: none; border: 0; opacity: .7; }
+.felt-ring::before { border-width: 3px; }
+.me-seat.is-winner, .opp.is-winner { outline: 3px solid #ffd43b; }
+.zone-phone, .backs { display: none; }
+.is-crowd .zone { --cos: var(--zx); --sin: var(--zy); }
+.zone { transform: scale(.8); }
+.is-crowd .zone { transform: scale(.6); }
+.opp-stack { top: 9px; }
+.table .me { background-color: rgb(0 0 0 / .19); }
+.table .tbl-rail { stroke-width: 11px; }
+.table .lift-rail { stroke-width: 7px; }
+.table .zp, .table .zr { stroke-linecap: round; }
+.table .zp { stroke-width: 1px; }
+.table .lift-top { stroke-width: 2px; }
+@media (max-width: 599px) {
+  .is-crowd .zone { --cos: var(--px); --sin: var(--py); }
+  .zone-wide { display: none; }
+  .zone-phone { display: inline; }
+  .table .tbl-rail { stroke-width: 7px; }
+  .table .zr, .table .lift-rail { stroke-width: 4px; }
+}
+@container (width < 640px) or (height < 445px) {
+  .zone { visibility: hidden; }
+  .felt:not(.is-crowd) .backs { display: flex; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fx-swirl, .fx-layer { display: none; }
+  .has-swirl .table.theme-pano { background: radial-gradient(var(--felt-1),var(--felt-4)); }
+}
+
+/* Espacio entre el descarte y la mano mientras se reparte un acumulado. */
+.draw-anim { left: 50%; }
+.draw-anim .da-text {
+  left: 0;
+  translate: -50% 0;
+  top: calc(var(--top-w) * .725 + 8px);
+}
+.table .center:has(.draw-anim) .turn { visibility: hidden; }
+.table .me.is-dealing :is(.actions,.hand) { cursor: progress; }
+.table .me.is-dealing .actions button { opacity: .6; cursor: progress; }
+@container (height < 575px) {
+  .zone { transform: scale(.62); }
+  .is-crowd .zone { transform: scale(.52); }
+  .n-1 .zone.slot-0, .n-3 .zone.slot-1, .n-5 .zone.slot-2 { margin-left: -65px; }
+}
+@media (max-width: 899px), (max-height: 520px) and (orientation: landscape) {
+  .hand .card:not(:first-child) {
+    margin-left: clamp(calc(34px - var(--cw)), calc((100% - var(--cw) - 3px) / max(1, var(--n) - 1) - var(--cw)), calc(var(--cw) * -.2));
+  }
+}
+@media (max-width: 599px) {
+  .felt:not(.is-crowd) { --cy: 51%; --oy: 41cqh; }
+  .table-svg { --tk: 1.05; }
+  .me-seat { left: 15px; }
+  .me-seat.is-actor .seat-av { scale: 1.15; }
+  .felt:not(.is-crowd) .opp.is-actor .seat-av { scale: 1.18; }
+  .n-5 .opp, .n-4 .opp { --opp-w: 17cqw; --av: 30px; font-size: .65rem; }
+  .n-5 .opp .backs, .n-4 .opp .backs { display: none; }
+  .n-5 .opp .opp-count, .n-4 .opp .opp-count { font-size: .7rem; min-width: 19px; }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .tbl:has(.is-crowd) { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); }
+  .felt.is-crowd { --opp-w: clamp(27px, 7.5cqw, 45px); --av: clamp(19px, 4.4cqw, 26px); --ox: 44cqw; }
+  .is-crowd .opp { padding: 1px 0; border-radius: 7px; font-size: 9px; }
+  .is-crowd .opp .mercy, .is-crowd .opp .bot-ico { display: none; }
+  .is-crowd .opp-count { font-size: 10px; min-width: 15px; right: -8px; bottom: -3px; border-width: 1px; }
+  .is-crowd .opp-head { margin-top: 3px; }
+  .is-crowd .opp .seat-av { font-size: .82rem; }
+  .is-crowd .btn-accuse { font-size: 9px; padding-inline: 2px; }
+}

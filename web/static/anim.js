@@ -20,19 +20,34 @@
 //     elementos con id: el angulo del tope y su ocultamiento van en .discard.
 // Se anima solo transform y opacity sobre una capa fija sin eventos
 // (pointer-events: none): nunca bloquea el scroll tactil. Con
-// prefers-reduced-motion no se anima nada. Un board con la misma version
+// prefers-reduced-motion no hay vuelos ni sacudidas: lo nuevo aparece con un
+// fundido breve (soft). Al empezar una partida, reparto en cascada (deal).
+// Un board con la misma version
 // que el actual (eco SSE de mi propio POST, o la respuesta del POST si el
 // eco llego antes) no se aplica: es el mismo estado. Una version ya vista
 // no se repite; una version nueva cancela los vuelos en curso.
 (function () {
   'use strict';
 
+  var ROUL_MIN = 170;    // ruleta: paso minimo y maximo entre cartas (ms)
+  var ROUL_MAX = 420;
+  var ELIM_SHAKE = 380;  // eliminacion: temblor antes del golpe (ms)
+  var WIN_MS = 2200;     // victoria: celebracion antes del cartel final
   var MAX_FLY = 12;      // cartas animadas por robo; el resto aparece directo
-  var MAX_BACKS = 10;    // dorsos hacia un rival
+  var MAX_BACKS = 30;    // dorsos hacia un rival (una eliminacion son ~30)
   var FLY_MS = 560;      // duracion de un vuelo
   var PLAY_MS = 520;     // jugada hasta el tope
   var STEP_MS = 120;     // paso de la cascada sin pausa del servidor
   var FLIP_MS = 300;     // reacomodo de la mano
+  var DEAL_MS = 460;
+  var BURST_MS = 400;
+  var PILE_MS = 520;     // vuelo de cada dorso hacia la pila de un rival
+  var PILE_STEP = 150;   // una carta cada 150 ms: se ve crecer la pila
+  var PILE_RISE = 4.5;   // cada dorso queda 3.5 px mas arriba
+  var PILE_W = 46;       // ancho de los dorsos de la pila (px)
+  var PILE_HOLD = 650;   // la pila completa se ve este tiempo antes de recogerse    // vuelo de cada carta en rafagas de 3 o mas     // vuelo de cada carta del reparto
+  var DEAL_SPAN = 1100;  // el reparto entero cabe en este tiempo (ms)
+  var EASE_OUT = 'cubic-bezier(.16,1,.3,1)';
 
   var canAnimate = typeof Element !== 'undefined' && !!Element.prototype.animate;
   var mq = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
@@ -46,11 +61,19 @@
     flights: [],   // vuelos en curso: { node, anims }
     hidden: {},    // clave -> cantidad de vuelos que la ocultan
     queue: [],     // vuelos esperando htmx:afterSettle
-    pending: null  // foto previa al swap
+    pending: null, // foto previa al swap
+    outWait: {},   // asiento -> ms hasta su golpe final (eliminacion tras pila)
+    lobbyHtml: ''  // ultimo HTML de sala de espera aplicado (para el eco)
   };
 
   function reduced() {
-    return !canAnimate || !!(mq && mq.matches) || document.hidden;
+    return !canAnimate || prefersReduced() || document.hidden;
+  }
+
+  // Movimiento reducido: sin desplazamientos, pero los cambios de estado se
+  // siguen notando con fundidos breves (ver soft).
+  function prefersReduced() {
+    return !!(mq && mq.matches);
   }
 
   function num(v) {
@@ -115,12 +138,19 @@
   // ---------- Foto antes del swap ----------
   function snapshot() {
     var b = board();
-    var s = { ok: false, hand: {}, order: [], topId: '', top: null, deck: null, deckCount: -1, opps: {}, scroll: 0, oppsBox: null };
+    var s = { ok: false, hand: {}, order: [], topId: '', top: null, deck: null, deckCount: -1, opps: {}, scroll: 0, oppsBox: null,
+      lobby: null, finished: false };
     var table = b && b.querySelector('.table');
     if (!table) {
+      if (b && b.querySelector('.lobby')) {
+        s.lobby = lobbyNames(b);
+      }
       return s;
     }
     s.ok = true;
+    s.finished = table.getAttribute('data-phase') === 'finished';
+    s.phase = table.getAttribute('data-phase');
+    s.meOut = !!b.querySelector('.me-seat.is-out');
     var hand = b.querySelector('.hand[data-seat]');
     if (hand) {
       s.scroll = hand.scrollLeft;
@@ -141,7 +171,7 @@
       s.deckCount = deckCount(deck);
     }
     each(b.querySelectorAll('li.opp[data-seat]'), function (li) {
-      s.opps[li.getAttribute('data-seat')] = { box: chipBox(li), count: oppCount(li) };
+      s.opps[li.getAttribute('data-seat')] = { box: chipBox(li), count: oppCount(li), out: li.classList.contains('is-out') };
     });
     // Origen de cartas que llegan de otras manos (7 o 0): el punto medio
     // de los avatares de los rivales en el arco.
@@ -159,6 +189,15 @@
       s.oppsBox = { cx: sx / n, cy: sy / n, w: 26, h: 26 * 1.45, a: 0 };
     }
     return s;
+  }
+
+  // Nombres de los asientos ocupados de la sala de espera.
+  function lobbyNames(b) {
+    var out = {};
+    each(b.querySelectorAll('.players .player:not(.is-empty) .player-name'), function (el) {
+      out[el.textContent] = true;
+    });
+    return out;
   }
 
   function deckCount(deck) {
@@ -190,7 +229,6 @@
       l.setAttribute('inert', '');
       document.body.appendChild(l);
     }
-    // Cartas oscuras de Extremo tambien en vuelo (la capa esta fuera de #board).
     l.classList.toggle('deck-dark', !!document.querySelector('#board .deck-dark'));
     return l;
   }
@@ -198,7 +236,7 @@
   // Copia inerte de una carta para la capa (sin ids, htmx ni foco).
   function cleanClone(el) {
     var c = el.cloneNode(true);
-    each(['id', 'data-card', 'data-top-card', 'hx-post', 'hx-vals', 'hx-target', 'hx-swap', 'hx-disabled-elt', 'role', 'aria-label', 'disabled', 'style'], function (a) {
+    each(['id', 'data-card', 'data-top-card', 'hx-post', 'hx-vals', 'hx-target', 'hx-swap', 'hx-disabled-elt', 'role', 'aria-label', 'aria-describedby', 'aria-disabled', 'data-tip', 'data-tip-title', 'data-tip-hint', 'data-tip-ok', 'tabindex', 'disabled', 'style'], function (a) {
       c.removeAttribute(a);
     });
     c.setAttribute('tabindex', '-1');
@@ -308,6 +346,10 @@
       var back = document.createElement('span');
       back.className = 'card card-back fly-face' + (o.front ? ' fly-back' : '');
       back.style.setProperty('--w', w + 'px');
+      if (o.tumble) {
+        back.style.backfaceVisibility = 'visible';
+        back.style.webkitBackfaceVisibility = 'visible';
+      }
       inner.appendChild(back);
     }
     node.appendChild(inner);
@@ -325,19 +367,33 @@
     var frames = [
       { transform: tf(dx, dy, a0, s0), opacity: o.appear ? 0 : 1, offset: 0 },
       { opacity: 1, offset: 0.08 },
-      { transform: tf(dx * 0.45, dy * 0.45 - arc, (a0 + a1) / 2 + jit, (s0 + s1) / 2 * 1.08), opacity: 1, offset: 0.45 }
+      { transform: tf(dx * 0.45, dy * 0.45 - arc * (o.tumble ? 1.6 : 1), (a0 + a1) / 2 + jit, (s0 + s1) / 2 * (o.tumble ? 1.45 : 1.08)), opacity: 1, offset: 0.45 }
     ];
-    if (o.land) {
+    if (o.stack) {
+      // Cae sobre la pila: baja un poco de mas y se asienta.
+      frames.push({ transform: tf(0, 3, a1 + jit * 0.2, s1 * 0.96), offset: 0.82 });
+      frames.push({ transform: tf(0, 0, a1, s1), opacity: 1, offset: 1 });
+    } else if (o.land) {
       frames.push({ transform: tf(0, 0, a1, 1), offset: 0.8 });
       frames.push({ transform: tf(0, -5, a1, 1.035), offset: 0.9 });
       frames.push({ transform: tf(0, 0, a1, 1), opacity: 1, offset: 1 });
     } else {
       frames.push({ transform: tf(0, 0, a1, s1 * (o.fade ? 0.85 : 1)), opacity: end, offset: 1 });
     }
-    var opts = { duration: o.dur, delay: o.delay || 0, fill: 'both', easing: 'cubic-bezier(.3,.7,.25,1)' };
+    var opts = { duration: o.dur, delay: o.delay || 0, fill: 'both', easing: o.easing || 'cubic-bezier(.3,.7,.25,1)' };
     var flight = { node: node, anims: [] };
     var main = node.animate(frames, opts);
     flight.anims.push(main);
+    if (o.tumble) {
+      // Vuelta de campana en 3D: la carta gira sobre si misma mientras se
+      // acerca a la camara y cae de plano sobre la pila.
+      var sx = o.tumble;
+      flight.anims.push(inner.animate([
+        { transform: 'rotateX(0deg) rotateY(0deg) rotateZ(0deg)' },
+        { transform: 'rotateX(' + (200 * sx) + 'deg) rotateY(' + (60 * sx) + 'deg) rotateZ(' + (25 * sx) + 'deg)', offset: 0.55 },
+        { transform: 'rotateX(360deg) rotateY(0deg) rotateZ(0deg)' }
+      ], { duration: o.dur, delay: o.delay || 0, fill: 'both', easing: 'cubic-bezier(.3,.6,.3,1)' }));
+    }
     if (o.flip && o.front) {
       flight.anims.push(inner.animate([
         { transform: 'rotateY(180deg)', offset: 0 },
@@ -347,10 +403,20 @@
       ], { duration: o.dur, delay: o.delay || 0, fill: 'both', easing: 'ease-in-out' }));
     }
     st.flights.push(flight);
+    flight.o = o;
     main.onfinish = function () {
       var i = st.flights.indexOf(flight);
       if (i < 0) {
         return; // cancelado
+      }
+      if (o.keep) {
+        // Se queda donde aterrizo (pila de un rival) hasta que o.keep la
+        // recoja; cancelAll la limpia si llega otra version antes.
+        if (o.onLand) {
+          o.onLand();
+        }
+        o.keep(flight);
+        return;
       }
       st.flights.splice(i, 1);
       if (o.key) {
@@ -359,6 +425,147 @@
       if (node.parentNode) {
         node.parentNode.removeChild(node);
       }
+      if (o.onLand) {
+        o.onLand();
+      }
+    };
+  }
+
+  // ---------- Rafaga de cartas (estilo naipe con peso) ----------
+  // Cada carta que llega suena con un golpecito de papel (tono algo al azar,
+  // como una baraja real) y, en rafagas de 3 o mas, con un tono que sube un
+  // semitono por carta: cuanto mas larga la avalancha, mas aguda. Al
+  // aterrizar la carta se pasa un poco, gira y se asienta.
+  function sfx(name, o) {
+    var snd = window.AvSound;
+    if (snd && snd.play) {
+      snd.play(name, o);
+    }
+  }
+
+  // fx: efecto de particulas (fx.js / fx3d.js); sin capa, no hace nada.
+  function fx(name) {
+    var f = window.avalanchaFx;
+    if (f && f[name]) {
+      f[name].apply(null, Array.prototype.slice.call(arguments, 1));
+    }
+  }
+
+  // seatNum: asiento de una ficha (.seat-av av-N), para el color.
+  function seatNum(el) {
+    var m = el && /\bav-(\d+)/.exec(el.className || '');
+    return m ? Number(m[1]) : 0;
+  }
+
+  function landSound(k, n, gain) {
+    sfx('carta', { rate: 0.9 + Math.random() * 0.22, gain: gain * 0.8 });
+    if (n >= 3 && gain >= 1) {
+      chime(k);
+    }
+  }
+
+  // ---------- Escalada estilo "puntuacion de cartas" ----------
+  // Medido en el video de referencia: cada golpe sube ~3.7 % de tono
+  // (2/3 de semitono, no un semitono entero) y el ritmo se acelera de
+  // ~450 ms a ~180 ms entre golpes. Cada 5 cartas, un acento grave (mult).
+  function chime(k) {
+    sfx('ficha', { rate: Math.pow(1.037, Math.min(k, 30)), gain: 0.7 + heat(k) * 0.3 });
+    if ((k + 1) % 5 === 0) {
+      sfx('mult', { rate: 1 + Math.min((k + 1) / 5, 6) * 0.05, gain: 0.85 });
+    }
+  }
+
+  // roce: papel que sale del mazo, al despegar cada carta.
+  function roce(delay) {
+    setTimeout(function () {
+      sfx('roce', { rate: 0.9 + Math.random() * 0.25, gain: 0.55 });
+    }, Math.max(0, delay));
+  }
+
+  // accel: instantes (ms) de salida de n cartas con ritmo que se acelera
+  // (first, first*0.86, ... hasta min); si fit > 0, se comprime para caber.
+  function accel(n, first, min, fit) {
+    var offs = [0];
+    var gap = first;
+    for (var i = 1; i < n; i++) {
+      offs.push(offs[i - 1] + gap);
+      gap = Math.max(min, gap * 0.86);
+    }
+    var last = offs[n - 1];
+    if (fit > 0 && last > fit) {
+      for (var j = 0; j < n; j++) {
+        offs[j] = offs[j] * fit / last;
+      }
+    }
+    return offs;
+  }
+
+  // badge: etiqueta "+k" que salta sobre la carta que acaba de aterrizar,
+  // de azul a rojo pasando por violeta (nunca verde, que se pierde en el
+  // tapete) segun lo larga que va la rafaga.
+  function badge(x, y, k, big) {
+    var h = heat(k);
+    var el = document.createElement('div');
+    el.className = 'chip-badge' + (big ? ' is-big' : '') + ((k + 1) % 5 === 0 ? ' is-mult' : '');
+    el.textContent = '+' + (k + 1);
+    el.style.left = x + 'px';
+    el.style.top = y + 'px';
+    el.style.setProperty('--hue', (212 + h * 148).toFixed(0));
+    layer().appendChild(el);
+    var flight = { node: el, anims: [] };
+    st.flights.push(flight);
+    var side = k % 2 ? 1 : -1;
+    var a = el.animate([
+      { transform: 'translate(-50%,-50%) scale(0.3) rotate(' + (-14 * side) + 'deg)', opacity: 0 },
+      { transform: 'translate(-50%,-50%) scale(1.3) rotate(' + (7 * side) + 'deg)', opacity: 1, offset: 0.16 },
+      { transform: 'translate(-50%,-50%) scale(0.95) rotate(' + (-3 * side) + 'deg)', opacity: 1, offset: 0.3 },
+      { transform: 'translate(-50%,-50%) scale(1) rotate(0deg)', opacity: 1, offset: 0.62 },
+      { transform: 'translate(-50%,-110%) scale(0.85) rotate(0deg)', opacity: 0 }
+    ], { duration: big ? 1100 : 720, easing: 'ease-out', fill: 'both' });
+    flight.anims = [a];
+    a.onfinish = function () {
+      var i = st.flights.indexOf(flight);
+      if (i >= 0) {
+        st.flights.splice(i, 1);
+      }
+      if (el.parentNode) {
+        el.parentNode.removeChild(el);
+      }
+    };
+  }
+
+  function settle(el) {
+    if (!el || prefersReduced()) {
+      return;
+    }
+    var side = Math.random() < 0.5 ? -1 : 1;
+    // Propiedades individuales (scale, rotate): no pisan el transform de la
+    // mano (--lift, --rot) ni el hover.
+    el.animate([
+      { scale: '1.12', rotate: (4 * side) + 'deg' },
+      { scale: '0.97', rotate: (-2.5 * side) + 'deg', offset: 0.4 },
+      { scale: '1.01', rotate: (1 * side) + 'deg', offset: 0.7 },
+      { scale: '1', rotate: '0deg' }
+    ], { duration: 340, easing: 'ease-out' });
+  }
+
+  // Contador propio (<strong> de .me-count): baja al valor previo y sube de
+  // uno en uno con cada carta que aterriza, con un salto.
+  function counter(b, landing) {
+    var el = b.querySelector('.me-count strong');
+    var fin = el ? parseInt(el.textContent, 10) : NaN;
+    if (!el || isNaN(fin) || landing < 2) {
+      return null;
+    }
+    el.textContent = String(fin - landing);
+    el.style.display = 'inline-block';
+    var n = fin - landing;
+    return function () {
+      n = Math.min(fin, n + 1);
+      el.textContent = String(n);
+      var h = heat(n - fin + landing);
+      el.animate([{ scale: (1.5 + h * 0.5).toFixed(2), color: 'hsl(' + (48 - h * 48).toFixed(0) + ' 100% 60%)' }, { scale: '1' }],
+        { duration: 280, easing: 'cubic-bezier(.2,1.6,.4,1)' });
     };
   }
 
@@ -382,21 +589,31 @@
 
   // Reparte una cascada de n cartas dentro de la pausa del servidor si el
   // robo es el de #anim-meta; si no, paso fijo corto.
-  function cascade(meta, seat, n) {
-    var vis = Math.min(n, MAX_FLY);
+  function cascade(meta, seat, n, slow) {
+    var vis = Math.min(n, slow ? MAX_BACKS : MAX_FLY);
     var delay = 0;
     var span = 0;
     if (meta.drawCount > 0 && meta.drawSeat === String(seat) && meta.leftMs > 0) {
       delay = Math.max(0, meta.delayMs);
       span = meta.leftMs - delay;
     }
-    var step = STEP_MS;
-    if (span > FLY_MS && vis > 1) {
-      step = Math.max(45, Math.min((span - FLY_MS) / (vis - 1), Math.max(meta.perCard, STEP_MS)));
+    // Sin pausa del servidor: rafaga rapida (una carta cada 65 ms) si son
+    // varias, paso tranquilo si es una o dos.
+    var step = vis >= 3 ? 65 : STEP_MS;
+    if (slow) {
+      // Ruleta: carta a carta, al ritmo de la pausa del servidor, para que
+      // el conteo cree el suspense de no saber cuando se detiene.
+      step = span > 0 && vis > 1 ? Math.max(ROUL_MIN, Math.min(ROUL_MAX, (span - BURST_MS) / (vis - 1))) : ROUL_MAX;
+    } else if (vis >= 3) {
+      // Rafaga: siempre rapida (una carta cada 65 ms), aunque el servidor
+      // deje mas pausa; el resto de la pausa queda para leer la mano.
+      step = 65;
+    } else if (span > FLY_MS && vis > 1) {
+      step = Math.max(55, Math.min((span - FLY_MS) / (vis - 1), Math.max(meta.perCard, STEP_MS)));
     } else if (span > 0 && vis > 1) {
       step = 60;
     }
-    return { vis: vis, delay: delay, step: step };
+    return { vis: vis, delay: delay, step: step, span: span };
   }
 
   function jitter() {
@@ -439,6 +656,10 @@
 
   // ---------- Animaciones de una version nueva ----------
   function run(prev, b, meta) {
+    // Ruleta revelada en esta version: robo lento y aviso al final.
+    var rn = b.querySelector('.draw-anim');
+    st.roul = prev.phase === 'roulette' && !!rn;
+    st.roulWait = 0;
     var hand = b.querySelector('.hand[data-seat]');
     var mySeat = hand ? hand.getAttribute('data-seat') : '';
     var top = document.getElementById('discard-top');
@@ -512,14 +733,50 @@
         // Sin cambio en el mazo: llegaron de otra mano (7 o 0).
         origin = prev.oppsBox || deck;
       }
-      var cz = cascade(meta, mySeat, fresh.length);
+      var cz = cascade(meta, mySeat, fresh.length, st.roul);
+      var burstN = cz.vis;
+      var dur = burstN >= 3 ? BURST_MS : FLY_MS;
+      if (st.roul && origin) {
+        st.roulWait = Math.max(st.roulWait, cz.delay + (burstN - 1) * cz.step + dur);
+      }
+      // Salidas: la ruleta a paso fijo (suspense); una rafaga, acelerando.
+      var offs = [];
+      for (var oi = 0; oi < burstN; oi++) {
+        offs.push(oi * cz.step);
+      }
+      if (burstN >= 3 && !st.roul) {
+        offs = accel(burstN, 210, 70, cz.span > 0 ? cz.span - dur - 200 : 0);
+      }
+      var tick = origin && drew ? counter(b, burstN) : null;
+      var meSeat = b.querySelector('.me-seat .seat-av') || b.querySelector('.me-seat');
+      var lastK = burstN - 1;
       each(fresh.slice(0, cz.vis), function (id, k) {
         var el = now[id];
         var t = box(el);
         var half = t.w / 2;
         t.cx = Math.min(Math.max(t.cx, hr.left + half), hr.right - half);
         if (origin) {
-          queue({ key: 'card:' + id, front: el, from: origin, to: t, flip: flipIn, appear: true, dur: FLY_MS, delay: cz.delay + k * cz.step, jitter: jitter() });
+          if (burstN >= 3) {
+            roce(cz.delay + offs[k]);
+          }
+          queue({ key: 'card:' + id, front: el, from: origin, to: t, flip: flipIn, appear: true, dur: dur, delay: cz.delay + offs[k], jitter: jitter(),
+            onLand: function () {
+              landSound(k, burstN, 1);
+              settle(el);
+              if (burstN >= 3) {
+                fx('land', t.cx, t.cy, seatNum(meSeat), heat(k));
+              }
+              if (tick) {
+                tick();
+              }
+              if (burstN >= 3) {
+                quake(k, false);
+                badge(t.cx, t.cy - t.h * 0.62, k, false);
+                if (k === lastK) {
+                  setTimeout(function () { finale(burstN, meSeat); }, 160);
+                }
+              }
+            } });
         }
       });
     }
@@ -529,17 +786,28 @@
       var seat = li.getAttribute('data-seat');
       var p = prev.opps[seat];
       var c = oppCount(li);
+      // Robo que lo elimina (Piedad): sus cartas vuelven al mazo y ya no
+      // muestra contador, pero el robo se ve entero antes de eliminarlo.
+      if (p && !p.out && p.count >= 0 && li.classList.contains('is-out') && deck &&
+          meta.drawSeat === seat && meta.drawCount > 0) {
+        holdOut(seat, oppPile(li, Math.min(meta.drawCount, MAX_BACKS), p.count, meta, deck));
+        return;
+      }
       if (!p || p.count < 0 || c <= p.count || !drew || !deck) {
         return;
       }
-      var n = Math.min(c - p.count, MAX_BACKS);
-      var cz = cascade(meta, seat, n);
-      var to = chipBox(li);
-      for (var k = 0; k < n; k++) {
-        var t = { cx: to.cx, cy: to.cy, w: to.w, h: to.h, a: jitter() };
-        queue({ front: null, from: deck, to: t, fade: true, appear: true, dur: FLY_MS, delay: cz.delay + k * cz.step, jitter: jitter() });
-      }
+      oppPile(li, Math.min(c - p.count, MAX_BACKS), p.count, meta, deck);
     });
+
+    // c2) Robo que me elimina a mi: mi mano queda vacia; la pila se forma
+    // junto a mi asiento con el mismo drama.
+    var meSeatEl = b.querySelector('.me-seat');
+    var meAv = meSeatEl && meSeatEl.querySelector('.seat-av');
+    var meNum = meAv ? (/\bav-(\d+)\b/.exec(meAv.className) || [])[1] : '';
+    if (meSeatEl && deck && meNum !== undefined && meNum !== '' && meta.drawSeat === meNum && meta.drawCount > 0 &&
+        prev.order.length > 0 && order.length === 0) {
+      holdOut('me', oppPile(meSeatEl, Math.min(meta.drawCount, MAX_BACKS), prev.order.length, meta, deck));
+    }
 
     // f) Reacomodo de la mano: FLIP de las cartas que siguen.
     each(order, function (id) {
@@ -578,6 +846,589 @@
         }
       }
     }
+
+    // g) Rival eliminado en esta version (tras su pila, si la hubo).
+    var elimAt = 0;
+    each(b.querySelectorAll('li.opp.is-out[data-seat]'), function (li) {
+      var seat = li.getAttribute('data-seat');
+      var p = prev.opps[seat];
+      if (p && !p.out) {
+        var w = st.outWait[seat] || 0;
+        if (w) {
+          keepAlive(li, w);
+        }
+        elimAt = Math.max(elimAt, eliminate(li, w));
+      }
+    });
+    // Yo, eliminado en esta version (tras mi pila, si la hubo).
+    var meOutEl = b.querySelector('.me-seat.is-out');
+    if (meOutEl && prev.ok && !prev.meOut) {
+      elimAt = Math.max(elimAt, eliminate(meOutEl, st.outWait.me || 0));
+    }
+    st.outWait = {};
+    // El aviso "ELIMINADO" y su sonido llegan con el golpe del sello.
+    var wait = elimAt;
+    if (wait) {
+      // El aviso "ELIMINADO" y su sonido esperan al golpe final de la pila.
+      var nt = b.querySelector('.alert-eliminated');
+      if (nt) {
+        nt.animate([
+          { opacity: 0, transform: 'scale(0.6)' },
+          { opacity: 1, transform: 'scale(1.08)', offset: 0.6 },
+          { opacity: 1, transform: 'scale(1)' }
+        ], { duration: 420, delay: wait, fill: 'backwards', easing: EASE_OUT });
+      }
+    }
+    // La ruleta no dice cuantas cartas fueron hasta que cae la ultima.
+    if (st.roul && st.roulWait > 0 && rn) {
+      // Tampoco el rotulo "Robas N cartas" ni la ultima linea del historial.
+      each(b.querySelectorAll('.draw-anim, .log-last'), function (el) {
+        el.animate([{ opacity: 0 }, { opacity: 0 }], { duration: st.roulWait });
+      });
+    }
+
+    // h) Fin: el cartel espera a la carta ganadora (si vuela) o a la pila
+    // que elimino al penultimo jugador.
+    if (!prev.finished && b.querySelector('.table[data-phase="finished"]')) {
+      var endAt = Math.max(st.queue.length ? PLAY_MS : 0, wait ? wait + 900 : 0);
+      var party = celebrate(b, endAt);
+      delayEnd(b, endAt + party);
+    }
+  }
+
+  // ---------- Reparto inicial (momento principal) ----------
+  // Al empezar la partida las cartas salen del mazo como un reparto real:
+  // una vuelta por jugador, empezando por mi, siete veces; las mias llegan
+  // de cara con giro y las de los rivales como dorsos a su avatar. Todo cabe
+  // en DEAL_SPAN; si un bot juega antes, la version nueva lo corta y las
+  // cartas quedan en su sitio (cancelAll).
+  // ---------- Drama de las rafagas ----------
+  // Cuanto mas larga la rafaga, mas fuerte: la mesa tiembla e inclina en 3D
+  // con cada carta, un "+N" gigante crece y se enrojece, y al final un golpe
+  // grave sacude todo. Nada de esto corre con movimiento reducido (run() no
+  // se llama).
+  function heat(k) {
+    return Math.min(1, k / 10); // 0..1 segun la carta k (desde 0)
+  }
+
+  function quake(k, big) {
+    var felt = document.querySelector('#board .felt');
+    var h = big ? 1 : heat(k);
+    var amp = big ? 9 : 1.5 + h * 5;
+    var tilt = big ? 4 : 0.6 + h * 2.2;
+    var rx = (Math.random() - 0.5) * 2;
+    var ry = (Math.random() - 0.5) * 2;
+    var frames = [
+      { transform: 'none' },
+      { transform: 'perspective(1100px) translate(' + (rx * amp).toFixed(1) + 'px,' + (amp * 0.6).toFixed(1) + 'px) rotateX(' + tilt.toFixed(2) + 'deg) rotateY(' + (ry * tilt).toFixed(2) + 'deg)', offset: 0.25 },
+      { transform: 'perspective(1100px) translate(' + (-rx * amp * 0.5).toFixed(1) + 'px,' + (-amp * 0.25).toFixed(1) + 'px) rotateX(' + (-tilt * 0.4).toFixed(2) + 'deg)', offset: 0.6 },
+      { transform: 'none' }
+    ];
+    var opts = { duration: big ? 420 : 180, easing: 'ease-out' };
+    if (felt) {
+      felt.animate(frames, opts);
+    }
+    var l = document.getElementById('fly-layer');
+    if (l) {
+      l.animate([
+        { transform: 'none' },
+        { transform: 'translate(' + (rx * amp).toFixed(1) + 'px,' + (amp * 0.6).toFixed(1) + 'px)', offset: 0.25 },
+        { transform: 'none' }
+      ], opts);
+    }
+  }
+
+  // Golpe final de una rafaga larga.
+  function finale(n, target) {
+    if (n < 4) {
+      return;
+    }
+    sfx('golpe', { rate: 1.1 - heat(n) * 0.2, gain: 0.5 + heat(n) * 0.5 });
+    if (n >= 6) {
+      sfx('fuego', { rate: 1.15 - heat(n) * 0.25, gain: 0.5 + heat(n) * 0.5 });
+    }
+    quake(n, true);
+    if (target) {
+      var tb = target.getBoundingClientRect();
+      fx('slam', tb.left + tb.width / 2, tb.top + tb.height / 2, heat(n), seatNum(target));
+      badge(tb.left + tb.width / 2, tb.top - 18, n - 1, true);
+      target.animate([
+        { scale: '1', filter: 'brightness(1)' },
+        { scale: '1.35', filter: 'brightness(1.8) drop-shadow(0 0 14px rgba(255,70,40,.95))', offset: 0.3 },
+        { scale: '1', filter: 'brightness(1)' }
+      ], { duration: 520, easing: 'ease-out' });
+    }
+  }
+
+  // ---------- Robo de un rival: pila que crece y sube de tono ----------
+  // Los dorsos salen del mazo a un ritmo pausado y se apilan junto a la
+  // ficha del rival, cada uno un poco mas arriba y torcido, con su golpe de
+  // papel y un tono que sube un semitono por carta (como al puntuar en un
+  // juego de cartas con mucho "jugo"). Su contador sube con cada carta y al
+  // final la pila entera se recoge en su avatar.
+  function oppPile(li, n, before, meta, deck) {
+    if (n <= 0) {
+      return;
+    }
+    var cz = cascade(meta, li.getAttribute('data-seat'), n, st.roul);
+    // Con pausa del servidor, la pila entera cabe en ella (si llega antes
+    // otra jugada, el vuelo se corta); sin pausa, ritmo fijo. En la ruleta,
+    // mas lento: cada dorso es una carta que no era del color.
+    var step = st.roul ? ROUL_MAX : PILE_STEP;
+    if (cz.span > 0 && n > 1) {
+      step = st.roul ? Math.max(ROUL_MIN, Math.min(ROUL_MAX, (cz.span - PILE_MS - 150) / (n - 1)))
+        : Math.max(70, Math.min(260, (cz.span - PILE_MS - 150) / (n - 1)));
+    }
+    if (st.roul) {
+      st.roulWait = Math.max(st.roulWait, cz.delay + (n - 1) * step + PILE_MS);
+    }
+    var offs = [];
+    for (var oi = 0; oi < n; oi++) {
+      offs.push(oi * step);
+    }
+    if (!st.roul && n >= 3) {
+      offs = accel(n, 380, 110, cz.span > 0 ? cz.span - PILE_MS - 150 : 0);
+    }
+    var av = chipBox(li);
+    // La pila se forma al lado de la ficha, hacia el centro de la mesa, para
+    // no tapar avatar ni contador.
+    var cb = li.getBoundingClientRect();
+    var dk = deck || { cx: window.innerWidth / 2, cy: window.innerHeight / 2 };
+    var dirx = dk.cx - (cb.left + cb.width / 2);
+    var diry = dk.cy - (cb.top + cb.height / 2);
+    var dl = Math.sqrt(dirx * dirx + diry * diry) || 1;
+    var reach = cb.width / 2 + PILE_W * 0.9;
+    var base = {
+      cx: cb.left + cb.width / 2 + dirx / dl * reach,
+      cy: cb.top + cb.height / 2 + diry / dl * Math.min(reach, cb.height / 2 + PILE_W)
+    };
+    // Con zonas: la pila cae sobre el taquito del rival y al recogerse se
+    // suma a el. Los dorsos nuevos del taquito esperan ocultos.
+    var sid = li.getAttribute('data-seat');
+    var stack = sid !== null ? document.querySelector('#board .zone[data-seat="' + sid + '"] .opp-stack') : null;
+    var newCards = [];
+    if (stack && getComputedStyle(stack).visibility !== "hidden") {
+      var sb = stack.getBoundingClientRect();
+      var cards = stack.querySelectorAll('.stack-card');
+      var keep = Math.min(Math.max(before, 0), cards.length);
+      each(cards, function (c, i) {
+        if (i >= keep) {
+          c.style.visibility = 'hidden';
+          newCards.push(c);
+        }
+      });
+      base = { cx: sb.left + sb.width / 2, cy: sb.top + sb.height / 2 - keep * 3.4 - 6 };
+      av = { cx: sb.left + sb.width / 2, cy: sb.top + sb.height / 2, w: sb.width, h: sb.height, a: 0 };
+    }
+    var w = PILE_W;
+    var cnt = li.querySelector('.opp-count') || li.querySelector('.me-count strong');
+    var tmp = null;
+    if (!cnt && li.classList.contains('is-out')) {
+      // Eliminado en esta version: contador temporal hasta el golpe final.
+      var holder = li.querySelector('.opp-seat') || li;
+      tmp = document.createElement('span');
+      tmp.className = 'opp-count';
+      tmp.setAttribute('aria-hidden', 'true');
+      holder.appendChild(tmp);
+      cnt = tmp;
+    }
+    var shown = before;
+    if (cnt) {
+      cnt.textContent = String(before);
+    }
+    var kept = [];
+    var landed = 0;
+    var collect = function () {
+      each(kept, function (f, k) {
+        each(f.anims, function (a) { a.cancel(); });
+        var dx = av.cx - f.box.cx;
+        var dy = av.cy - f.box.cy;
+        // Remolino 3D hacia el avatar: cada carta gira sobre su eje vertical
+        // y se encoge mientras cae en espiral.
+        var spin = (k % 2 ? 1 : -1) * (300 + k * 20);
+        var a = f.node.animate([
+          { transform: tf(0, 0, f.box.a, 1), opacity: 1 },
+          { transform: tf(dx * 0.35 + (k % 2 ? 24 : -24), dy * 0.35 - 18, f.box.a + spin * 0.4, 1.15), opacity: 1, offset: 0.4 },
+          { transform: tf(dx, dy, spin, 0.25), opacity: 0 }
+        ], { duration: 460, delay: (kept.length - 1 - k) * 28, easing: 'cubic-bezier(.5,0,.75,0)', fill: 'both' });
+        var inner3d = f.node.firstChild;
+        var b3 = inner3d ? inner3d.animate([
+          { transform: 'rotateY(0deg)' }, { transform: 'rotateY(' + (k % 2 ? 540 : -540) + 'deg)' }
+        ], { duration: 460, delay: (kept.length - 1 - k) * 28, easing: 'ease-in', fill: 'both' }) : null;
+        f.anims = b3 ? [a, b3] : [a];
+        a.onfinish = function () {
+          var i = st.flights.indexOf(f);
+          if (i >= 0) {
+            st.flights.splice(i, 1);
+          }
+          if (f.node.parentNode) {
+            f.node.parentNode.removeChild(f.node);
+          }
+        };
+      });
+      var seatAv = li.querySelector('.seat-av');
+      var hitAt = 380 + (kept.length - 1) * 28;
+      setTimeout(function () {
+        if (tmp && tmp.parentNode) {
+          tmp.parentNode.removeChild(tmp);
+        }
+        each(newCards, function (c, i) {
+          c.style.visibility = '';
+          c.animate([{ opacity: 0, translate: '0 -14px' }, { opacity: 1, translate: '0 0' }],
+            { duration: 220, delay: i * 25, easing: 'cubic-bezier(.2,1.4,.4,1)', fill: 'backwards' });
+        });
+      }, hitAt);
+      setTimeout(function () {
+        if (seatAv && seatAv.isConnected) {
+          finale(n, seatAv);
+          if (n < 4) {
+            seatAv.animate([{ scale: '1' }, { scale: '1.18' }, { scale: '1' }], { duration: 300, easing: 'ease-out' });
+          }
+        }
+      }, hitAt);
+    };
+    var total = cz.delay + offs[n - 1] + PILE_MS + PILE_HOLD + 380 + (n - 1) * 28;
+    for (var k = 0; k < n; k++) {
+      (function (k) {
+        var t = {
+          cx: base.cx + (Math.random() - 0.5) * 6,
+          cy: base.cy - k * Math.min(PILE_RISE, 70 / n),
+          w: w, h: w * 1.45,
+          a: (Math.random() - 0.5) * 16
+        };
+        roce(cz.delay + offs[k]);
+        queue({ front: null, from: deck, to: t, appear: true, stack: true, dur: PILE_MS, delay: cz.delay + offs[k],
+          jitter: jitter(), easing: EASE_OUT, tumble: Math.random() < 0.5 ? -1 : 1,
+          onLand: function () {
+            sfx('carta', { rate: 0.9 + Math.random() * 0.2, gain: 0.7 });
+            fx('land', t.cx, t.cy, Number(li.getAttribute('data-seat')), heat(k));
+            chime(k);
+            quake(k, false);
+            badge(t.cx + (k % 2 ? 26 : -26), t.cy - t.h * 0.55, k, false);
+            if (cnt) {
+              shown += 1;
+              cnt.textContent = String(shown);
+              cnt.animate([{ scale: '1.5' }, { scale: '1' }], { duration: 240, easing: 'cubic-bezier(.2,1.6,.4,1)' });
+            }
+          },
+          keep: function (f) {
+            f.box = t;
+            var h = heat(k);
+            f.node.style.filter = 'drop-shadow(0 0 ' + (3 + h * 12).toFixed(0) + 'px hsl(' + (40 - h * 40).toFixed(0) + ' 100% 55% / ' + (0.5 + h * 0.45).toFixed(2) + '))';
+            // Salto al puntuar: crece, se tuerce y vuelve con rebote.
+            f.node.animate([
+              { scale: '1.32', rotate: (k % 2 ? 7 : -7) + 'deg' },
+              { scale: '0.96', rotate: (k % 2 ? -2 : 2) + 'deg', offset: 0.45 },
+              { scale: '1', rotate: '0deg' }
+            ], { duration: 280, easing: 'cubic-bezier(.2,1.5,.4,1)' });
+            kept.push(f);
+            landed++;
+            if (landed === n) {
+              setTimeout(function () {
+                if (st.flights.indexOf(f) >= 0) {
+                  collect();
+                }
+              }, PILE_HOLD);
+            }
+          } });
+      })(k);
+    }
+    return total;
+  }
+
+  function landFn(el) {
+    return function () { landSound(0, 1, 0.8); settle(el); };
+  }
+
+  function softLand() {
+    landSound(0, 1, 0.3);
+  }
+
+  function deal(b) {
+    var hand = b.querySelector('.hand[data-seat]');
+    var deckEl = document.getElementById('deck');
+    if (!hand || !deckEl) {
+      return;
+    }
+    var deck = box(deckEl.querySelector('.card') || deckEl);
+    var mine = hand.querySelectorAll('[data-card]');
+    var seats = [{ me: true, n: mine.length }];
+    each(b.querySelectorAll('li.opp[data-seat]'), function (li) {
+      if (!li.classList.contains('is-out')) {
+        seats.push({ li: li, n: Math.min(oppCount(li), 7) });
+      }
+    });
+    var rounds = 0;
+    var total = 0;
+    each(seats, function (p) { rounds = Math.max(rounds, p.n); total += p.n; });
+    if (!total) {
+      return;
+    }
+    var step = Math.max(18, Math.min(70, (DEAL_SPAN - DEAL_MS) / Math.max(1, total - 1)));
+    var hr = hand.getBoundingClientRect();
+    var k = 0;
+    for (var r = 0; r < rounds; r++) {
+      for (var i = 0; i < seats.length; i++) {
+        var p = seats[i];
+        if (r >= p.n) {
+          continue;
+        }
+        var delay = k * step;
+        k++;
+        if (p.me) {
+          var el = mine[r];
+          var t = box(el);
+          var half = t.w / 2;
+          t.cx = Math.min(Math.max(t.cx, hr.left + half), hr.right - half);
+          queue({ key: 'card:' + el.getAttribute('data-card'), front: el, from: deck, to: t, flip: true, appear: true,
+            dur: DEAL_MS, delay: delay, jitter: jitter(), onLand: landFn(el) });
+        } else {
+          var c = chipBox(p.li);
+          queue({ front: null, from: deck, to: { cx: c.cx, cy: c.cy, w: c.w, h: c.h, a: jitter() }, fade: true, appear: true,
+            dur: DEAL_MS, delay: delay, jitter: jitter(), onLand: softLand });
+        }
+      }
+    }
+    // La primera carta del descarte se da vuelta al terminar el reparto.
+    var top = document.getElementById('discard-top');
+    if (top) {
+      queue({ key: 'top', front: top, from: deck, to: box(top), flip: true, land: true, appear: true,
+        dur: PLAY_MS, delay: k * step + 60 });
+    }
+  }
+
+  // ---------- Eliminacion de un rival ----------
+  // El avatar recibe un golpe rojo y la ficha se apaga hasta su estado final
+  // (.opp.is-out ya define el gris): explica por que ese rival deja de jugar.
+  function eliminate(li, wait) {
+    var at = wait || 250;
+    var isMe = li.classList.contains('me-seat');
+    var key = isMe ? 'me' : li.getAttribute('data-seat');
+    var av = li.querySelector('.seat-av') || li;
+    var seat = seatNum(av);
+    // 1) Temblor con brillo rojo creciente: algo va a romperse.
+    li.animate([
+      { translate: '0 0', filter: 'drop-shadow(0 0 0 rgba(255,45,45,0))' },
+      { translate: '-4px 1px', offset: 0.15 }, { translate: '5px -1px', offset: 0.3 },
+      { translate: '-6px 0', offset: 0.45 }, { translate: '6px 1px', offset: 0.6 },
+      { translate: '-7px -1px', offset: 0.75 },
+      { translate: '0 0', filter: 'drop-shadow(0 0 16px rgba(255,45,45,.95))' }
+    ], { duration: ELIM_SHAKE, delay: at, easing: 'linear' });
+    // 2) Golpe: sello ELIMINADO, la ficha se rompe, la mesa salta y su
+    // sector se tine de rojo antes de quedar gris.
+    setTimeout(function () {
+      if (!li.isConnected) {
+        return;
+      }
+      var r = av.getBoundingClientRect();
+      sfx('sello', { gain: 1 });
+      quake(12, true);
+      fx('shatter', r, seat);
+      stamp(r.left + r.width / 2, r.top + r.height / 2, 'ELIMINADO');
+      var zp = document.querySelector('#board .zp[data-seat="' + key + '"]');
+      if (zp) {
+        zp.animate([{ fill: '#ff2a2a', fillOpacity: 0.55 }, { fill: '#ff2a2a', fillOpacity: 0.4, offset: 0.3 }, {}], { duration: 1100, easing: 'ease-out' });
+      }
+    }, at + ELIM_SHAKE);
+    // scale (propiedad individual): no pisa el translate(-50%,-50%) de la ficha.
+    li.animate([
+      { filter: 'grayscale(0)', opacity: 1, scale: '1' },
+      { filter: 'grayscale(0) brightness(1.6)', opacity: 1, scale: '1.15', offset: 0.15 },
+      { filter: 'grayscale(0.85)', opacity: 0.6, scale: '1' }
+    ], { duration: 1000, delay: at + ELIM_SHAKE, easing: EASE_OUT, fill: 'backwards' });
+    return at + ELIM_SHAKE;
+  }
+
+  // stamp: sello grande que cae sobre (x, y), queda un momento y se va.
+  function stamp(x, y, text) {
+    var el = document.createElement('div');
+    el.className = 'stamp';
+    el.textContent = text;
+    layer().appendChild(el);
+    // Dentro de la pantalla aunque la ficha este pegada al borde (el sello
+    // va torcido: un poco de margen extra).
+    var hw = el.offsetWidth / 2 + 10;
+    el.style.left = Math.min(Math.max(x, hw), window.innerWidth - hw) + 'px';
+    el.style.top = Math.max(y, el.offsetHeight) + 'px';
+    var flight = { node: el, anims: [] };
+    st.flights.push(flight);
+    var a = el.animate([
+      { transform: 'translate(-50%,-50%) rotate(-24deg) scale(3)', opacity: 0 },
+      { transform: 'translate(-50%,-50%) rotate(-10deg) scale(0.92)', opacity: 1, offset: 0.12 },
+      { transform: 'translate(-50%,-50%) rotate(-10deg) scale(1)', opacity: 1, offset: 0.2 },
+      { transform: 'translate(-50%,-50%) rotate(-10deg) scale(1)', opacity: 1, offset: 0.8 },
+      { transform: 'translate(-50%,-40%) rotate(-10deg) scale(0.96)', opacity: 0 }
+    ], { duration: 1700, easing: 'ease-out', fill: 'both' });
+    flight.anims = [a];
+    a.onfinish = function () {
+      var i = st.flights.indexOf(flight);
+      if (i >= 0) {
+        st.flights.splice(i, 1);
+      }
+      if (el.parentNode) {
+        el.parentNode.removeChild(el);
+      }
+    };
+  }
+
+  // ---------- Victoria ----------
+  // El ganador recibe un golpe dorado y una tanda de fuegos artificiales;
+  // si ganaste tu, ademas confeti y el rotulo GANASTE. Devuelve los ms que
+  // dura (el cartel final espera).
+  function celebrate(b, at) {
+    var wins = [];
+    each(b.querySelectorAll('li.opp.is-winner, .me-seat.is-winner'), function (el) {
+      wins.push(el);
+    });
+    if (!wins.length) {
+      return 0;
+    }
+    var meWin = !!b.querySelector('.me-seat.is-winner');
+    var first = wins[0];
+    var name = meWin ? '' : ((first.querySelector('.opp-name') || {}).textContent || '');
+    setTimeout(function () {
+      fx('heat', 1);
+      sfx('golpe', { rate: 0.85, gain: 1 });
+      quake(14, true);
+      each(wins, function (w) {
+        var av = w.querySelector('.seat-av') || w;
+        var r = av.getBoundingClientRect();
+        fx('slam', r.left + r.width / 2, r.top + r.height / 2, 1, seatNum(av));
+        av.animate([
+          { scale: '1', filter: 'brightness(1)' },
+          { scale: '1.8', filter: 'brightness(1.7) drop-shadow(0 0 22px rgba(255,212,59,1))', offset: 0.18 },
+          { scale: '1.35', filter: 'brightness(1.3) drop-shadow(0 0 14px rgba(255,212,59,.9))', offset: 0.5 },
+          { scale: '1', filter: 'brightness(1)' }
+        ], { duration: WIN_MS, easing: 'ease-out' });
+      });
+      banner(meWin ? 'GANASTE!' : 'GANA ' + name.toUpperCase());
+    }, at);
+    // Fuegos: alrededor del ganador (o por toda la pantalla si eres tu).
+    var shots = meWin ? 6 : 4;
+    for (var i = 0; i < shots; i++) {
+      (function (i) {
+        setTimeout(function () {
+          var av = (first.querySelector('.seat-av') || first).getBoundingClientRect();
+          var x = meWin ? window.innerWidth * (0.15 + Math.random() * 0.7) : av.left + av.width / 2 + (Math.random() - 0.5) * 360;
+          var y = meWin ? window.innerHeight * (0.12 + Math.random() * 0.4) : av.top + av.height / 2 + (Math.random() - 0.7) * 220;
+          fx('firework', x, y, i);
+          sfx('estallido', { rate: 0.85 + Math.random() * 0.3, gain: 0.7 + Math.random() * 0.3 });
+        }, at + 320 + i * (meWin ? 330 : 420));
+      })(i);
+    }
+    if (meWin) {
+      setTimeout(function () { fx('confetti'); }, at + 500);
+    }
+    return WIN_MS + 400;
+  }
+
+  // banner: rotulo de victoria en el centro de la pantalla.
+  function banner(text) {
+    var el = document.createElement('div');
+    el.className = 'win-banner';
+    el.textContent = text;
+    // Que quepa en una linea: ~0.62 em por caracter en esta tipografia.
+    el.style.fontSize = Math.min(110, window.innerWidth * 0.9 / (text.length * 0.62)).toFixed(0) + 'px';
+    layer().appendChild(el);
+    var flight = { node: el, anims: [] };
+    st.flights.push(flight);
+    var a = el.animate([
+      { transform: 'translate(-50%,-50%) perspective(600px) rotateX(80deg) scale(2.2)', opacity: 0 },
+      { transform: 'translate(-50%,-50%) perspective(600px) rotateX(-8deg) scale(0.95)', opacity: 1, offset: 0.14 },
+      { transform: 'translate(-50%,-50%) perspective(600px) rotateX(0deg) scale(1)', opacity: 1, offset: 0.22 },
+      { transform: 'translate(-50%,-50%) scale(1.04)', opacity: 1, offset: 0.85 },
+      { transform: 'translate(-50%,-90%) scale(0.9)', opacity: 0 }
+    ], { duration: WIN_MS + 500, easing: 'ease-out', fill: 'both' });
+    flight.anims = [a];
+    a.onfinish = function () {
+      var i = st.flights.indexOf(flight);
+      if (i >= 0) {
+        st.flights.splice(i, 1);
+      }
+      if (el.parentNode) {
+        el.parentNode.removeChild(el);
+      }
+    };
+  }
+
+
+  // holdOut: el asiento seat se elimina cuando termine su pila (ms).
+  function holdOut(seat, ms) {
+    st.outWait[seat] = Math.max(st.outWait[seat] || 0, ms || 0);
+  }
+
+  // keepAlive: mientras se forma la pila, la ficha del rival sigue viva: se
+  // oculta el rotulo ELIMINADO y se muestra un contador temporal.
+  function keepAlive(li, ms) {
+    var state = li.querySelector('.opp-state');
+    if (state) {
+      state.animate([{ opacity: 0 }, { opacity: 0 }], { duration: ms });
+    }
+  }
+
+  // ---------- Fin de partida ----------
+  // El cartel final espera a que la ultima carta aterrice en el descarte.
+  function delayEnd(b, wait) {
+    var bd = b.querySelector('.backdrop-end');
+    if (!bd) {
+      return;
+    }
+    bd.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, delay: wait, easing: 'ease-out', fill: 'backwards' });
+    var m = bd.querySelector('.modal');
+    if (m) {
+      m.animate([
+        { transform: 'translateY(18px) scale(0.94)', opacity: 0 },
+        { transform: 'none', opacity: 1 }
+      ], { duration: 420, delay: wait + 80, easing: EASE_OUT, fill: 'backwards' });
+    }
+  }
+
+  // ---------- Sala de espera: quien entra ----------
+  function lobbyEnter(prev, b) {
+    if (!prev || !prev.lobby) {
+      return;
+    }
+    var gentle = prefersReduced();
+    each(b.querySelectorAll('.players .player:not(.is-empty)'), function (li) {
+      var n = li.querySelector('.player-name');
+      if (!n || prev.lobby[n.textContent]) {
+        return;
+      }
+      li.animate(gentle ? [{ opacity: 0 }, { opacity: 1 }] : [
+        { opacity: 0, transform: 'translateY(8px) scale(0.97)' },
+        { opacity: 1, transform: 'none' }
+      ], { duration: gentle ? 200 : 320, easing: EASE_OUT });
+      var av = li.querySelector('.avatar');
+      if (av && !gentle) {
+        av.animate([{ transform: 'scale(0.4)' }, { transform: 'scale(1.12)', offset: 0.6 }, { transform: 'scale(1)' }],
+          { duration: 420, delay: 60, easing: EASE_OUT, fill: 'backwards' });
+      }
+    });
+  }
+
+  // ---------- Movimiento reducido ----------
+  // Sin vuelos ni sacudidas: lo nuevo (cartas recibidas, tope del descarte,
+  // rival eliminado) aparece con un fundido breve para que el cambio se note.
+  function soft(prev, b) {
+    var fadeIn = function (el, dur) {
+      el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: dur || 200, easing: 'ease-out' });
+    };
+    each(b.querySelectorAll('.hand [data-card]'), function (el) {
+      if (!prev.hand[el.getAttribute('data-card')]) {
+        fadeIn(el);
+      }
+    });
+    var top = document.getElementById('discard-top');
+    if (top && (top.getAttribute('data-top-card') || '') !== prev.topId) {
+      fadeIn(top.parentNode, 220);
+    }
+    each(b.querySelectorAll('li.opp.is-out[data-seat]'), function (li) {
+      var p = prev.opps[li.getAttribute('data-seat')];
+      if (p && !p.out) {
+        li.animate([{ opacity: 1, filter: 'grayscale(0)' }, { opacity: 0.6, filter: 'grayscale(0.85)' }],
+          { duration: 400, easing: 'ease-out', fill: 'backwards' });
+      }
+    });
   }
 
   function shake(el, delay) {
@@ -595,6 +1446,40 @@
     ], { duration: 760, delay: delay, easing: 'ease-out' });
   }
 
+  // La pausa ya viene del reloj del servidor. Mantener activos el chat y
+  // el selector de mesa mientras terminan los vuelos del robo multiple.
+  var dealTimer;
+  function syncDeal(b) {
+    clearTimeout(dealTimer);
+    var draw = b.querySelector('.draw-anim');
+    if (!draw) return;
+    var me = b.querySelector('.me');
+    var controls = b.querySelectorAll('.me button[hx-post], .btn-accuse, .modal:not(.modal-end) button[hx-post]');
+    if (me) me.classList.add('is-dealing');
+    each(controls, function (btn) {
+      if (!btn.disabled) {
+        btn.setAttribute('aria-disabled', 'true');
+        btn.setAttribute('data-deal-lock', '');
+      }
+    });
+    dealTimer = setTimeout(function () {
+      draw.remove();
+      if (me) me.classList.remove('is-dealing');
+      each(controls, function (btn) {
+        if (btn.hasAttribute('data-deal-lock')) {
+          btn.removeAttribute('data-deal-lock');
+          btn.removeAttribute('aria-disabled');
+        }
+      });
+    }, Math.max(0, num(draw.getAttribute('data-left-ms'))));
+  }
+  document.addEventListener('click', function (ev) {
+    if (ev.target.closest && ev.target.closest('[data-deal-lock]')) {
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+    }
+  }, true);
+
   // ---------- Enganche con htmx ----------
   function isBoard(ev) {
     var t = (ev.detail && ev.detail.target) || ev.target;
@@ -610,8 +1495,11 @@
     var b = board();
     var table = b && b.querySelector('.table');
     if (!table) {
-      // Sala de espera: sin mesa no hay nada que animar.
+      // Sala de espera: solo la entrada de quien llega.
       cancelAll();
+      if (canAnimate && !document.hidden) {
+        lobbyEnter(prev, b);
+      }
       st.version = -1;
       st.topId = '';
       st.topNode = null;
@@ -623,6 +1511,7 @@
       hand.scrollLeft = prev.scroll; // igual que app.js, pero antes de medir
     }
     updatePile(document.getElementById('discard-top'));
+    syncDeal(b);
     var meta = metaOf(b);
     if (meta.version === st.version) {
       reapplyHidden(); // eco de la misma version: no repetir
@@ -631,41 +1520,62 @@
     var first = st.version < 0 || meta.version < st.version;
     st.version = meta.version;
     cancelAll();
+    // Partida nueva desde la sala de espera o desde la revancha: reparto.
+    var isNew = prev && (prev.lobby || prev.finished) && table.getAttribute('data-phase') !== 'finished';
+    if (isNew && !reduced()) {
+      if (meta.playFresh) {
+        st.playCard = meta.playCard;
+      }
+      deal(b);
+      return;
+    }
     if (first || !prev || !prev.ok || reduced()) {
       if (meta.playFresh) {
         st.playCard = meta.playCard;
+      }
+      if (!first && prev && prev.ok && canAnimate && !document.hidden && prefersReduced()) {
+        soft(prev, b);
       }
       return;
     }
     run(prev, b, meta);
   }
 
-  // Version y diseno de mesa de un board entrante (HTML en texto);
-  // version -1 si no es mesa.
+  // Version de mesa de un board entrante (HTML en texto); -1 si no es mesa.
   var reVersion = /<section class="table[^>]*?data-version="(\d+)"/;
-  var reTheme = /<section class="table[^>]*?data-theme="([a-z]+)"/;
   function incomingVersion(html) {
     var m = typeof html === 'string' ? reVersion.exec(html) : null;
     return m ? num(m[1]) : -1;
   }
-  function incomingTheme(html) {
-    var m = typeof html === 'string' ? reTheme.exec(html) : null;
-    return m ? m[1] : '';
+
+  // lobbyKey normaliza un board de sala de espera para compararlo: la
+  // respuesta del POST trae ademas el #flash fuera de banda y el SSE llega
+  // recortado. '' si no es sala de espera.
+  function lobbyKey(html) {
+    if (typeof html !== 'string' || incomingVersion(html) >= 0 || html.indexOf('class="lobby') < 0) {
+      return '';
+    }
+    var i = html.indexOf('<div id="flash"');
+    return (i >= 0 ? html.slice(0, i) : html).replace(/\r\n?/g, '\n').trim();
   }
 
   // El actor recibe su board dos veces (respuesta del POST y eco SSE) con
   // la misma version y el mismo estado: el segundo no se aplica, asi no
-  // corta el reacomodo ni la sacudida en curso. Un cambio de diseno de mesa
-  // (v11) no sube la version de la partida, asi que tambien se compara.
+  // corta el reacomodo ni la sacudida en curso.
   function sameVersion(html) {
     var b = board();
     var cur = b && b.querySelector('.table[data-version]');
     if (!cur) {
-      return false;
+      // Sala de espera (sin version): el mismo HTML que el ultimo aplicado
+      // es el eco del propio clic; repintarlo cortaria la entrada animada.
+      return lobbyKey(html) !== '' && lobbyKey(html) === st.lobbyHtml;
     }
     var v = incomingVersion(html);
+    var theme = /<section class="table[^>]*?data-theme="([a-z]+)"/.exec(html);
+    var game = /<section class="table[^>]*?data-game="([0-9]+)"/.exec(html);
     return v >= 0 && v === num(cur.getAttribute('data-version')) &&
-      incomingTheme(html) === (cur.getAttribute('data-theme') || '');
+      theme && theme[1] === cur.getAttribute('data-theme') &&
+      game && game[1] === cur.getAttribute('data-game');
   }
 
   document.addEventListener('htmx:beforeSwap', function (ev) {
@@ -675,6 +1585,9 @@
     if (ev.detail.shouldSwap && !ev.detail.isError && sameVersion(ev.detail.serverResponse)) {
       ev.detail.shouldSwap = false;
       return;
+    }
+    if (!ev.detail.isError) {
+      st.lobbyHtml = lobbyKey(ev.detail.serverResponse);
     }
     st.pending = snapshot();
   });
@@ -686,6 +1599,7 @@
       ev.preventDefault();
       return;
     }
+    st.lobbyHtml = ev.detail ? lobbyKey(ev.detail.data) : '';
     st.pending = snapshot();
   });
   document.addEventListener('htmx:afterSwap', afterSwap);
@@ -696,12 +1610,13 @@
     }
   });
 
-  // Estado inicial (pagina completa): no se anima, solo la pila.
-  (function init() {
+  // Estado inicial: pila y, en partidas nuevas, reparto.
+  function init() {
     var b = board();
     if (!b || !b.querySelector('.table')) {
       return;
     }
+    syncDeal(b);
     var meta = metaOf(b);
     st.version = meta.version;
     if (meta.playFresh) {
@@ -709,5 +1624,17 @@
     }
     updatePile(document.getElementById('discard-top'));
     keepTop();
-  })();
+    // El inicio rapido llega por navegacion completa, sin swap de la sala.
+    if (meta.version === 1 && !reduced() && b.querySelector('.hand[data-seat]')) {
+      var key = 'unox-deal:' + location.pathname;
+      var game = b.querySelector('.table').getAttribute('data-game');
+      try {
+        if (sessionStorage.getItem(key) === game) return;
+        sessionStorage.setItem(key, game);
+      } catch (err) { /* El reparto funciona sin almacenamiento. */ }
+      deal(b);
+      launch();
+    }
+  }
+  init();
 })();

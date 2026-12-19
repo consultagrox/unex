@@ -1,6 +1,4 @@
-// UNOX - musica ambiente y efectos de sonido (archivo externo,
-// compatible con la CSP script-src 'self'; sin dependencias ni archivos de
-// audio: todo se sintetiza con la Web Audio API, asi funciona sin conexion).
+// UNOX - musica ambiente y efectos de sonido (musica sintetizada y efectos de mesa locales).
 //
 // API global: window.AvSound.play(nombre) con nombre en
 //   shuffle  barajado y reparto (riffle de cartas)
@@ -384,15 +382,42 @@
     }
   };
 
-  function play(name) {
-    if (!prefs.sfx || !effects[name]) {
+  // Una sola descarga por efecto. Todas las voces usan el control SFX de UNOX.
+  var clips = ["carta","ficha","mult","roce","golpe","fuego","sello","estallido"];
+  var samples = Object.create(null);
+  function sample(name) {
+    if (!samples[name]) {
+      samples[name] = fetch('/static/audio/' + name + '.mp3')
+        .then(function (r) { return r.arrayBuffer(); })
+        .then(function (data) { return ctx.decodeAudioData(data); })
+        .catch(function () { return null; });
+    }
+    return samples[name];
+  }
+  function play(name, options) {
+    if (!prefs.sfx || (!effects[name] && clips.indexOf(name) < 0)) {
       return;
     }
     var c = audio();
     if (!c || c.state !== 'running') {
       return; // sin toque previo del usuario el navegador no deja sonar
     }
-    effects[name](c.currentTime + 0.02);
+    if (effects[name]) {
+      effects[name](c.currentTime + 0.02);
+      return;
+    }
+    var started = performance.now();
+    sample(name).then(function (buffer) {
+      if (!buffer || !prefs.sfx || document.hidden || performance.now() - started > 350) return;
+      var src = c.createBufferSource();
+      var level = c.createGain();
+      src.buffer = buffer;
+      src.playbackRate.value = (options && options.rate) || 1;
+      level.gain.value = .55 * ((options && options.gain) || 1);
+      src.connect(level);
+      level.connect(sfxBus);
+      src.start();
+    });
   }
 
   // ---------- Botones ----------
