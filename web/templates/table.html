@@ -41,7 +41,7 @@
 <ul class="opps" aria-label="Rivales">
 {{range $i, $o := .Opponents}}<li class="opp slot-{{$i}}{{if .IsActor}} is-actor{{end}}{{if .Danger}} is-danger{{end}}{{if .Eliminated}} is-out{{end}}{{if .IsWinner}} is-winner{{end}}{{if .Hit}} is-hit{{end}}" data-seat="{{.Seat}}">
 <div class="opp-seat">
-<span class="seat-av av-{{.Seat}}" aria-hidden="true">{{if and .IsBot (gt (len .Name) 4)}}{{slice .Name 4 5}}{{else if .Name}}{{slice .Name 0 1}}{{end}}{{if .IsBot}}{{template "boticon"}}{{end}}</span>
+<span class="seat-av av-{{.Seat}}" aria-hidden="true" data-face="{{.Name}}" data-face-seat="{{.Seat}}" data-face-cards="{{.CardCount}}" data-face-max="{{$.MercyLimit}}"><span class="av-letter">{{if and .IsBot (gt (len .Name) 4)}}{{slice .Name 4 5}}{{else if .Name}}{{slice .Name 0 1}}{{end}}</span>{{if .IsBot}}{{template "boticon"}}{{end}}</span>
 {{if not .Eliminated}}<span class="opp-count" aria-label="{{.CardCount}} carta{{if ne .CardCount 1}}s{{end}}">{{.CardCount}}</span>{{end}}
 </div>
 <div class="opp-head"><span class="opp-name">{{.Name}}</span>{{if .IsBot}}<span class="sr-only"> (bot)</span>{{end}}</div>
@@ -52,7 +52,7 @@
 </li>
 {{end}}</ul>
 
-{{with .Notice}}<div class="notice n-{{.Kind}} tone-{{.Tone}}" data-notice="{{.ID}}" data-notice-kind="{{.Kind}}" data-notice-left-ms="{{.LeftMs}}"{{if gt .LeftMs 0}} style="--left: {{.LeftMs}}ms"{{end}}><span class="notice-ico" aria-hidden="true">{{template "noticeicon" .Kind}}</span><span class="notice-text">{{.Text}}</span></div>{{end}}
+{{with .Notice}}<div class="notice n-{{.Kind}} tone-{{.Tone}}" data-notice="{{.ID}}" data-notice-kind="{{.Kind}}" data-notice-actor="{{.Actor}}" data-notice-seat="{{.Seat}}" data-notice-left-ms="{{.LeftMs}}"{{if gt .LeftMs 0}} style="--left: {{.LeftMs}}ms"{{end}}><span class="notice-ico" aria-hidden="true">{{template "noticeicon" .Kind}}</span><span class="notice-text">{{.Text}}</span></div>{{end}}
 <div class="center cur-{{.CurrentColor}}">
 <div id="dir-arrows" class="dir-arrows {{if lt .Direction 0}}dir-ccw{{else}}dir-cw{{end}}" aria-hidden="true">{{template "dirarrow" "dir-l"}}{{template "dirarrow" "dir-r"}}</div>
 <div class="pile">
@@ -64,7 +64,7 @@
 </div>
 
 <div class="me-seat{{if .IAmEliminated}} is-out{{end}}{{if .IWon}} is-winner{{end}}{{if .Me.Danger}} is-danger{{end}}{{if .Me.IsActor}} is-actor{{end}}{{if .Me.Hit}} is-hit{{end}}">
-<span class="seat-av av-{{.Me.Seat}}" aria-hidden="true">{{if .Me.Name}}{{slice .Me.Name 0 1}}{{end}}</span>
+<span class="seat-av av-{{.Me.Seat}}" aria-hidden="true" data-face="{{.Me.Name}}" data-face-seat="{{.Me.Seat}}" data-face-cards="{{.Me.CardCount}}" data-face-max="{{.MercyLimit}}"><span class="av-letter">{{if .Me.Name}}{{slice .Me.Name 0 1}}{{end}}</span></span>
 <div class="me-info">
 <span class="me-name">{{.Me.Name}}</span>
 {{if gt .MercyLimit 0}}<span class="me-count" title="Limite: {{.MercyLimit}} cartas"><strong>{{.Me.CardCount}}</strong> / {{.MercyLimit}}</span>

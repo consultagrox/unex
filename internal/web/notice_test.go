@@ -156,6 +156,13 @@ func TestNoticeRendered(t *testing.T) {
 		`data-notice-left-ms="5900"`,
 		`tone-me`,
 		`Ana te salto: pierdes el turno`,
+		// Avatares: quien provoca el aviso y a quien afecta, y la cara de
+		// cada asiento con sus cartas y el limite (desgaste).
+		`data-notice-actor="1"`,
+		`data-notice-seat="0"`,
+		`data-face="Ana" data-face-seat="1"`,
+		`data-face-seat="0" data-face-cards="1"`,
+		`<span class="av-letter">`,
 	} {
 		if !strings.Contains(html, want) {
 			t.Errorf("falta %s en la mesa", want)

@@ -1022,6 +1022,41 @@ html.swirl-resume .fx-swirl { animation: none; }
   text-transform: uppercase;
   box-shadow: 0 3px 8px rgb(0 0 0 / 0.35);
 }
+/* Cara pixel art (avatar.js): llena el circulo, con la cabeza asomando
+   desde abajo; la inicial queda solo sin JS. */
+.seat-av.has-face .av-letter { display: none; }
+.seat-av .face {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 35%, rgb(255 255 255 / 0.22), transparent 70%);
+}
+.seat-av .face svg {
+  position: absolute;
+  left: 50%;
+  bottom: -9%;
+  width: 92%;
+  height: auto;
+  translate: -50% 0;
+  image-rendering: pixelated;
+}
+.seat-av .face[data-expr="pain"] svg, .seat-av .face[data-expr="shock"] svg { animation: face-jolt 0.35s ease-out; }
+.seat-av .face[data-expr="yell"] svg, .seat-av .face[data-expr="win"] svg { animation: face-hop 0.5s ease-out; }
+@keyframes face-jolt {
+  0% { translate: -50% 0; }
+  25% { translate: -58% 4%; }
+  55% { translate: -44% -2%; }
+  100% { translate: -50% 0; }
+}
+@keyframes face-hop {
+  0%, 100% { translate: -50% 0; }
+  40% { translate: -50% -10%; }
+}
+.seat-av .bot-ico { z-index: 1; }
+@media (prefers-reduced-motion: reduce) {
+  .seat-av .face svg { animation: none !important; }
+}
 .av-0 { --av-bg: #1864ab; }
 .av-1 { --av-bg: #c2255c; }
 .av-2 { --av-bg: #c2410c; }

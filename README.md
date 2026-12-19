@@ -24,7 +24,7 @@ Vacia tu mano antes de que la nieve te entierre.
 | Tiempo real | Server-Sent Events + `htmx-ext-sse` 2.2.2 | la mesa se actualiza sin recargar para todos los jugadores |
 | Estilos | CSS puro | mobile-first, `100dvh`, `env(safe-area-inset-*)`, tema claro/oscuro, `prefers-reduced-motion` |
 | Graficos | CSS + SVG inline | cartas, iconos y paisajes sin imagenes externas |
-| JS propio | `web/static/app.js` + `web/static/anim.js` + `web/static/feel.js` | atajos, reloj interpolado y animaciones de cartas con Web Animations API (FLIP, giro 3D); sin dependencias ni `eval` |
+| JS propio | `web/static/app.js` + `web/static/anim.js` + `web/static/feel.js` + `web/static/avatar.js` | atajos, reloj interpolado y animaciones de cartas con Web Animations API (FLIP, giro 3D); sin dependencias ni `eval` |
 
 htmx y su extension SSE estan incluidos en `web/static/` (licencia 0BSD), asi
 que el juego funciona sin conexion a internet.
@@ -211,6 +211,15 @@ los intercambios de htmx por POST y por SSE:
     la mano del eliminado arde junto al sello ELIMINADO.
   - Los avisos entran letra a letra y se mecen; el rotulo de victoria
     tambien ondula. El texto completo queda en `aria-label`.
+- Avatares pixel art (`web/static/avatar.js`): cada jugador tiene una cara
+  propia de 24x28 pixeles, siempre la misma para su nombre (forma de cabeza,
+  piel, peinado, color de pelo, barba y pecas). Se deteriora con las cartas
+  en mano (5 grados, de limpio a ojo morado, hasta el limite de Piedad o 25)
+  y reacciona a la partida: mueca al recibir 2 o mas cartas, ceno si le
+  saltan, sonrisa malvada al tirar un comodin o castigar, ojos como platos
+  con la ruleta, grito al cantar ULTIMA, ojos en X al quedar eliminado y
+  alegria al ganar. En reposo mira de reojo a los lados. Sin JS queda la
+  inicial de siempre.
 - Con `prefers-reduced-motion` no hay vuelos ni sacudidas: lo nuevo (cartas
   recibidas, tope del descarte, rival eliminado) aparece con un fundido
   breve. Tampoco flotan ni se inclinan las cartas, ni ondula el texto: el

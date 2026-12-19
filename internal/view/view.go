@@ -246,5 +246,6 @@ type Notice struct {
 	Text   string // "Bot Beto te salto: pierdes el turno"
 	Tone   string // "me" (te afecta), "mine" (lo hiciste tu), "other"
 	Seat   int    // asiento a resaltar (-1 ninguno)
+	Actor  int    // asiento que lo provoco (-1 ninguno; avatares)
 	LeftMs int64  // ms que le quedan visible (0 = sin vencimiento)
 }

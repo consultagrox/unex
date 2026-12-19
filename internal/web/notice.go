@@ -20,7 +20,7 @@ const (
 // o nil si no hay o ya vencio. El fin por tiempo gana a cualquier aviso.
 func buildNotice(g *engine.Game, mySeat int, nowMs int64) *view.Notice {
 	if g.EndReason == engine.EndTimeUp {
-		return &view.Notice{ID: g.Clock.RefMs, Kind: "time_up", Text: "Se acabo el tiempo", Tone: "other", Seat: -1}
+		return &view.Notice{ID: g.Clock.RefMs, Kind: "time_up", Text: "Se acabo el tiempo", Tone: "other", Seat: -1, Actor: -1}
 	}
 	ni := g.LastNotice
 	if ni == nil {
@@ -115,5 +115,9 @@ func buildNotice(g *engine.Game, mySeat int, nowMs int64) *view.Notice {
 	if ni.Kind == engine.NoticeRotate || seat == engine.NoSeat {
 		seat = -1
 	}
-	return &view.Notice{ID: ni.AtMs, Kind: string(ni.Kind), Text: text, Tone: tone, Seat: seat, LeftMs: left}
+	who := actor
+	if who == engine.NoSeat {
+		who = -1
+	}
+	return &view.Notice{ID: ni.AtMs, Kind: string(ni.Kind), Text: text, Tone: tone, Seat: seat, Actor: who, LeftMs: left}
 }
