@@ -207,6 +207,9 @@ func TestPiedadEnRuleta(t *testing.T) {
 	if totalCards(g) != 2+22+1+1+10 {
 		t.Fatalf("total de cartas %d", totalCards(g))
 	}
+	if rv := g.LastReveal; rv == nil || !rv.Mercy || rv.Found || len(rv.Cards) != 8 {
+		t.Fatalf("ruleta cortada por Piedad: %+v", rv)
+	}
 }
 
 // ---------- Regla del 7 ----------
@@ -324,6 +327,23 @@ func TestRuleta(t *testing.T) {
 	}
 	if len(g.DrawPile) != 1 {
 		t.Fatalf("mazo restante %d", len(g.DrawPile))
+	}
+	// LastReveal guarda las cartas en el orden en que salieron: la ultima es G9.
+	rv := g.LastReveal
+	if rv == nil || rv.Seat != 1 || rv.Color != Green || !rv.Found || rv.Mercy || len(rv.Cards) != 4 {
+		t.Fatalf("LastReveal: %+v", rv)
+	}
+	want := []int{pile[4].ID, pile[3].ID, pile[2].ID, g9.ID}
+	for i, c := range rv.Cards {
+		if c.ID != want[i] {
+			t.Fatalf("orden revelado %d: id %d, quiero %d", i, c.ID, want[i])
+		}
+	}
+	// Clone copia las cartas (no comparte el slice).
+	c := g.Clone()
+	c.LastReveal.Cards[0].ID = -1
+	if g.LastReveal.Cards[0].ID == -1 {
+		t.Fatal("Clone comparte LastReveal.Cards")
 	}
 }
 

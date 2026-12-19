@@ -288,6 +288,11 @@ func (g *Game) Clone() *Game {
 		pi := *g.LastPenalty
 		c.LastPenalty = &pi
 	}
+	if g.LastReveal != nil {
+		rv := *g.LastReveal
+		rv.Cards = cloneCards(g.LastReveal.Cards)
+		c.LastReveal = &rv
+	}
 	if g.House != nil {
 		h := *g.House
 		c.House = &h

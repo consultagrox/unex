@@ -95,6 +95,19 @@ type PlayInfo struct {
 	AtMs     int64 `json:"at"` // Clock.RefMs al jugar
 }
 
+// RevealInfo es la ultima ruleta de color: las cartas reveladas EN ORDEN
+// (la ultima es la que trajo el color, salvo que Piedad o el mazo vacio la
+// corten antes). Cards solo se muestra a la victima; los demas ven cuantas
+// fueron y en cual aparecio el color.
+type RevealInfo struct {
+	Seat  int    `json:"seat"`
+	Color Color  `json:"color"`
+	Cards []Card `json:"cards"`
+	Found bool   `json:"found"`           // la ultima es del color elegido
+	Mercy bool   `json:"mercy,omitempty"` // la victima llego al limite y quedo eliminada
+	AtMs  int64  `json:"at"`
+}
+
 // PenaltyInfo describe el ultimo castigo por precoz (v3): la carta que se
 // intento tirar y fue devuelta a la mano.
 type PenaltyInfo struct {
@@ -206,12 +219,13 @@ type Game struct {
 	Mode             Mode         `json:"mode,omitempty"`
 	OutOfTurnPenalty bool         `json:"oot,omitempty"`
 	Clock            Clock        `json:"clock"`
-	LastDraw         *DrawInfo    `json:"last_draw,omitempty"` // ultimo robo de 2+ cartas
-	LastPlay         *PlayInfo    `json:"last_play,omitempty"` // v3: ultima carta jugada
-	LastPenalty      *PenaltyInfo `json:"last_oot,omitempty"`  // v3: ultimo castigo por precoz
-	Winners          []int        `json:"winners,omitempty"`   // empate por tiempo: todos los ganadores (Winner = Winners[0])
-	EndReason        string       `json:"end,omitempty"`       // EndEmptyHand | EndLastAlive | EndTimeUp
-	House            *HouseRules  `json:"house,omitempty"`     // v4: reglas opcionales 7/0 (nil = legado)
+	LastDraw         *DrawInfo    `json:"last_draw,omitempty"`   // ultimo robo de 2+ cartas
+	LastPlay         *PlayInfo    `json:"last_play,omitempty"`   // v3: ultima carta jugada
+	LastPenalty      *PenaltyInfo `json:"last_oot,omitempty"`    // v3: ultimo castigo por precoz
+	LastReveal       *RevealInfo  `json:"last_reveal,omitempty"` // ultima ruleta: cartas reveladas en orden
+	Winners          []int        `json:"winners,omitempty"`     // empate por tiempo: todos los ganadores (Winner = Winners[0])
+	EndReason        string       `json:"end,omitempty"`         // EndEmptyHand | EndLastAlive | EndTimeUp
+	House            *HouseRules  `json:"house,omitempty"`       // v4: reglas opcionales 7/0 (nil = legado)
 
 	// Temporizador de turno (v5). TurnMs = 0 lo desactiva (estados viejos).
 	// TurnDeadlineMs es el unix ms en que vence la decision del Actor: se

@@ -521,6 +521,7 @@ func buildTable(code string, version int64, g *engine.Game, mySeat int, isHost b
 			LeftMs:    d.UntilMs - nowMs,
 		}
 	}
+	t.Reveal = buildReveal(g, mySeat, nowMs)
 	t.Anim = buildAnim(g, version, mySeat)
 	t.Alert, t.AlertKind = alertFrom(events, g.EndReason, nowMs)
 	if t.Direction != -1 {
@@ -588,4 +589,44 @@ func buildTable(code string, version int64, g *engine.Game, mySeat int, isHost b
 		t.Log = append(t.Log, view.LogEntry{Seq: e.Seq, Text: e.Text, Type: e.Type, Seat: e.Seat})
 	}
 	return t, nil
+}
+
+// revealShowMs: cuanto despues de la ruleta se sigue mandando la ventana (el
+// cliente la abre una sola vez por ruleta y solo si llega a tiempo).
+const revealShowMs = 20000
+
+// buildReveal arma la ventana de la ultima ruleta. La victima ve las caras
+// en el orden en que salieron; los demas (y los espectadores), dorsos y en
+// cual aparecio el color, sin revelar cartas de la mano ajena.
+func buildReveal(g *engine.Game, mySeat int, nowMs int64) *view.Reveal {
+	rv := g.LastReveal
+	if rv == nil || len(rv.Cards) == 0 || rv.Seat < 0 || rv.Seat >= len(g.Players) || nowMs-rv.AtMs > revealShowMs {
+		return nil
+	}
+	r := &view.Reveal{
+		Key:       strconv.Itoa(rv.Seat) + "-" + strconv.FormatInt(rv.AtMs, 10),
+		Seat:      rv.Seat,
+		Name:      g.Players[rv.Seat].Name,
+		IsMe:      rv.Seat == mySeat,
+		Color:     string(rv.Color),
+		ColorName: engine.ColorName(rv.Color),
+		Count:     len(rv.Cards),
+		Found:     rv.Found,
+		Mercy:     rv.Mercy,
+	}
+	if d := g.LastDraw; d != nil && d.Seat == rv.Seat && d.StartMs >= rv.AtMs {
+		r.WaitMs = max(0, d.UntilMs-nowMs)
+	}
+	ids := make([]string, 0, len(rv.Cards))
+	for i, c := range rv.Cards {
+		it := view.RevealItem{N: i + 1, Last: i == len(rv.Cards)-1}
+		if r.IsMe {
+			vc := viewCard(c, false)
+			it.Card = &vc
+			ids = append(ids, strconv.Itoa(c.ID))
+		}
+		r.Items = append(r.Items, it)
+	}
+	r.IDs = strings.Join(ids, " ")
+	return r
 }

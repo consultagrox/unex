@@ -84,7 +84,12 @@ Valores de robo: draw2=2, draw4=4, reverse_draw4=4, draw6=6, draw10=10.
    vivo. Esa persona hace ActChooseColor; revela cartas del mazo de a una
    llevandolas a su mano hasta que aparece una con ese color (los comodines no
    cuentan); CurrentColor = color elegido; pierde el turno (el turno pasa al
-   siguiente despues de ella).
+   siguiente despues de ella). Game.LastReveal guarda la tirada (asiento,
+   color, cartas en orden, Found, Mercy, AtMs). La vista arma Table.Reveal: la
+   victima recibe caras e IDs en orden (anim.js los usa para volar en ese
+   orden, la ultima siempre al final); los demas y espectadores solo dorsos.
+   ruleta.js abre la ventana una vez por tirada (sessionStorage) cuando
+   terminan los robos.
 10. **Robo normal**: ActDraw sin acumulado roba una carta en ambos modos.
     Si hay jugada legal, DrewThisTurn=true y puede jugar o hacer ActPass.
     Si no hay jugada o no se puede robar, se emite EvPass y avanza el turno.

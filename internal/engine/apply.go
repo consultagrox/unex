@@ -498,14 +498,19 @@ func (t *tx) chooseColor(seat int, color Color) {
 		return
 	}
 	// Ruleta: revela de a una hasta que aparece el color (comodines no cuentan).
+	// LastReveal guarda las cartas en el orden en que salieron, para que la
+	// animacion y la ventana de la ruleta muestren la ultima de verdad.
 	g.CurrentColor = color
 	revealed, mercy := 0, false
+	rv := &RevealInfo{Seat: seat, Color: color, AtMs: g.Clock.RefMs}
 	for {
 		c, ok := t.drawOne(seat)
 		if !ok {
 			break
 		}
 		revealed++
+		rv.Cards = append(rv.Cards, c)
+		rv.Found = c.Color == color
 		if g.overLimit(seat) {
 			mercy = true
 			break
@@ -514,6 +519,8 @@ func (t *tx) chooseColor(seat int, color Color) {
 			break
 		}
 	}
+	rv.Mercy = mercy
+	g.LastReveal = rv
 	t.emit(EvRoulette, seat, "Ruleta: "+name+" elige "+ColorName(color)+" y revela "+cardsText(revealed))
 	if mercy {
 		t.eliminate(seat)

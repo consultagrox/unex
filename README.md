@@ -89,6 +89,9 @@ y Ruleta de color, mas la Reversa toma 8 propia de UNOX.
   (+2, +4, +6, +8, +10).
 - **Ruleta de color**: el siguiente elige un color y da vuelta cartas hasta
   encontrarlo (los comodines no cuentan); se queda con todas y pierde el turno.
+  Las cartas vuelan a su mano en el orden real en que salieron (la ultima es
+  siempre la que trajo el color) y al terminar se abre una ventana con ese
+  orden numerado. Quien la jugo ve las caras; los demas, solo dorsos.
 - **Tira un color**: tiras ademas todas las cartas de ese color de tu mano;
   quedan debajo de esta carta.
 - **Salta a todos**: vuelves a jugar.
