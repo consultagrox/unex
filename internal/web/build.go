@@ -160,6 +160,9 @@ func (s *Server) buildBoard(ctx context.Context, room store.Room, me store.Playe
 			return b, err
 		}
 		b.Lobby = buildLobby(room, players, me)
+		b.Lobby.Theme = room.Theme
+		b.Lobby.Themes = themeOpts(room.Theme)
+		b.Lobby.CanTheme = me.ID == room.HostPlayerID
 		if me.Seat == spectatorSeat {
 			b.Lobby.Spectator = true
 			b.Lobby.CanJoin = len(players) < room.Config.MaxPlayers
@@ -184,8 +187,28 @@ func (s *Server) buildBoard(ctx context.Context, room store.Room, me store.Playe
 	}
 	applyAvatars(t, players)
 	t.GameID = game.ID
+	t.Theme = room.Theme
+	t.Themes = themeOpts(room.Theme)
+	t.CanTheme = me.ID == room.HostPlayerID && !t.Spectator
 	b.Table = t
 	return b, nil
+}
+
+// themeLabels son los nombres visibles de store.Themes (v11).
+var themeLabels = map[string]string{
+	"pano":     "Pano",
+	"aurora":   "Aurora",
+	"nebulosa": "Nebulosa",
+	"eclipse":  "Eclipse",
+}
+
+// themeOpts arma el selector de diseno de mesa con current marcado.
+func themeOpts(current string) []view.ThemeOpt {
+	out := make([]view.ThemeOpt, 0, len(store.Themes))
+	for _, v := range store.Themes {
+		out = append(out, view.ThemeOpt{Value: v, Label: themeLabels[v], Selected: v == current})
+	}
+	return out
 }
 
 // buildLobby arma la sala de espera.

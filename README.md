@@ -261,7 +261,7 @@ Tablas: `sessions`, `rooms` (con `game_mode`, `match_timer_minutes`,
 `paused_until`), `game_events` (historial) y `chat_messages`; `players`
 guarda ademas el avatar (`avatar_icon`, `avatar_color`).
 Migraciones en `internal/store/migrations/` (`001_init.sql` a
-`006_special_capacity.sql`); una base de una version anterior se actualiza sola sin
+`007_table_theme.sql`); una base de una version anterior se actualiza sola sin
 perder datos.
 
 ## Estructura
@@ -336,9 +336,9 @@ go test ./... -count=1 -cover
 
 | Paquete | Tests | Cobertura | Que cubre |
 |---|---|---|---|
-| `internal/engine` | 99 | 97.7% | mazos de 108 y 176, acumulacion en ambos modos (incluida Reversa +8), Piedad a 30, reglas opcionales 7/0 y ganar con especial en ambos modos, partidas de 12, ruleta, descartar todo, salta a todos, robo obligatorio, ULTIMA y acusacion, castigo por precoz, reloj y pausa, fin por tiempo y empates, tiempo por turno en cada fase |
-| `internal/store` | 36 | 79.2% | migraciones (incluida la de v1 a v2), WAL, restricciones, transacciones, concurrencia (20 escrituras simultaneas), chat, tiempo por turno, avatares, ganar con especial y capacidad de 2 a 12 |
-| `internal/web` | 63 | 82.5% | flujo de salas, permisos, CSRF, SSE, partidas completas por HTTP en ambos modos, reloj con tiempo falso, fuera de turno, metadatos de animacion, que no se filtren cartas ajenas, turno vencido por el vigilante, chat por HTTP y SSE, limite anti-spam, ayuda, texto de cada carta segun la jugada, avatares (endpoint, recordado al crear o unirse), capacidad y regla especial por formulario, salas de 12 con arco de asientos y espectadores (redireccion, SSE sin mano, chat de solo lectura, sin permisos de accion), inicio con tarjetas de modo y jugar contra bots, mesa animada (sentido del anillo y asiento de quien juega) |
+| `internal/engine` | 100 | 97.8% | mazos de 108 y 176, acumulacion en ambos modos (incluida Reversa +8), Piedad a 30, reglas opcionales 7/0 y ganar con especial en ambos modos, partidas de 12, ruleta, descartar todo, salta a todos, robo obligatorio, ULTIMA (pre-declarar solo con carta jugable) y acusacion, castigo por precoz, reloj y pausa, fin por tiempo y empates, tiempo por turno en cada fase |
+| `internal/store` | 37 | 79.4% | migraciones (incluida la de v1 a v2), WAL, restricciones, transacciones, concurrencia (20 escrituras simultaneas), chat, tiempo por turno, avatares, ganar con especial, capacidad de 2 a 12 y diseno de mesa |
+| `internal/web` | 66 | 82.6% | flujo de salas, permisos, CSRF, SSE, partidas completas por HTTP en ambos modos, reloj con tiempo falso, fuera de turno, metadatos de animacion, que no se filtren cartas ajenas, turno vencido por el vigilante, chat por HTTP y SSE, limite anti-spam, ayuda, texto de cada carta segun la jugada, avatares (endpoint, recordado al crear o unirse), capacidad y regla especial por formulario, salas de 12 con arco de asientos y espectadores (redireccion, SSE sin mano, chat de solo lectura, sin permisos de accion), inicio con tarjetas de modo y jugar contra bots, mesa animada (sentido del anillo y asiento de quien juega), boton ULTIMA solo con carta jugable, disenos de mesa (solo el anfitrion, en espera y en partida) y cartas oscuras de Extremo |
 
 Ademas, el motor simula cientos de partidas completas solo con bots en cada
 modo (con y sin reloj) y verifica invariantes tras cada accion: total de cartas
@@ -380,17 +380,23 @@ los jugadores si admiten UTF-8.
 
 ## Identidad visual
 
-Diseno propio (v8), sin copiar el aspecto de ningun juego comercial:
+Diseno propio (v8, ajustado en v11), sin copiar el aspecto de ningun juego
+comercial:
 
-- **Cartas**: color plano y saturado (rojo, amarillo, verde y azul) con un
-  brillo suave arriba, canto oscuro fino y filete blanco interior. Al centro
-  un medallon hexagonal (el cristal de hielo de Avalancha) con aro blanco y
-  el numero, el +N o el emblema en blanco grande con contorno oscuro.
-  Indices en dos esquinas (6 y 9 subrayados), emblemas SVG propios por tipo
-  y una forma distinta por color (triangulo, circulo, rombo, cruz) para el
-  daltonismo. Los comodines son negros con el aro del medallon en los
-  cuatro colores; los robos altos (+6, +8, +10) llevan un anillo de peligro.
-  El dorso es violeta con una franja amarilla y el hexagono de 4 colores.
+- **Cartas**: marco blanco grueso con canto oscuro fino y campo de color
+  plano (rojo, azul cielo, verde y ambar) con un sombreado radial suave. Al
+  centro un medallon hexagonal (el cristal de hielo de Avalancha) con aro
+  blanco y el numero, el +N o el emblema en blanco grande con contorno
+  oscuro. Indices en dos esquinas (6 y 9 subrayados) y una forma distinta
+  por color (triangulo, circulo, rombo, cruz) para el daltonismo. Los robos
+  muestran un monton de minicartas (+2, +4, +6, +10, Reversa toma 4 y 8) y
+  la Ruleta un molinete de 4 cartitas con carita. Los comodines son negros
+  con el aro del medallon en los cuatro colores; los robos altos (+6, +8,
+  +10) llevan un anillo de peligro. El dorso es violeta con una franja
+  amarilla y el hexagono de 4 colores.
+- **Cartas de Extremo**: marco negro, colores mas profundos, brillo central
+  y grano fino; el medallon queda solo con el contorno. Se ven asi en la
+  mesa, en la tarjeta del modo del inicio y en la ayuda.
 - **Inicio**: cielo violeta con estrellas y un planeta, logo en cursiva con
   "CHA" en amarillo, "Elige tu modo" con dos tarjetas grandes (Clasico azul
   y Extremo rojo con rayos, cada una con un abanico de cartas de muestra),
@@ -405,3 +411,8 @@ Diseno propio (v8), sin copiar el aspecto de ningun juego comercial:
   se da vuelta y las flechas del centro fluyen hacia el nuevo sentido. El
   asiento de quien juega pasa al frente y su avatar se agranda con un pulso
   de luz.
+- **Disenos de mesa** (v11): el anfitrion elige el pano en la sala de espera
+  o durante la partida (selector "Mesa"): **Pano** (verde), **Aurora**
+  (noche azul con bandas de aurora), **Nebulosa** (violeta con nubes y
+  estrellas) o **Eclipse** (casi negro con una corona dorada alrededor del
+  mazo). Todos lo ven al instante.

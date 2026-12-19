@@ -190,6 +190,8 @@
       l.setAttribute('inert', '');
       document.body.appendChild(l);
     }
+    // Cartas oscuras de Extremo tambien en vuelo (la capa esta fuera de #board).
+    l.classList.toggle('deck-dark', !!document.querySelector('#board .deck-dark'));
     return l;
   }
 
@@ -638,16 +640,23 @@
     run(prev, b, meta);
   }
 
-  // Version de mesa de un board entrante (HTML en texto); -1 si no es mesa.
+  // Version y diseno de mesa de un board entrante (HTML en texto);
+  // version -1 si no es mesa.
   var reVersion = /<section class="table[^>]*?data-version="(\d+)"/;
+  var reTheme = /<section class="table[^>]*?data-theme="([a-z]+)"/;
   function incomingVersion(html) {
     var m = typeof html === 'string' ? reVersion.exec(html) : null;
     return m ? num(m[1]) : -1;
   }
+  function incomingTheme(html) {
+    var m = typeof html === 'string' ? reTheme.exec(html) : null;
+    return m ? m[1] : '';
+  }
 
   // El actor recibe su board dos veces (respuesta del POST y eco SSE) con
   // la misma version y el mismo estado: el segundo no se aplica, asi no
-  // corta el reacomodo ni la sacudida en curso.
+  // corta el reacomodo ni la sacudida en curso. Un cambio de diseno de mesa
+  // (v11) no sube la version de la partida, asi que tambien se compara.
   function sameVersion(html) {
     var b = board();
     var cur = b && b.querySelector('.table[data-version]');
@@ -655,7 +664,8 @@
       return false;
     }
     var v = incomingVersion(html);
-    return v >= 0 && v === num(cur.getAttribute('data-version'));
+    return v >= 0 && v === num(cur.getAttribute('data-version')) &&
+      incomingTheme(html) === (cur.getAttribute('data-theme') || '');
   }
 
   document.addEventListener('htmx:beforeSwap', function (ev) {

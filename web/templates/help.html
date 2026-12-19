@@ -18,7 +18,7 @@
 <h3 class="help-h">Cartas</h3>
 <ul class="help-cards">
 {{range .Cards}}{{with .Group}}<li class="help-group" data-group="{{.}}">{{.}}</li>
-{{end}}<li class="help-card" data-modes="{{.Modes}}"><span class="card c-{{.Card.Color}} k-{{.Card.Kind}} card-help" aria-hidden="true">{{template "cardface" .Card}}</span><div class="help-txt"><h4 class="help-name">{{.Title}} <span class="help-tag help-tag-{{.Modes}}">{{.ModeTag}}</span></h4><p>{{.Text}}</p></div></li>
+{{end}}<li class="help-card{{if eq .Modes "no_mercy"}} deck-dark{{end}}" data-modes="{{.Modes}}"><span class="card c-{{.Card.Color}} k-{{.Card.Kind}} card-help" aria-hidden="true">{{template "cardface" .Card}}</span><div class="help-txt"><h4 class="help-name">{{.Title}} <span class="help-tag help-tag-{{.Modes}}">{{.ModeTag}}</span></h4><p>{{.Text}}</p></div></li>
 {{end}}</ul>
 <h3 class="help-h">Reglas clave</h3>
 <ul class="help-rules">
