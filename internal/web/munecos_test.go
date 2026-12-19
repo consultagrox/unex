@@ -176,6 +176,79 @@ func TestToyLimiter(t *testing.T) {
 	}
 }
 
+func TestToyReactionCooldown(t *testing.T) {
+	h := newToyHub()
+	now := time.Unix(1000, 0)
+	if !h.allowReaction(12, 0, 1, now) {
+		t.Fatal("primera reaccion rechazada")
+	}
+	for _, pair := range [][2]int{{0, 2}, {2, 1}, {1, 3}, {3, 0}} {
+		if h.allowReaction(12, pair[0], pair[1], now.Add(time.Second)) {
+			t.Fatalf("muneco ocupado: %v", pair)
+		}
+	}
+	if !h.allowReaction(13, 0, 1, now) || !h.allowReaction(12, 2, 2, now) {
+		t.Fatal("bloqueo se extendio a otro muneco o partida")
+	}
+	if !h.allowReaction(12, 1, 0, now.Add(toyReactionCooldown)) {
+		t.Fatal("bloqueo no vencio")
+	}
+}
+
+func TestMunecoReaction(t *testing.T) {
+	e, _ := newFakeEnv(t)
+	a, b, spectator := e.newClient(), e.newClient(), e.newClient()
+	code := a.createRoom("Alice")
+	b.join("Bob", code)
+	path := "/r/" + code + "/muneco"
+	act := func(cl *client, action, seat, game string, want int) {
+		t.Helper()
+		form := url.Values{"a": {action}, "s": {seat}, "p": {"0"}, "r": {"0"}, "c": {"tab1"}, "g": {game}}
+		if r := cl.post(path, form); r.status != want {
+			t.Fatalf("%v: %d, quiero %d (%q)", form, r.status, want, r.body)
+		}
+	}
+	act(a, "laugh", "0", "1", http.StatusConflict)
+	expectBoard(t, a.post("/r/"+code+"/start", nil))
+	room, game, _ := e.state(code)
+	gid := strconv.FormatInt(game.ID, 10)
+	ch, _, cancel := e.srv.toys.Subscribe(room.ID, time.Now())
+	defer cancel()
+
+	act(a, "laugh", "1", gid, http.StatusBadRequest)
+	act(a, "highfive", "0", gid, http.StatusBadRequest)
+	act(a, "corral", "2", gid, http.StatusBadRequest)
+	act(a, "corral", "1", "", http.StatusBadRequest)
+	act(a, "corral", "1", strconv.FormatInt(game.ID+1, 10), http.StatusConflict)
+	act(spectator, "corral", "1", gid, http.StatusForbidden)
+	act(a, "corral", "1", gid, http.StatusNoContent)
+	select {
+	case data := <-ch:
+		var m toyMsg
+		if err := json.Unmarshal(data, &m); err != nil || m.A != "corral" || m.G != gid || m.B != 0 || m.S != 1 || m.C != "tab1" || m.N != "Alice" {
+			t.Fatalf("evento %s: %+v, %v", data, m, err)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("falta el evento")
+	}
+	act(a, "dance", "0", gid, http.StatusTooManyRequests)
+	act(b, "laugh", "1", gid, http.StatusTooManyRequests)
+	select {
+	case data := <-ch:
+		t.Fatalf("evento no autorizado: %s", data)
+	default:
+	}
+	_, after, _ := e.state(code)
+	if after.Version != game.Version || string(after.State) != string(game.State) {
+		t.Fatal("una reaccion cambio el estado de juego")
+	}
+	e.mutate(code, func(g *engine.Game) { g.Players[1].Eliminated = true })
+	act(a, "corral", "1", gid, http.StatusBadRequest)
+	act(b, "clap", "1", gid, http.StatusForbidden)
+	e.mutate(code, func(g *engine.Game) { g.Phase = engine.PhaseFinished })
+	act(a, "clap", "0", gid, http.StatusConflict)
+}
+
 // Ruleta: la ventana muestra las cartas en el orden en que salieron, con la
 // ultima (la que trajo el color) marcada. La victima ve las caras y sus IDs
 // en orden (para animar en ese orden); los demas solo dorsos.
