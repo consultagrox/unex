@@ -857,6 +857,7 @@ func (s *Server) beginGame(ctx context.Context, room store.Room) (string, error)
 		}
 		return "", err
 	}
+	g.TimedUNO = true
 	state, err := json.Marshal(g)
 	if err != nil {
 		return "", err
@@ -949,13 +950,27 @@ func (s *Server) act(w http.ResponseWriter, r *http.Request, a engine.Action) {
 		s.internalError(w, r, err)
 		return
 	}
+	social := a.Type == engine.ActResign || a.Type == engine.ActVote
+	if social {
+		if id, ok := formInt(r, "game"); !ok || int64(id) != game.ID {
+			s.flash(w, r, http.StatusOK, msgConflict)
+			return
+		}
+	}
+	expelled := false
+	a.RaceID, _ = strconv.ParseInt(r.PostFormValue("race"), 10, 64)
 	rng := newRNG()
-	m := &mutation{nowMs: s.nowMs(), step: func(g *engine.Game) ([]engine.Event, error) {
-		return g.Apply(me.Seat, a, rng)
+	m := &mutation{social: social, nowMs: s.nowMs(), step: func(g *engine.Game) ([]engine.Event, error) {
+		events, err := g.Apply(me.Seat, a, rng)
+		expelled = err == nil && a.Type == engine.ActVote && g.Players[a.Target].Exit == engine.Expelled
+		return events, err
 	}}
 	if _, err = s.st.UpdateGame(ctx, game.ID, m.mutateFunc()); err != nil {
 		s.actionError(w, r, err)
 		return
+	}
+	if expelled {
+		s.voice.expel(room.ID, a.Target)
 	}
 	s.hub.Notify(room.ID)
 	if m.timeUp {
@@ -985,7 +1000,7 @@ func (s *Server) actionError(w http.ResponseWriter, r *http.Request, err error) 
 
 // engineErrors son los errores de validacion del engine que se muestran tal cual.
 var engineErrors = []error{
-	engine.ErrPlayerCount, engine.ErrGameOver, engine.ErrNotYourTurn, engine.ErrWrongPhase,
+	engine.ErrRace, engine.ErrVote, engine.ErrPlayerCount, engine.ErrGameOver, engine.ErrNotYourTurn, engine.ErrWrongPhase,
 	engine.ErrCardNotOwned, engine.ErrIllegalMove, engine.ErrInvalidColor, engine.ErrInvalidTgt,
 	engine.ErrCannotPass, engine.ErrCannotCall, engine.ErrNotVuln, engine.ErrEliminated,
 	engine.ErrUnknownSeat, engine.ErrUnknownAct, engine.ErrInvalidMode,

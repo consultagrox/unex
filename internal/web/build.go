@@ -295,6 +295,7 @@ func viewSeat(g *engine.Game, seat, me int) view.Seat {
 	n := len(p.Hand)
 	limit := g.MercyLimit()
 	return view.Seat{
+		Votes: p.VoteCount(), Voted: p.Voted(me),
 		Seat:       seat,
 		Name:       p.Name,
 		IsBot:      p.IsBot,
@@ -344,6 +345,7 @@ func clockText(ms int64) string {
 
 // alertKinds son los eventos que se destacan como aviso para toda la sala.
 var alertKinds = map[string]string{
+	"vote": "vote", string(engine.EvCallLast): "uno", string(engine.EvAccuse): "uno",
 	string(engine.EvOutOfTurn):  "out_of_turn",
 	string(engine.EvEliminated): "eliminated",
 	string(engine.EvTimeUp):     "time_up",
@@ -478,6 +480,19 @@ func buildTable(code string, version int64, g *engine.Game, mySeat int, isHost b
 		SpecialWin:       g.SpecialWinAllowed(),
 		ServerNowMs:      nowMs,
 	}
+	t.Exit = me.Exit
+	t.Expelled = me.Exit == engine.Expelled
+	t.TimedUNO = g.TimedUNO
+	if alive && !finished && g.Humans() >= 3 {
+		t.VotesNeeded = g.VotesNeeded()
+	}
+	if g.Race.Until > 0 && !finished {
+		t.RaceUntil = g.Race.Until
+		t.RaceLeft = max(0, g.Race.Until-nowMs)
+		t.RaceSeat = g.Race.Seat
+		t.RaceName = g.Players[g.Race.Seat].Name
+		isActor = false
+	}
 	if actor >= 0 && actor < n {
 		t.ActorName = g.Players[actor].Name
 	}
@@ -567,7 +582,7 @@ func buildTable(code string, version int64, g *engine.Game, mySeat int, isHost b
 	}
 	t.CanPass = t.MyTurn && g.DrewThisTurn && g.PendingDraw == 0
 	// ULTIMA: con 1 carta, o con 2 en tu turno si tienes una carta jugable.
-	t.CanCallLast = alive && !finished && !me.CalledLast && (len(me.Hand) == 1 || g.CanPreCall(mySeat))
+	t.CanCallLast = !g.TimedUNO && alive && !finished && !me.CalledLast && (len(me.Hand) == 1 || g.CanPreCall(mySeat))
 
 	// Modales.
 	t.ChooseColor = isActor && g.Phase == engine.PhaseChooseColor

@@ -155,7 +155,11 @@ func cardTip(g *engine.Game, seat int, c engine.Card, playable bool) string {
 		tip = "Eliges el nuevo color. Luego juega " + nextName + "."
 	}
 	if left == 1 && !g.Players[seat].CalledLast {
-		tip += " Te quedara 1 carta: canta ULTIMA (U)."
+		if g.TimedUNO {
+			tip += " Pulsa ¡UNO! (U) cuando aparezca el aviso."
+		} else {
+			tip += " Te quedara 1 carta: canta ULTIMA (U)."
+		}
 	}
 	if left == 1 && !g.SpecialWinAllowed() {
 		for _, h := range hand {

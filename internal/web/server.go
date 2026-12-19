@@ -17,6 +17,7 @@ import (
 	"sync"
 	"time"
 
+	"avalancha/internal/engine"
 	"avalancha/internal/store"
 	assets "avalancha/web"
 )
@@ -36,6 +37,7 @@ type Options struct {
 
 // Server agrupa dependencias y estado en memoria (hub SSE y runner de bots).
 type Server struct {
+	voice  voiceHub
 	st     store.Store
 	opts   Options
 	log    *log.Logger
@@ -176,6 +178,16 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("POST /r/{code}/swap", page(s.handleSwap))
 	mux.Handle("POST /r/{code}/draw", page(s.handleDraw))
 	mux.Handle("POST /r/{code}/pass", page(s.handlePass))
+	mux.Handle("POST /r/{code}/voice", page(s.handleVoice))
+	mux.Handle("POST /r/{code}/resign", page(func(w http.ResponseWriter, r *http.Request) { s.act(w, r, engine.Action{Type: engine.ActResign}) }))
+	mux.Handle("POST /r/{code}/vote", page(func(w http.ResponseWriter, r *http.Request) {
+		target, ok := formInt(r, "target")
+		if !ok {
+			s.flash(w, r, http.StatusOK, msgBadTarget)
+			return
+		}
+		s.act(w, r, engine.Action{Type: engine.ActVote, Target: target})
+	}))
 	mux.Handle("POST /r/{code}/call", page(s.handleCall))
 	mux.Handle("POST /r/{code}/accuse", page(s.handleAccuse))
 	mux.Handle("POST /r/{code}/chat", page(s.handleChat))

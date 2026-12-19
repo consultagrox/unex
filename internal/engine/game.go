@@ -241,7 +241,7 @@ func (g *Game) CanPreCall(seat int) bool {
 		return false
 	}
 	p := &g.Players[seat]
-	if p.Eliminated || p.CalledLast || len(p.Hand) != 2 {
+	if g.TimedUNO || p.Eliminated || p.CalledLast || len(p.Hand) != 2 {
 		return false
 	}
 	for _, c := range p.Hand {

@@ -48,10 +48,9 @@ que el juego funciona sin conexion a internet.
    - **Jugadores maximos**: de 2 a 12 (6 por defecto).
    - **Reglas opcionales**: 7 intercambia, 0 rota y ganar con carta especial.
 2. Comparte el codigo o el enlace; agrega bots si quieres.
-3. En tu turno toca una carta jugable o **Robar**. Con 1 carta pulsa
-   **ULTIMA!**; si no lo haces, cualquiera puede acusarte y robas 2.
+3. En tu turno toca una carta jugable o **Robar**. Cuando aparezca el aviso, pulsa **¡UNO!** o la tecla **U**.
 
-Atajos en PC: `D` robar, `P` pasar, `U` ultima, `1`-`4` en los selectores,
+Atajos en PC: `D` robar, `P` pasar, `U` ¡UNO!, `1`-`4` en los selectores,
 `M` musica on/off.
 
 ### Reglas comunes
@@ -62,7 +61,10 @@ Atajos en PC: `D` robar, `P` pasar, `U` ultima, `1`-`4` en los selectores,
   automaticamente. Si la tienes, puedes jugar o pasar.
 - **Acumulacion**: sobre una carta de robo se puede apilar otra; quien no
   puede o no quiere, roba todo el acumulado y pierde el turno.
-- **ULTIMA**: obligatorio al quedar con 1 carta (o pre-declararlo con 2 en tu turno si tienes una carta jugable; si no puedes jugar no hace falta).
+- **¡UNO!** Al quedar una carta se detiene el turno durante un máximo de 4 segundos. Si un rival pulsa primero, el jugador roba dos. Si nadie pulsa, la partida sigue sin penalización.
+- **Rendirse** devuelve las cartas al mazo y permite seguir mirando hasta la revancha.
+- **Expulsar** requiere más de la mitad de los humanos en juego, incluido el señalado en el total. Con 3 personas hacen falta 2 votos y con 4 hacen falta 3. Puedes retirar el voto. Las votaciones se reinician al salir un jugador. La expulsión bloquea el juego y el envío de mensajes y voz hasta la revancha.
+- **Voz** se activa desde el chat con permiso del micrófono en HTTPS o localhost. Usa WebRTC entre jugadores (STUN de Google) y, si no hay ruta directa, audio cifrado retransmitido por el servidor. Los participantes pueden conocer la dirección IP de sus pares. Cerrar el panel mantiene la llamada. Usa Silenciar o Salir de voz para controlar el micrófono.
 - **Castigo por precoz** (opcional): si tiras una carta fuera de turno, la
   carta vuelve a tu mano y robas 2. Toda la sala ve el aviso.
 - **Reloj**: al llegar a 0 gana quien tenga menos cartas; desempate por menor

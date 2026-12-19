@@ -1,0 +1,47 @@
+.round-btn {
+  border: 1px solid #ffffff38; border-radius: 12px; padding: .6rem .8rem;
+  background: #21174d; color: #fff;
+  font-family: inherit; font-size: .83rem; font-weight: 700; cursor: pointer;
+}
+.round-btn:hover, .round-btn[aria-pressed=true] { background: #5939a0 }
+.round-btn:disabled { opacity: .6 }
+#kick-votes {
+  margin: auto; width: min(92vw, 360px); max-height: 78dvh; padding: 1rem;
+  color: white; border: 1px solid #a493ff; border-radius: 22px; background: #21174d;
+  box-shadow: 0 16px 50px #080420aa;
+}
+#kick-votes::backdrop { background: #09032288 }
+#kick-votes h3 { margin: .55rem 0 }
+#kick-votes p { font-size: .88rem; color: #d5ceff }
+#kick-votes .dlg-x { float: right }
+.vote-row { display: flex; justify-content: space-between; width: 100%; margin-top: .45rem }
+.vote-row strong { overflow-wrap: anywhere }
+#voice { padding: .6rem 1rem; border-bottom: 1px solid #ffffff28 }
+#voice-status { line-height: 1.45; font-size: .82rem; max-height: 5rem; overflow: auto; overflow-wrap: anywhere }
+#voice-status:not(:empty) { margin-top: .45rem }
+#voice-on, #voice-mute:not([aria-pressed=true]) { background: #5632ae }
+body:has([data-expelled]) :is(#voice,.chat-form,.chat-quick,#emoji-pick) { display: none }
+.uno-cover { z-index: 85; backdrop-filter: blur(3px); background: #08052655 }
+.modal.uno-box {
+  width: min(100%, 328px); border: 2px solid #ffe07d; color: #fff;
+  background: radial-gradient(circle at 28% 0%, #513586, #20163e 78%);
+  box-shadow: 0 20px 60px #07042099, 0 0 34px #ffbe4230;
+}
+.uno-box > span { display:block; color:#ffe582; font-size:.74rem; letter-spacing:.14em; font-weight:900 }
+.uno-box h2 { margin: .25rem 0 1rem; overflow-wrap: anywhere }
+.uno-box p { font-size:.88rem; margin:.65rem 0 .9rem; color:#f3eaff }
+.uno-track { height:6px; background:#100a2c; border-radius:6px; overflow:hidden }
+.uno-track i { display:block; height:100%; background:linear-gradient(90deg,#ff6657,#ffd54a); transform-origin:left; animation:uno-time 4s linear forwards }
+@keyframes uno-time { to { transform:scaleX(0) } }
+.btn.uno-call { width:100%; color:#321932; background:linear-gradient(#ffe884,#ffb320); font-size:1.9rem; font-weight:1000; font-style:italic; box-shadow:0 5px #b04a1d }
+.uno-call kbd { background:#30193a; color:#ffdc62; font-size:.9rem }
+@media(max-width:520px){
+  .actions { gap:.25rem; padding-inline:.25rem }
+  .actions .round-btn { font-size:.74rem; padding:.55rem .4rem }
+  .actions .btn { font-size:.88rem; min-width:0; padding-inline:.35rem }
+}
+
+#quick-mic[hidden], #quick-mic[aria-pressed=false] .mic-slash { display:none }
+#quick-mic[aria-pressed=false] { color:#5bf0ca; background:#123c41; border-color:#5bf0ca }
+#quick-mic[aria-pressed=true] { color:#ffc1ce }
+@media(max-width:370px) { .topbar:has(#quick-mic:not([hidden])) .topbar-me { display:none } }

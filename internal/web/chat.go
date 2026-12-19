@@ -187,6 +187,10 @@ func (s *Server) handleChat(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	if !s.chatAllowed(r, room, me) {
+		s.flash(w, r, http.StatusForbidden, "Has sido expulsado de esta partida")
+		return
+	}
 	text, err := sanitizeChat(r.PostFormValue("text"))
 	if err != nil {
 		s.flash(w, r, http.StatusOK, err.Error())

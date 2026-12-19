@@ -403,8 +403,8 @@ func TestInvalidActions(t *testing.T) {
 	expectFlash(t, a.post(p+"/color", url.Values{"color": {"red"}}), "Accion no valida en esta fase")
 	expectFlash(t, a.post(p+"/swap", url.Values{"target": {"x"}}), "objetivo invalido")
 	expectFlash(t, a.post(p+"/pass", nil), "puedes pasar")
-	expectFlash(t, a.post(p+"/call", nil), "ULTIMA")
-	expectFlash(t, a.post(p+"/accuse", url.Values{"target": {"1"}}), "no puede ser acusado")
+	expectFlash(t, a.post(p+"/call", nil), "durante el aviso")
+	expectFlash(t, a.post(p+"/accuse", url.Values{"target": {"1"}}), "durante el aviso")
 
 	// Ninguna accion invalida cambio la version.
 	_, game, _ := e.state(code)
@@ -498,8 +498,13 @@ func playFullGame(t *testing.T, e *env, a *client, code string, mode engine.Mode
 		var path string
 		form := url.Values{}
 		switch {
-		case !me.Eliminated && len(me.Hand) == 1 && !me.CalledLast:
+		case g.Race.Until > 0:
+			if g.Race.Seat != 0 {
+				time.Sleep(time.Millisecond)
+				continue
+			}
 			path = "/call"
+			form.Set("race", strconv.FormatInt(g.Race.Until, 10))
 		case g.Actor() != 0 || me.Eliminated:
 			time.Sleep(time.Millisecond)
 			continue
@@ -514,8 +519,6 @@ func playFullGame(t *testing.T, e *env, a *client, code string, mode engine.Mode
 					break
 				}
 			}
-		case len(me.Hand) == 2 && !me.CalledLast:
-			path = "/call"
 		default:
 			ids := g.PlayableIDs(0)
 			if len(ids) > 0 {

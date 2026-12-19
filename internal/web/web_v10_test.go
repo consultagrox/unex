@@ -56,8 +56,8 @@ func TestTableV10Motion(t *testing.T) {
 	}
 }
 
-// ULTIMA con 2 cartas solo se ofrece si hay una carta jugable.
-func TestUltimaButtonNeedsPlayable(t *testing.T) {
+// El aviso se abre después de jugar la penúltima carta.
+func TestNoPreCall(t *testing.T) {
 	e := newEnv(t)
 	a := e.newClient()
 	code := a.createRoomWith(url.Values{"name": {"Ana"}, "mode": {"classic"}, "quick": {"bots"}})
@@ -79,9 +79,9 @@ func TestUltimaButtonNeedsPlayable(t *testing.T) {
 	if html := a.get("/r/" + code).body; strings.Contains(html, "btn-last") {
 		t.Fatal("sin carta jugable no debe aparecer ULTIMA con 2 cartas")
 	}
-	expectFlash(t, a.post("/r/"+code+"/call", nil), "si puedes jugar una")
+	expectFlash(t, a.post("/r/"+code+"/call", nil), "durante el aviso")
 	setHand(engine.Red)
-	if html := a.get("/r/" + code).body; !strings.Contains(html, "btn-last") {
-		t.Fatal("con una carta del color de la mesa debe aparecer ULTIMA")
+	if html := a.get("/r/" + code).body; strings.Contains(html, "btn-last") || strings.Contains(html, "uno-call") {
+		t.Fatal("no se debe permitir el canto anticipado")
 	}
 }

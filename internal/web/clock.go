@@ -18,7 +18,8 @@ var errClockNotDue = errors.New("web: el reloj aun no llego a cero")
 
 // mutation describe una mutacion de partida dentro de store.UpdateGame.
 type mutation struct {
-	nowMs int64
+	social bool // Retirarse o votar sigue siendo válido si acaba de cerrarse el aviso.
+	nowMs  int64
 	// step aplica la accion sobre el estado ya asentado por Tick. nil = solo
 	// Tick y vencimiento de turno (vigilante): si no vencio nada, devuelve
 	// errClockNotDue.
@@ -49,6 +50,15 @@ func (m *mutation) mutateFunc() store.MutateFunc {
 		case !wasFinished && g.Phase == engine.PhaseFinished:
 			// Se acabo el tiempo: se guarda el fin de partida y la accion no se aplica.
 			m.timeUp = true
+		case g.RaceDue(g.Clock.RefMs):
+			evs = append(evs, g.ResolveRace(newRNG())...)
+			if m.social && m.step != nil {
+				more, err := m.step(&g)
+				if err != nil {
+					return store.MutateResult{}, err
+				}
+				evs = append(evs, more...)
+			}
 		case g.TurnExpired(g.Clock.RefMs):
 			// Vencio el turno del Actor: se guarda el castigo y la accion
 			// (si la habia) no se aplica; quien la pidio vuelve a intentar.
@@ -137,7 +147,7 @@ func (s *Server) checkClocks(ctx context.Context) int {
 		if g.Phase == engine.PhaseFinished {
 			continue
 		}
-		if timeOver := g.Clock.Enabled && g.RemainingMs(now) <= 0; !timeOver && !g.TurnExpired(now) {
+		if timeOver := g.Clock.Enabled && g.RemainingMs(now) <= 0; !timeOver && !g.TurnExpired(now) && !g.RaceDue(now) {
 			continue
 		}
 		m := &mutation{nowMs: now}

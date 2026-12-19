@@ -10,7 +10,7 @@ import "math/rand/v2"
 //
 // La accion devuelta siempre es legal para el estado g.
 func BotNext(g *Game, rng *rand.Rand) (seat int, a Action, ok bool) {
-	if g.Phase == PhaseFinished {
+	if g.Phase == PhaseFinished || g.Race.Until>0 {
 		return NoSeat, Action{}, false
 	}
 	// (a) bots vulnerables cantan ULTIMA.
@@ -35,7 +35,7 @@ func BotNext(g *Game, rng *rand.Rand) (seat int, a Action, ok bool) {
 		}
 	}
 	// (b2) pre-declarar ULTIMA con 2 cartas si puede jugar una.
-	if g.CanPreCall(actor) {
+	if !g.TimedUNO && g.CanPreCall(actor) {
 		return actor, Action{Type: ActCallLast}, true
 	}
 	switch g.Phase {

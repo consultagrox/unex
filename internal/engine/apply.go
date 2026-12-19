@@ -28,6 +28,10 @@ func (g *Game) Apply(seat int, a Action, rng *rand.Rand) ([]Event, error) {
 	t.g.LastPlay = nil
 	t.g.LastPenalty = nil
 	switch a.Type {
+	case ActResign:
+		t.remove(seat, "se rindió")
+	case ActVote:
+		t.vote(seat, a.Target)
 	case ActPlay:
 		if seat != g.Actor() {
 			t.outOfTurn(seat, a.CardID)
@@ -47,8 +51,14 @@ func (g *Game) Apply(seat int, a Action, rng *rand.Rand) ([]Event, error) {
 	case ActAccuse:
 		t.accuse(seat, a.Target)
 	}
+	if t.g.TimedUNO {
+		t.afterMove(seat, a, prevActor, g.Phase)
+	}
 	t.pauseForDraws()
 	t.g.updateTurnDeadline(prevActor, seat, a.Type, prevPause)
+	if t.g.Race.Until > 0 {
+		t.g.TurnDeadlineMs = 0
+	}
 	*g = *t.g
 	return t.evs, nil
 }
@@ -64,6 +74,27 @@ func (g *Game) validate(seat int, a Action) error {
 	p := &g.Players[seat]
 	if p.Eliminated {
 		return ErrEliminated
+	}
+	if a.Type == ActResign {
+		return nil
+	}
+	if a.Type == ActVote {
+		if p.IsBot || !g.validTarget(seat, a.Target) || g.Players[a.Target].IsBot || g.Humans() < 3 {
+			return ErrVote
+		}
+		return nil
+	}
+	if g.TimedUNO {
+		if a.Type == ActCallLast || a.Type == ActAccuse {
+			if g.Race.Until == 0 || a.RaceID != g.Race.Until || g.RaceDue(g.Clock.RefMs) {
+				return ErrRace
+			}
+			if (a.Type == ActCallLast) != (seat == g.Race.Seat) || (a.Type == ActAccuse && a.Target != g.Race.Seat) {
+				return ErrRace
+			}
+		} else if g.Race.Until > 0 {
+			return ErrRace
+		}
 	}
 	switch a.Type {
 	case ActCallLast:
@@ -234,6 +265,10 @@ func (t *tx) drawN(seat, n int) (drawn int, mercy bool) {
 
 // eliminate aplica la regla de Piedad al asiento seat.
 func (t *tx) eliminate(seat int) {
+	t.remove(seat, "")
+}
+
+func (t *tx) remove(seat int, reason string) {
 	g := t.g
 	wasActor := seat == g.Actor()
 	p := &g.Players[seat]
@@ -244,7 +279,21 @@ func (t *tx) eliminate(seat int) {
 	p.Eliminated = true
 	p.CalledLast = false
 	p.Vulnerable = false
-	t.emit(EvEliminated, seat, p.Name+" quedo ELIMINADO por la regla de Piedad ("+strconv.Itoa(n)+" cartas)")
+	p.Exit = reason
+	for i := range g.Players {
+		g.Players[i].Votes = 0
+	}
+	if reason == "" {
+		t.emit(EvEliminated, seat, p.Name+" quedo ELIMINADO por la regla de Piedad ("+strconv.Itoa(n)+" cartas)")
+	} else {
+		t.emit(EvEliminated, seat, p.Name+" "+reason)
+	}
+	if g.Race.Until > 0 && g.Race.Seat == seat {
+		g.Race = Race{}
+	}
+	if wasActor && (g.Phase == PhaseChooseColor || g.Phase == PhaseRoulette) {
+		g.CurrentColor = Colors[t.rng.IntN(len(Colors))]
+	}
 	if last := g.lastAlive(); last != NoSeat {
 		t.win(last, EndLastAlive)
 		return
@@ -272,6 +321,7 @@ func (t *tx) finish(winners []int, reason string) {
 	g.Winners = winners
 	g.EndReason = reason
 	g.Phase = PhaseFinished
+	g.Race = Race{}
 	g.PendingDraw = 0
 	g.StackMin = 0
 	g.DrewThisTurn = false
@@ -548,7 +598,11 @@ func (t *tx) callLast(seat int) {
 	p := &t.g.Players[seat]
 	p.CalledLast = true
 	p.Vulnerable = false
-	t.emit(EvCallLast, seat, p.Name+" canto ULTIMA")
+	text := p.Name + " canto ULTIMA"
+	if t.g.TimedUNO {
+		text = p.Name + " cantó ¡UNO!"
+	}
+	t.emit(EvCallLast, seat, text)
 }
 
 // accuse penaliza a target por no cantar ULTIMA.

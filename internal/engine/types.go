@@ -187,6 +187,8 @@ const (
 
 // Player es un asiento de la partida. Seat coincide con el indice en Game.Players.
 type Player struct {
+	Exit       string `json:"exit,omitempty"`
+	Votes      uint16 `json:"votes,omitempty"`
 	Seat       int    `json:"seat"`
 	Name       string `json:"name"`
 	IsBot      bool   `json:"bot,omitempty"`
@@ -200,6 +202,8 @@ type Player struct {
 // Se serializa entero a JSON (games.state_json). Contiene manos ocultas:
 // JAMAS se envia al navegador.
 type Game struct {
+	TimedUNO     bool     `json:"timedUno,omitempty"`
+	Race         Race     `json:"race,omitzero"`
 	Players      []Player `json:"players"`
 	DrawPile     []Card   `json:"draw"`    // tope = ultimo elemento
 	Discard      []Card   `json:"discard"` // tope = ultimo elemento
@@ -250,6 +254,7 @@ const (
 
 // Action es una accion de un jugador. Solo se usan los campos que aplican al Type.
 type Action struct {
+	RaceID int64
 	Type   ActionType `json:"type"`
 	CardID int        `json:"card,omitempty"`
 	Color  Color      `json:"color,omitempty"`

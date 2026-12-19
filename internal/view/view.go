@@ -65,6 +65,8 @@ type Help struct {
 
 // Seat es un jugador en la mesa tal como lo ve el espectador.
 type Seat struct {
+	Votes      int
+	Voted      bool
 	Seat       int
 	Name       string
 	IsBot      bool
@@ -97,13 +99,20 @@ type LogEntry struct {
 
 // Table es la mesa de juego personalizada para un espectador.
 type Table struct {
-	RoomCode string
-	Theme    string     // v11: diseno de la mesa (pano | aurora | nebulosa | eclipse)
-	Themes   []ThemeOpt // v11: opciones del selector
-	CanTheme bool       // v11: anfitrion jugando: puede cambiar el diseno
-	GameID   int64      // v5: id de la partida (el cliente detecta un reparto nuevo)
-	Version  int64      // version del estado (games.version)
-	Phase    string     // engine.Phase
+	Exit                string
+	Expelled            bool
+	VotesNeeded         int
+	RaceUntil, RaceLeft int64
+	RaceSeat            int
+	RaceName            string
+	TimedUNO            bool
+	RoomCode            string
+	Theme               string     // v11: diseno de la mesa (pano | aurora | nebulosa | eclipse)
+	Themes              []ThemeOpt // v11: opciones del selector
+	CanTheme            bool       // v11: anfitrion jugando: puede cambiar el diseno
+	GameID              int64      // v5: id de la partida (el cliente detecta un reparto nuevo)
+	Version             int64      // version del estado (games.version)
+	Phase               string     // engine.Phase
 
 	Spectator bool   // v7: quien mira no juega: Me vacio, todos en Opponents, sin mano ni acciones
 	Me        Seat   // el espectador
