@@ -3577,3 +3577,90 @@ html { background-color: #120a35; }
 .btn-color { min-height: 78px; border-radius: 18px; font-size: 1.05rem; box-shadow: 0 5px 0 rgb(0 0 0 / 0.3); }
 .btn-color:active { transform: translateY(3px); box-shadow: 0 2px 0 rgb(0 0 0 / 0.3); }
 .end-actions .btn { min-height: 52px; border-radius: 16px; }
+
+/* Ruleta de color (ruleta.js): ventana con las cartas en el orden en que
+   salieron; la ultima, la real, marcada con el color elegido. Solo la caja
+   recibe clics: la mesa sigue jugable debajo. */
+.reveal {
+  position: fixed;
+  left: 50%;
+  top: clamp(64px, 16vh, 150px);
+  z-index: 65;
+  width: min(94vw, 600px);
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-50%, -10px) scale(.96);
+  transition: opacity .22s ease, transform .22s ease;
+}
+.reveal.is-on { opacity: 1; transform: translate(-50%, 0) scale(1); }
+.rv-box {
+  --rv: var(--brand);
+  pointer-events: auto;
+  padding: 14px 16px 16px;
+  border: 2px solid var(--rv);
+  border-radius: 18px;
+  background: linear-gradient(180deg, #2a2145, #17122a);
+  color: #fff;
+  text-align: center;
+  box-shadow: 0 10px 30px rgb(0 0 0 / .45), 0 0 0 4px rgb(0 0 0 / .18);
+}
+.rv-red { --rv: var(--red-k); }
+.rv-yellow { --rv: var(--yellow-k); }
+.rv-green { --rv: var(--green-k); }
+.rv-blue { --rv: var(--blue-k); }
+.rv-title { margin: 0 0 10px; font-weight: 800; font-size: 1rem; }
+.rv-chip {
+  display: inline-block;
+  padding: .08em .6em;
+  border-radius: 999px;
+  background: var(--rv);
+  color: #fff;
+  text-shadow: 0 1px 1px rgb(0 0 0 / .35);
+}
+.rv-yellow .rv-chip { color: #2a1600; text-shadow: none; }
+.rv-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 6px;
+  margin: 0;
+  padding: 4px 0 2px;
+  list-style: none;
+  max-height: 46vh;
+  overflow-y: auto;
+}
+.rv-item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  opacity: .78;
+  animation: rv-in .28s ease both;
+  animation-delay: calc(var(--i, 0) * 70ms);
+}
+.rv-item .card { --w: 40px; --back-w: 40px; --cw: 40px; }
+.rv-n { font: 800 11px/1 system-ui, sans-serif; color: #c9c1e6; }
+.rv-item.is-last { opacity: 1; }
+.rv-item.is-last .card {
+  --w: 52px; --back-w: 52px; --cw: 52px;
+  outline: 3px solid var(--rv);
+  outline-offset: 2px;
+  border-radius: 8px;
+  box-shadow: 0 0 16px var(--rv);
+}
+.rv-item.is-last .rv-n { color: #fff; font-size: 13px; }
+.rv-box.is-mercy .rv-item.is-last .card { outline-color: #ff4d4d; box-shadow: 0 0 16px #ff4d4d; }
+.rv-msg { margin: 10px 0 12px; font-weight: 800; font-size: 1.05rem; color: #ffe066; }
+.rv-box.is-mercy .rv-msg { color: #ff8787; }
+.rv-ok { min-height: 40px; padding: .4em 1.2em; }
+@keyframes rv-in { from { opacity: 0; transform: translateY(8px) scale(.9); } }
+@media (prefers-reduced-motion: reduce) {
+  .reveal { transition: none; }
+  .rv-item { animation: none; }
+}
+@media (max-width: 599px) {
+  .rv-item .card { --w: 34px; --back-w: 34px; --cw: 34px; }
+  .rv-item.is-last .card { --w: 44px; --back-w: 44px; --cw: 44px; }
+  .rv-title { font-size: .92rem; }
+}

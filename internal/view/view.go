@@ -148,6 +148,7 @@ type Table struct {
 
 	// Animacion del ultimo robo multiple (solo si sigue en curso al renderizar).
 	DrawAnim *DrawAnim
+	Reveal   *Reveal // ventana de la ultima ruleta (unos segundos despues)
 
 	// Metadatos de animacion v3 (el cliente anima comparando el board
 	// anterior con el nuevo; esto le dice origen y destino).
@@ -182,6 +183,32 @@ type Table struct {
 	IWon          bool
 	IAmEliminated bool
 	IsHost        bool // puede iniciar revancha
+}
+
+// Reveal es la ventana de la ultima ruleta de color: las cartas en el
+// orden en que salieron, con la ultima marcada. Las caras (Cards) solo van
+// a la victima; los demas ven cuantas fueron y en cual salio el color.
+type Reveal struct {
+	Key       string // "asiento-ms": cada ruleta se muestra una sola vez
+	Seat      int
+	Name      string
+	IsMe      bool
+	Color     string // color elegido: "red" | "yellow" | "green" | "blue"
+	ColorName string
+	Count     int
+	Items     []RevealItem
+	IDs       string // IDs en orden separados por espacio (solo la victima)
+	Found     bool   // la ultima carta es del color elegido
+	Mercy     bool   // llego al limite y quedo eliminada
+	WaitMs    int64  // ms hasta que termina la animacion del robo
+}
+
+// RevealItem es una carta de la ruleta: N es su orden (1 = la primera que
+// salio). Card es nil para quien no es la victima (se ve el dorso).
+type RevealItem struct {
+	N    int
+	Card *Card
+	Last bool
 }
 
 // DrawAnim describe la animacion del ultimo robo multiple.

@@ -47,6 +47,7 @@
 <div id="dir-arrows" class="dir-arrows {{if lt .Direction 0}}dir-ccw{{else}}dir-cw{{end}}" aria-hidden="true">{{template "dirarrow" "dir-l"}}{{template "dirarrow" "dir-r"}}</div>
 <div class="pile">
 {{with .DrawAnim}}<div class="draw-anim{{if .IsMe}} is-me{{end}}" data-seat="{{.Seat}}" data-count="{{.Count}}" data-per-card-ms="{{.PerCardMs}}" data-delay-ms="{{.DelayMs}}" data-left-ms="{{.LeftMs}}" style="--n: {{.Count}}; --per: {{.PerCardMs}}ms; --delay: {{.DelayMs}}ms; --left: {{.LeftMs}}ms" role="status"><span class="da-text"><strong>{{if .IsMe}}Robas{{else}}{{.Name}} roba{{end}} {{.Count}} cartas</strong></span></div>{{end}}
+{{template "reveal" .Reveal}}
 <div class="deck" id="deck" role="img" aria-label="Mazo: {{.DrawPileCount}} cartas"><span class="card card-back"></span><span class="deck-count">{{.DrawPileCount}}</span></div>
 <div class="discard"><div class="card card-top c-{{.Top.Color}} k-{{.Top.Kind}}" id="discard-top" data-top-card="{{.Top.ID}}" role="img" aria-label="Tope: {{.Top.Name}}">{{template "cardface" .Top}}</div></div>
 </div>
@@ -158,3 +159,16 @@
 {{range .}}{{if or .Player.IsActor .Player.IsWinner}}<g class="lift zc-{{.Player.Seat}}{{if .Player.IsWinner}} is-winner{{end}}">
 <path class="lift-shadow" d="{{.Path}}"/><path class="lift-side" d="{{.Path}}" transform="translate(0 0.03)"/><path class="lift-side" d="{{.Path}}" transform="translate(0 0.015)"/><path class="lift-top" d="{{.Path}}"/><path class="lift-rail" d="{{.Rail}}"/></g>{{end}}{{end}}
 {{end}}
+
+{{/* reveal: ventana de la ultima ruleta de color (ruleta.js la abre una vez,
+     cuando termina la animacion del robo). Las cartas van en el orden en que
+     salieron y la ultima es la que trajo el color. La victima ve las caras;
+     los demas, dorsos (no se revela la mano ajena). */}}
+{{define "reveal"}}{{with .}}<div id="reveal-data" hidden data-key="{{.Key}}" data-wait="{{.WaitMs}}" data-count="{{.Count}}"{{if .IsMe}} data-ids="{{.IDs}}"{{end}}>
+<div class="rv-box rv-{{.Color}}{{if .Mercy}} is-mercy{{end}}" role="dialog" aria-labelledby="rv-title">
+<p class="rv-title" id="rv-title">{{if .IsMe}}Tu ruleta: buscabas{{else}}Ruleta de <strong>{{.Name}}</strong>: buscaba{{end}} <span class="rv-chip">{{.ColorName}}</span></p>
+<ol class="rv-row" aria-label="Cartas en el orden en que salieron">{{range .Items}}<li class="rv-item{{if .Last}} is-last{{end}}"><span class="rv-n">{{.N}}</span>{{with .Card}}<span class="card c-{{.Color}} k-{{.Kind}}" role="img" aria-label="{{.Name}}">{{template "cardface" .}}</span>{{else}}<span class="card card-back" aria-hidden="true"></span>{{end}}</li>{{end}}</ol>
+<p class="rv-msg">{{if .Mercy}}Lleg&oacute; al l&iacute;mite en la carta {{.Count}}: {{if .IsMe}}quedaste eliminado{{else}}queda eliminado{{end}}{{else if .Found}}{{if eq .Count 1}}&iexcl;{{.ColorName}} a la primera!{{else}}&iexcl;{{.ColorName}} sali&oacute; en la carta {{.Count}}!{{end}}{{else}}Se acab&oacute; el mazo en la carta {{.Count}}{{end}}</p>
+<button type="button" class="btn rv-ok" data-reveal-close>Entendido</button>
+</div>
+</div>{{end}}{{end}}

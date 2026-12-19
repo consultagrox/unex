@@ -684,6 +684,23 @@
         fresh.push(id);
       }
     });
+    // Ruleta propia: las cartas vuelan en el orden en que salieron del mazo
+    // (#reveal-data), no en el de la mano ordenada; asi la ultima en llegar
+    // es la que de verdad trajo el color.
+    var rvData = st.roul ? b.querySelector('#reveal-data[data-ids]') : null;
+    if (rvData) {
+      var seen = {};
+      each(fresh, function (id) { seen[id] = true; });
+      var sorted = [];
+      each(rvData.getAttribute('data-ids').split(' '), function (id) {
+        if (seen[id]) {
+          sorted.push(id);
+          delete seen[id];
+        }
+      });
+      each(fresh, function (id) { if (seen[id]) sorted.unshift(id); });
+      fresh = sorted;
+    }
 
     // a) Jugada: la carta del tope vuela desde su origen.
     var topId = top ? top.getAttribute('data-top-card') || '' : '';
@@ -752,7 +769,9 @@
       var meSeat = b.querySelector('.me-seat .seat-av') || b.querySelector('.me-seat');
       if (origin && drew && meta.el) meta.el.dataset.burst = "1";
       var lastK = burstN - 1;
-      each(fresh.slice(0, cz.vis), function (id, k) {
+      // Si son mas de las que vuelan, la ultima (la real) vuela igual.
+      var flying = fresh.length > cz.vis ? fresh.slice(0, cz.vis - 1).concat(fresh.slice(-1)) : fresh;
+      each(flying, function (id, k) {
         var el = now[id];
         var t = box(el);
         var half = t.w / 2;

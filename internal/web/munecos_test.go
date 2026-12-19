@@ -7,9 +7,12 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
+
+	"avalancha/internal/engine"
 )
 
 // Munecos (munecos.js): la sala carga el script y su CSS, el menu tiene el
@@ -170,5 +173,83 @@ func TestToyLimiter(t *testing.T) {
 	}
 	if !l.allow(1, t0.Add(toyRefill)) {
 		t.Fatal("no recupera un mensaje por toyRefill")
+	}
+}
+
+// Ruleta: la ventana muestra las cartas en el orden en que salieron, con la
+// ultima (la que trajo el color) marcada. La victima ve las caras y sus IDs
+// en orden (para animar en ese orden); los demas solo dorsos.
+func TestRuletaVentanaOrden(t *testing.T) {
+	e := newEnv(t)
+	a, b, c := e.newClient(), e.newClient(), e.newClient()
+	code := a.createRoom("Alice")
+	b.join("Bob", code)
+	expectBoard(t, a.post("/r/"+code+"/start", nil))
+
+	var want []int
+	e.mutate(code, func(g *engine.Game) {
+		var others []engine.Card
+		var red *engine.Card
+		var rest []engine.Card
+		for _, cd := range g.DrawPile {
+			switch {
+			case cd.Kind == engine.KindNumber && cd.Color == engine.Red && red == nil:
+				x := cd
+				red = &x
+			case cd.Kind == engine.KindNumber && cd.Color != engine.Red && len(others) < 5:
+				others = append(others, cd)
+			default:
+				rest = append(rest, cd)
+			}
+		}
+		// El tope es el ultimo: salen others[4], ..., others[0] y despues la roja.
+		g.DrawPile = append(append(rest, *red), others...)
+		for i := len(others) - 1; i >= 0; i-- {
+			want = append(want, others[i].ID)
+		}
+		want = append(want, red.ID)
+		g.Phase = engine.PhaseRoulette
+		g.RouletteSeat = 1
+		g.Turn = 0
+	})
+	if r := b.post("/r/"+code+"/color", url.Values{"color": {"red"}}); r.status != http.StatusOK {
+		t.Fatalf("color: %d %q", r.status, r.body)
+	}
+	ids := make([]string, len(want))
+	for i, id := range want {
+		ids[i] = strconv.Itoa(id)
+	}
+
+	// Bob, la victima: caras en orden, IDs en orden y la ultima marcada.
+	page := b.get("/r/" + code).body
+	_, rv, ok := strings.Cut(page, `id="reveal-data"`)
+	if !ok {
+		t.Fatal("la victima no recibe la ventana de la ruleta")
+	}
+	rv, _, _ = strings.Cut(rv, `data-reveal-close`)
+	if !strings.Contains(rv, `data-ids="`+strings.Join(ids, " ")+`"`) || !strings.Contains(rv, `data-count="6"`) {
+		t.Fatalf("ids en orden: %s", rv)
+	}
+	if strings.Count(rv, `class="rv-item`) != 6 || strings.Count(rv, `rv-item is-last`) != 1 || strings.Contains(rv, "card-back") {
+		t.Fatalf("items de la victima: %s", rv)
+	}
+	if !regexp.MustCompile(`rv-item is-last"><span class="rv-n">6</span><span class="card c-red k-number"`).MatchString(rv) {
+		t.Fatalf("la ultima no es la roja: %s", rv)
+	}
+	if !strings.Contains(rv, "Tu ruleta") || !strings.Contains(rv, "sali&oacute; en la carta 6") {
+		t.Fatalf("textos de la victima: %s", rv)
+	}
+
+	// Alice y un espectador: dorsos, sin IDs ni caras.
+	for _, cl := range []*client{a, c} {
+		page := cl.get("/r/" + code).body
+		_, rv, ok := strings.Cut(page, `id="reveal-data"`)
+		if !ok {
+			t.Fatal("los demas no reciben la ventana")
+		}
+		rv, _, _ = strings.Cut(rv, `data-reveal-close`)
+		if strings.Contains(rv, "data-ids") || strings.Contains(rv, "c-red k-") || strings.Count(rv, "card-back") != 6 || !strings.Contains(rv, "Ruleta de <strong>Bob</strong>") {
+			t.Fatalf("vista ajena de la ruleta: %s", rv)
+		}
 	}
 }
