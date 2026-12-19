@@ -545,6 +545,29 @@ kbd {
 .cf-draw .cf-main.is-2d { font-size: calc(var(--w) * .25); }
 .cf-draw .ic .mc { stroke: var(--ol); stroke-width: 1; }
 .cf-mid .ic-wild { stroke: var(--ol); stroke-width: .9; }
+/* Emblemas: el dibujo sube un poco y debajo va la cinta con el nombre
+   corto de la carta (SALTA, REVERSA, RULETA...), para saber que es. */
+.cf-emb .cf-ico { width: calc(var(--w) * .5); margin-top: calc(var(--w) * -.16); }
+.cf-lbl {
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  top: 63%;
+  max-width: calc(var(--w) * .94);
+  padding: .2em .4em .16em;
+  border-radius: .35em;
+  background: var(--ol);
+  box-shadow: 0 0 0 calc(var(--w) * .018) #ffffff;
+  color: #ffffff;
+  /* Piso de 7px: en el celular la mano es chica y el nombre debe leerse. */
+  font-size: max(calc(var(--w) * .095), 7px);
+  letter-spacing: .02em;
+  line-height: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: clip;
+  transform: translateX(-50%);
+}
 
 /* Minicartas de los emblemas de robo y ruleta (v11): canto blanco, del
    color de la carta (.mc-k) o de los 4 colores; en Extremo las de color

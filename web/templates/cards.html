@@ -1,7 +1,9 @@
 {{/* Piezas compartidas de cartas. Dato: view.Card. Sin data-card: ese
      atributo solo lo pone la mano propia en table.html.
 
-     UNOX: indices dobles, marcas de color por forma y simbolo central.
+     UNOX: indices dobles, marcas de color por forma y simbolo central;
+     las especiales con emblema llevan debajo una cinta con su nombre corto
+     (SALTA, REVERSA, A TODOS, TIRA COLOR, RULETA, COMODIN).
      6 y 9 van siempre subrayados (esquinas y centro); el 10 no. */}}
 
 {{/* icon: emblemas SVG propios por tipo de carta (string engine.Kind).
@@ -42,5 +44,5 @@
 {{- else if or (eq .Kind "draw2") (eq .Kind "draw4") (eq .Kind "draw6") (eq .Kind "draw10") (eq .Kind "wild_draw4")}}<span class="cf-mid cf-draw" aria-hidden="true"><span class="cf-ico">{{template "icon" .Kind}}</span><span class="cf-main{{if eq .Kind "draw10"}} is-2d{{end}}">{{.Label}}</span></span>
 {{- else if eq .Kind "reverse_draw4"}}<span class="cf-mid cf-draw" aria-hidden="true"><span class="cf-ico">{{template "icon" "reverse_draw4"}}</span><span class="cf-main">+4</span></span>
 {{- else if eq .Kind "reverse_draw8"}}<span class="cf-mid cf-draw" aria-hidden="true"><span class="cf-ico">{{template "icon" "reverse_draw8"}}</span><span class="cf-main">+8</span></span>
-{{- else}}<span class="cf-mid cf-emb" aria-hidden="true"><span class="cf-ico">{{template "icon" .Kind}}</span></span>{{end -}}
+{{- else}}<span class="cf-mid cf-emb" aria-hidden="true"><span class="cf-ico">{{template "icon" .Kind}}</span></span><span class="cf-lbl" aria-hidden="true">{{.Label}}</span>{{end -}}
 <span class="cf-corner cf-br" aria-hidden="true">{{template "cardidx" .}}<span class="cf-mark mark-{{.Color}}"></span></span>{{end}}
