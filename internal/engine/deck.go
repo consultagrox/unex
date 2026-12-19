@@ -179,6 +179,25 @@ func (c Card) Label() string {
 	return "?"
 }
 
+// Short devuelve el nombre corto ASCII de la cinta de la cara: vacio en
+// los numeros; en las especiales su nombre del reglamento ("SALTA",
+// "TOMA 2", "REVERSA +4", "COMODIN +4"...), para saber que carta es.
+func (c Card) Short() string {
+	switch c.Kind {
+	case KindNumber:
+		return ""
+	case KindDraw2, KindDraw4, KindDraw6, KindDraw10:
+		return "TOMA " + strconv.Itoa(c.DrawValue())
+	case KindWildDraw4:
+		return "COMODIN +4"
+	case KindReverseDraw4:
+		return "REVERSA +4"
+	case KindReverseDraw8:
+		return "REVERSA +8"
+	}
+	return c.Label()
+}
+
 // kindName es el nombre legible del tipo de carta (sin "Comodin").
 func kindName(c Card) string {
 	switch c.Kind {

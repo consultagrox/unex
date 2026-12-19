@@ -282,6 +282,7 @@ func viewCard(c engine.Card, playable bool) view.Card {
 		Color:    color,
 		Label:    c.Label(),
 		Name:     c.Name(),
+		Short:    c.Short(),
 		Wild:     c.IsWild(),
 		Playable: playable,
 	}

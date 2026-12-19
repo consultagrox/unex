@@ -58,3 +58,22 @@ func TestClassicCardsNotDark(t *testing.T) {
 		t.Fatal("la tarjeta de Extremo del inicio debe mostrar cartas oscuras")
 	}
 }
+
+// Todas las especiales muestran su nombre corto en una cinta (cf-lbl)
+// para saber que carta es; los numeros no.
+func TestSpecialCardsShowName(t *testing.T) {
+	e := newEnv(t)
+	home := e.newClient().get("/").body
+	for _, name := range []string{
+		"SALTA", "REVERSA", "A TODOS", "TIRA COLOR", "RULETA", "COMODIN",
+		"TOMA 2", "TOMA 4", "TOMA 6", "TOMA 10", "REVERSA +4", "REVERSA +8", "COMODIN +4",
+	} {
+		want := `<span class="cf-lbl" aria-hidden="true">` + strings.ReplaceAll(name, "+", "&#43;") + `</span>` // html/template escapa el +
+		if !strings.Contains(home, want) {
+			t.Fatalf("falta la cinta del nombre %q", name)
+		}
+	}
+	if strings.Contains(home, `<span class="cf-lbl" aria-hidden="true"></span>`) {
+		t.Fatal("cinta vacia: los numeros no llevan nombre")
+	}
+}

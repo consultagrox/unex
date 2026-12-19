@@ -13,6 +13,7 @@ type Card struct {
 	Color    string // "red" | "yellow" | "green" | "blue" | "wild"
 	Label    string // texto corto de la cara: "7", "+4", "SALTO", "RULETA"
 	Name     string // nombre accesible: "Rojo 7", "Comodin +10"
+	Short    string // cinta de la cara: "SALTA", "TOMA 2"; vacio en numeros
 	Wild     bool
 	Playable bool // solo en la mano propia: se puede jugar ahora
 	// v6: Tip describe lo que hara la carta si la juegas ahora (o por que no

@@ -147,3 +147,21 @@ func checkUniqueIDs(t *testing.T, g *Game) {
 		check(p.Hand)
 	}
 }
+
+func TestCardShort(t *testing.T) {
+	cases := map[Card]string{
+		{Kind: KindNumber, Color: Red, Number: 7}: "",
+		{Kind: KindSkip, Color: Red}:              "SALTA",
+		{Kind: KindDraw2, Color: Red}:             "TOMA 2",
+		{Kind: KindDraw10}:                        "TOMA 10",
+		{Kind: KindReverseDraw4}:                  "REVERSA +4",
+		{Kind: KindReverseDraw8}:                  "REVERSA +8",
+		{Kind: KindWildDraw4}:                     "COMODIN +4",
+		{Kind: KindColorRoulette}:                 "RULETA",
+	}
+	for c, want := range cases {
+		if got := c.Short(); got != want {
+			t.Errorf("%s: Short() = %q, quiero %q", c.Kind, got, want)
+		}
+	}
+}
