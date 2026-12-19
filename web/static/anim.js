@@ -1228,8 +1228,7 @@
   // (.opp.is-out ya define el gris): explica por que ese rival deja de jugar.
   function eliminate(li, wait) {
     var at = wait || 250;
-    var isMe = li.classList.contains('me-seat');
-    var key = isMe ? 'me' : li.getAttribute('data-seat');
+    var key = li.getAttribute('data-seat');
     var av = li.querySelector('.seat-av') || li;
     var seat = seatNum(av);
     // 1) Temblor con brillo rojo creciente: algo va a romperse.
