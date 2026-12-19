@@ -7,7 +7,7 @@
 {{/* help: panel de ayuda (dato view.Help). Las pestanas filtran por modo:
      cada entrada lleva data-modes = all | classic | no_mercy | house. */}}
 {{define "help"}}<dialog id="help-dlg" class="dlg dlg-help" aria-labelledby="h-help">
-<div class="dlg-head"><h2 id="h-help" class="dlg-title">Ayuda</h2><button type="button" class="btn btn-ghost btn-small" data-dlg-close>Cerrar</button></div>
+<div class="dlg-head"><h2 id="h-help" class="dlg-title">Ayuda</h2>{{template "dlgclose"}}</div>
 <div class="dlg-body">
 <p class="help-intro">Gana quien se queda sin cartas. En tu turno juega una carta del <strong>mismo color</strong>, el <strong>mismo numero</strong> o el <strong>mismo simbolo</strong> que la de arriba, o un comodin. Si no puedes, roba. En tu turno, pasa el puntero (o manten pulsada) una carta para ver que hara.</p>
 <div class="help-tabs" role="group" aria-label="Mostrar cartas del modo">

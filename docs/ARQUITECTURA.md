@@ -616,3 +616,26 @@ juego comercial) y sin cambiar el stack.
 - `.c-wild`: noche con estrellas, cuatro elipses de aurora (una por color)
   y `--peaks-night`. Extremo (`.deck-dark`): rafagas en diagonal
   (`repeating-linear-gradient`) y `--edge` como degrade de hielo.
+
+## v13: interfaz renovada
+
+- Barra de la sala (room.html): marca, chip `.topbar-room` con el codigo
+  (`data-copy` + `data-share`: en pantallas tactiles abre la hoja de
+  compartir del sistema, si no copia el enlace), avatar, chat y el boton
+  del menu.
+- Menu (`roommenu`, `<dialog id="menu-dlg">`): interruptores de musica y
+  efectos (los mismos `[data-sound]` que pinta sound.js), diseno de mesa,
+  avatar, invitar, ayuda y salir. help.js copia `#board .theme-pick` al
+  abrirlo (solo existe si el jugador puede cambiar la mesa) y llama a
+  `htmx.process`; abrir un dialogo desde otro cierra el primero.
+- `dlgclose`: boton X comun de los dialogos. En el movil los dialogos son
+  hojas inferiores con asa.
+- Chat: `view.EmojiGroup` (Caras, Gestos, Juego) con pestanas que desplazan
+  la grilla (live.js marca la pestana del grupo visible). Enviar es un
+  boton redondo con icono.
+- Sala de espera: codigo, boton "Invitar amigos", jugadores y despues la
+  configuracion; `.lobby-actions` queda fija abajo (sticky en `#board`).
+- Mesa: en el movil el selector de mesa sale de la barra de partida (esta
+  en el menu) y el limite se acorta; el cartel "Tu turno!" aparece sobre
+  la mano.
+- Estilos en app.css, seccion "v13" al final.

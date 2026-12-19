@@ -258,6 +258,38 @@
     });
   }
 
+  // v13: pestanas del selector de emojis. La activa sigue al grupo visible.
+  function markTab(id) {
+    each(document.querySelectorAll('[data-emoji-tab]'), function (b) {
+      b.setAttribute('aria-selected', b.getAttribute('data-emoji-tab') === id ? 'true' : 'false');
+    });
+  }
+  (function () {
+    var box = document.querySelector('[data-emoji-scroll]');
+    if (!box) {
+      return;
+    }
+    var ticking = false;
+    box.addEventListener('scroll', function () {
+      if (ticking) {
+        return;
+      }
+      ticking = true;
+      window.requestAnimationFrame(function () {
+        ticking = false;
+        var cur = '';
+        each(box.querySelectorAll('.emoji-sec'), function (sec) {
+          if (sec.offsetTop - box.offsetTop <= box.scrollTop + 24) {
+            cur = sec.id;
+          }
+        });
+        if (cur) {
+          markTab(cur);
+        }
+      });
+    }, { passive: true });
+  })();
+
   function insertEmoji(text) {
     var input = document.getElementById('chat-input');
     if (!input) {
@@ -385,6 +417,16 @@
       if (tg) {
         tg.focus();
       }
+      return;
+    }
+    var tab = t.closest('[data-emoji-tab]');
+    if (tab) {
+      var sec = document.getElementById(tab.getAttribute('data-emoji-tab'));
+      var box = document.querySelector('[data-emoji-scroll]');
+      if (sec && box) {
+        box.scrollTo({ top: sec.offsetTop - box.offsetTop, behavior: 'smooth' });
+      }
+      markTab(tab.getAttribute('data-emoji-tab'));
       return;
     }
     if (t.closest('[data-emoji-toggle]')) {

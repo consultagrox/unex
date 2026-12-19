@@ -24,20 +24,30 @@ const (
 	chatMaxEmoji = 8           // hasta 8 emojis solos se muestran grandes
 )
 
-// Emojis del selector y reacciones rapidas. Se escriben con escapes para
-// mantener el codigo fuente en ASCII.
+// Emojis del selector (por grupos, v13) y reacciones rapidas. Se escriben
+// con escapes para mantener el codigo fuente en ASCII.
 var (
-	chatEmojis = []string{
-		"\U0001F600", "\U0001F601", "\U0001F602", "\U0001F923", "\U0001F603", "\U0001F605",
-		"\U0001F609", "\U0001F60A", "\U0001F60D", "\U0001F618", "\U0001F60E", "\U0001F929",
-		"\U0001F914", "\U0001F928", "\U0001F610", "\U0001F644", "\U0001F60F", "\U0001F62C",
-		"\U0001F62E", "\U0001F631", "\U0001F622", "\U0001F62D", "\U0001F624", "\U0001F621",
-		"\U0001F92C", "\U0001F92F", "\U0001F976", "\U0001F973", "\U0001F634", "\U0001F921",
-		"\U0001F47B", "\U0001F480", "\U0001F648", "\U0001F44D", "\U0001F44E", "\U0001F44F",
-		"\U0001F64C", "\U0001F64F", "\U0001F4AA", "\u270C\uFE0F", "\U0001F91E", "\U0001F44B",
-		"\u2764\uFE0F", "\U0001F494", "\U0001F525", "\u2744\uFE0F", "\u26C4", "\U0001F3D4\uFE0F",
-		"\U0001F389", "\U0001F3C6", "\U0001F0CF", "\U0001F3B2", "\u23F0", "\U0001F4A3",
-		"\u26A1", "\U0001F308", "\U0001F340", "\U0001F440",
+	chatEmojis = []view.EmojiGroup{
+		{Key: "faces", Label: "Caras", Emojis: []string{
+			"\U0001F600", "\U0001F601", "\U0001F602", "\U0001F923", "\U0001F603", "\U0001F605",
+			"\U0001F609", "\U0001F60A", "\U0001F607", "\U0001F60D", "\U0001F618", "\U0001F60E",
+			"\U0001F929", "\U0001F917", "\U0001F61C", "\U0001F92D", "\U0001F92B", "\U0001F914",
+			"\U0001F928", "\U0001F610", "\U0001F644", "\U0001F60F", "\U0001F62C", "\U0001F97A",
+			"\U0001F62E", "\U0001F631", "\U0001F635", "\U0001F622", "\U0001F62D", "\U0001F624",
+			"\U0001F621", "\U0001F92C", "\U0001F608", "\U0001F92F", "\U0001F976", "\U0001F973",
+			"\U0001F634", "\U0001F921", "\U0001F47B", "\U0001F480", "\U0001F648", "\U0001F440",
+		}},
+		{Key: "hands", Label: "Gestos", Emojis: []string{
+			"\U0001F44D", "\U0001F44E", "\U0001F44F", "\U0001F64C", "\U0001F64F", "\U0001F4AA",
+			"\u270C\uFE0F", "\U0001F91E", "\U0001F44C", "\U0001F919", "\U0001F44B", "\u270B",
+			"\U0001F91D", "\U0001F448", "\U0001F449", "\u261D\uFE0F",
+		}},
+		{Key: "game", Label: "Juego", Emojis: []string{
+			"\U0001F525", "\u2764\uFE0F", "\U0001F494", "\U0001F4AF", "\u2B50", "\u26A1",
+			"\u2744\uFE0F", "\u26C4", "\U0001F3D4\uFE0F", "\U0001F9CA", "\U0001F328\uFE0F", "\U0001F308",
+			"\U0001F389", "\U0001F3C6", "\U0001F3AF", "\U0001F0CF", "\U0001F3B2", "\U0001F340",
+			"\u23F0", "\U0001F4A3", "\U0001F680", "\U0001F4A5",
+		}},
 	}
 	chatQuick = []string{
 		"\U0001F44D", "\U0001F602", "\U0001F62E", "\U0001F621", "\U0001F525", "\U0001F44F", "\U0001F389", "\U0001F62D",

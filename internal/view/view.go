@@ -314,12 +314,19 @@ type Board struct {
 	Table    *Table
 }
 
+// EmojiGroup es una pestana del selector de emojis del chat (v13).
+type EmojiGroup struct {
+	Key    string   // id de la seccion: "faces", "hands", "game"
+	Label  string   // nombre accesible de la pestana
+	Emojis []string // emojis del grupo; el primero es el icono de la pestana
+}
+
 // RoomPage es la pagina completa de una sala.
 type RoomPage struct {
 	RoomCode  string
 	MyName    string
 	Board     Board
-	Emojis    []string     // v5: selector de emojis del chat
+	Emojis    []EmojiGroup // v13: selector de emojis del chat, por grupos
 	Quick     []string     // v5: reacciones rapidas (se envian con un toque)
 	Spectator bool         // v7: mira la sala sin ser miembro (chat solo lectura)
 	Help      Help         // v6: panel de ayuda (que hace cada carta)

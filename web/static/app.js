@@ -34,20 +34,42 @@
     }
   });
 
-  // Copiar el enlace de invitacion.
+  // Copiar el enlace de invitacion. Con data-share, en el movil se abre la
+  // hoja de compartir del sistema (si la hay); si no, se copia. El aviso
+  // "Copiado" va en [data-copy-label] si existe (asi no se pierde el icono)
+  // o en el propio boton.
   document.addEventListener('click', function (ev) {
     var btn = ev.target.closest ? ev.target.closest('[data-copy]') : null;
     if (!btn) {
       return;
     }
     var url = location.origin + btn.getAttribute('data-copy');
+    var label = btn.querySelector('[data-copy-label]');
+    var target = label || btn;
     var done = function () {
-      btn.textContent = 'Copiado';
-      setTimeout(function () { btn.textContent = 'Copiar enlace'; }, 1800);
+      if (!btn.hasAttribute('data-copy-old')) {
+        btn.setAttribute('data-copy-old', target.textContent);
+      }
+      target.textContent = label && label.classList.contains('copy-done') ? 'Copiado' : 'Enlace copiado';
+      btn.classList.add('is-copied');
+      clearTimeout(btn._copyT);
+      btn._copyT = setTimeout(function () {
+        target.textContent = btn.getAttribute('data-copy-old');
+        btn.removeAttribute('data-copy-old');
+        btn.classList.remove('is-copied');
+      }, 1800);
     };
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(url).then(done, function () {});
+    var copy = function () {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(url).then(done, function () {});
+      }
+    };
+    var touch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+    if (btn.hasAttribute('data-share') && touch && navigator.share) {
+      navigator.share({ title: 'Avalancha', text: 'Juega conmigo a Avalancha', url: url }).catch(function () {});
+      return;
     }
+    copy();
   });
 
   // Historial (drawer <details data-keep="log">): el boton Cerrar y la

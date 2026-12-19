@@ -372,6 +372,11 @@ realistas de cartas.
 Version 5: tiempo por turno con castigo de 1 carta, aviso de turno, musica
 ambiente y efectos sintetizados (barajado al repartir) y chat en vivo con
 emojis.
+Version 13: interfaz renovada: barra de la sala con chip de codigo (copia o
+comparte el enlace), menu unico (sonido, diseno de mesa, avatar, invitar,
+ayuda y salir), chat con pestanas de emojis y boton de enviar, sala de
+espera con jugadores arriba y barra fija de acciones, hojas inferiores con
+asa en el movil y cartel de turno que ya no tapa a los rivales.
 Version 12: identidad de cartas "Cumbre" (cielo con nieve y cordillera
 nevada, cristal de hielo facetado, comodines con aurora y Extremo con
 ventisca).
