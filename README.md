@@ -1,8 +1,8 @@
-# Avalancha
+# UNOX
 
 Juego de cartas de descarte **original**, multijugador y en tiempo real, que se
 juega en el navegador en PC (mouse/teclado) y movil (tactil, mobile-first).
-Vacia tu mano antes de que la nieve te entierre.
+Juega todas tus cartas antes que tus rivales.
 
 - Salas con codigo corto de 5 caracteres y enlace para compartir.
 - Boton **Jugar contra bots**: crea la sala con 3 bots y empieza al instante.
@@ -81,7 +81,7 @@ por turno y **sin eliminacion**.
 Numeros 0-10 (el 6 y el 9 siempre subrayados) y las cartas especiales del
 reglamento Extremo: **de accion** (con color) Toma 2, Toma 4, Salta, Reversa,
 Tira un color y Salta a todos; **comodines** Reversa toma 4, Toma 6, Toma 10
-y Ruleta de color, mas la Reversa toma 8 propia de Avalancha.
+y Ruleta de color, mas la Reversa toma 8 propia de UNOX.
 
 - Acumulacion **estricta**: solo una carta de robo de igual o mayor valor
   (+2, +4, +6, +8, +10).
@@ -388,27 +388,14 @@ los jugadores si admiten UTF-8.
 
 ## Identidad visual
 
-Diseno propio (v8, ajustado en v11 y renovado en v12 "Cumbre"), sin copiar
-el aspecto de ningun juego comercial:
-
-- **Cartas**: marco blanco grueso con canto oscuro fino. El campo es un
-  cielo del color de la carta (rojo, azul cielo, verde y ambar), mas claro
-  arriba, con nieve que cae y una cordillera nevada al pie. Al centro un
-  cristal de hielo hexagonal facetado, con aro blanco y el numero, el +N o
-  el emblema en blanco grande con contorno oscuro. Indices en dos esquinas
-  (6 y 9 subrayados) y una forma distinta por color (triangulo, circulo,
-  rombo, cruz) para el daltonismo. Los robos muestran un monton de
-  minicartas (+2, +4, +6, +10, Reversa toma 4 y 8) y la Ruleta un molinete
-  de 4 cartitas con carita. Los comodines son una noche de montana con
-  aurora en los cuatro colores y el aro del cristal en los cuatro colores;
-  los robos altos (+6, +8, +10) llevan un anillo de peligro. El dorso es
-  una noche violeta con un alud amarillo en diagonal, la cordillera y el
-  hexagono de 4 colores.
-- **Cartas de Extremo ("Ventisca")**: marco negro, colores mas profundos,
-  rafagas de nieve en diagonal y el cristal con aro de hielo azulado. Se ven
-  asi en la mesa, en la tarjeta del modo del inicio y en la ayuda.
-- **Inicio**: cielo violeta con estrellas y un planeta, logo en cursiva con
-  "CHA" en amarillo, "Elige tu modo" con dos tarjetas grandes (Clasico azul
+- **Cartas** con indices dobles, 6 y 9 subrayados y una forma por color.
+  Los numeros y las acciones van sobre un panel inclinado. Los robos
+  combinan un abanico y su valor. El comodin lleva una estrella de cuatro
+  colores. El logotipo UNOX aparece en el dorso, el inicio y la sala.
+- **Clasico** usa marco y panel claros. **Extremo** usa marco oscuro,
+  diagonales y simbolos claros. Los dos modos comparten los mismos controles.
+- **Inicio**: cielo violeta con estrellas y un planeta, logo con la X
+  en amarillo, "Elige tu modo" con dos tarjetas grandes (Clasico azul
   y Extremo rojo con rayos, cada una con un abanico de cartas de muestra),
   boton amarillo **Crear sala**, boton violeta **Unirme con codigo** (abre
   un dialogo; con un enlace `/?code=` se abre solo) y **Jugar contra bots**,

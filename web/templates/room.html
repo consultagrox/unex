@@ -7,19 +7,19 @@
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#1a0f45">
 <meta name="htmx-config" content='{"allowEval":false,"responseHandling":[{"code":"204","swap":false},{"code":"[23]..","swap":true},{"code":"[45]..","swap":true,"error":true,"target":"#flash"}]}'>
-<title>Avalancha - Sala {{.RoomCode}}</title>
-<link rel="stylesheet" href="/static/app.css?v=13">
+<title>UNOX - Sala {{.RoomCode}}</title>
+<link rel="stylesheet" href="/static/app.css?v=14">
 <script src="/static/htmx.min.js"></script>
 <script src="/static/sse.js"></script>
-<script src="/static/app.js?v=13" defer></script>
-<script src="/static/anim.js?v=13" defer></script>
-<script src="/static/sound.js?v=13" defer></script>
-<script src="/static/live.js?v=13" defer></script>
-<script src="/static/help.js?v=13" defer></script>
+<script src="/static/app.js?v=14" defer></script>
+<script src="/static/anim.js?v=14" defer></script>
+<script src="/static/sound.js?v=14" defer></script>
+<script src="/static/live.js?v=14" defer></script>
+<script src="/static/help.js?v=14" defer></script>
 </head>
 <body class="page-room" hx-ext="sse" sse-connect="/r/{{.RoomCode}}/events">
 <header class="topbar">
-<a class="brand" href="/" aria-label="Avalancha, volver al inicio"><span class="brand-peak" aria-hidden="true"></span><span class="brand-word">AVALAN<em>CHA</em></span></a>
+<a class="brand" href="/" aria-label="UNOX, volver al inicio">{{template "logo"}}</a>
 <button type="button" class="topbar-room" data-copy="/?code={{.RoomCode}}" data-share title="Copiar el enlace de invitacion" aria-label="Sala {{.RoomCode}}: copiar el enlace de invitacion"><span class="topbar-room-lbl">Sala</span> <strong>{{.RoomCode}}</strong><svg class="room-copy-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="8.5" y="8.5" width="12" height="12" rx="2.5"/><path d="M15.5 8.5V6a2.5 2.5 0 0 0-2.5-2.5H6A2.5 2.5 0 0 0 3.5 6v7A2.5 2.5 0 0 0 6 15.5h2.5"/></svg><span class="copy-done" data-copy-label aria-hidden="true">Copiado</span></button>
 <span class="topbar-spacer"></span>
 {{if .Spectator}}<span class="topbar-me topbar-spect" title="Estas mirando la sala sin jugar"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 12S5.5 5 12 5s10.5 7 10.5 7-4 7-10.5 7S1.5 12 1.5 12z"/><circle cx="12" cy="12" r="3.2"/></svg><span class="topbar-name">Espectador</span></span>{{else}}{{with .Avatar}}<button type="button" class="topbar-me" data-dlg-open="avatar-dlg" aria-haspopup="dialog" title="Personalizar tu avatar"><span class="seat-av me-av av-{{.Seat}}{{with .Av.Color}} avc-{{.}}{{end}}" data-my-av data-initial="{{if .Name}}{{slice .Name 0 1}}{{end}}" data-seat="{{.Seat}}" aria-hidden="true">{{template "avtxt" .}}</span><span class="topbar-name">{{.Name}}</span><span class="sr-only">: personalizar avatar</span></button>{{end}}{{end}}

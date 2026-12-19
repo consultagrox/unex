@@ -15,7 +15,7 @@ func TestHomeV8Layout(t *testing.T) {
 	e := newEnv(t)
 	html := e.newClient().get("/").body
 	for _, want := range []string{
-		"Elige tu modo",
+		"Elige tu modo", "<title>UNOX</title>", `src="/static/unox.svg"`,
 		`class="mh mh-classic"`, `class="mh mh-no_mercy"`,
 		`id="cfg-mode-classic"`, `id="cfg-mode-no_mercy" type="radio" name="mode" value="no_mercy" checked`,
 		"Partidas rapidas y divertidas", "Robos extremos y eliminacion",

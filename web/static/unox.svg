@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 258 101" fill-rule="evenodd">
+  <title>UNOX</title>
+  <defs>
+    <linearGradient id="ice" x2="0" y2="1">
+      <stop stop-color="white"/><stop offset=".56" stop-color="#fff"/><stop offset="1" stop-color="#bfefff"/>
+    </linearGradient>
+    <linearGradient id="sun" x2=".25" y2="1">
+      <stop stop-color="#fff47a"/><stop offset=".54" stop-color="#ffda16"/><stop offset="1" stop-color="#ff8b12"/>
+    </linearGradient>
+    <path id="uno" d="M0 4H19V42Q19 48 25 48T31 42V4H50V44Q50 64 25 64T0 44Z M55 4H73L89 33V4H106V63H89L72 34V63H55Z M111 24Q111 3 137 3T163 24V43Q163 64 137 64T111 43ZM130 24V43Q130 49 137 49T144 43V24Q144 18 137 18T130 24Z"/>
+    <path id="bolt" d="M161 2H184L194 20L207 0H231L204 32L219 66H196L187 46L172 66H148L178 32Z"/>
+  </defs>
+  <g transform="translate(22 15) skewX(-12) rotate(-3 110 32)" stroke-linejoin="round">
+    <g stroke="#110c2f" stroke-width="10" transform="translate(0 9)"><use href="#uno"/><use href="#bolt"/></g>
+    <g stroke="#7143ee" stroke-width="5" transform="translate(0 7)"><use href="#uno"/><use href="#bolt" stroke="#f45a21"/></g>
+    <use href="#uno" stroke="#110c2f" stroke-width="8" paint-order="stroke" fill="url(#ice)"/>
+    <use href="#bolt" stroke="#110c2f" stroke-width="8" paint-order="stroke" fill="url(#sun)"/>
+    <path d="M208 4H221L203 21Z" fill="#fffbb7"/>
+  </g>
+</svg>

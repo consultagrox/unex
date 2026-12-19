@@ -1,4 +1,4 @@
-// Avalancha - mejoras progresivas del cliente (archivo externo, compatible
+// UNOX - mejoras progresivas del cliente (archivo externo, compatible
 // con la CSP script-src 'self'). No contiene reglas del juego: solo
 // atajos de teclado, copiar enlace, abrir/cerrar el historial, conservar el
 // estado visual (scroll de la mano, historial abierto) entre los reemplazos
@@ -66,7 +66,7 @@
     };
     var touch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
     if (btn.hasAttribute('data-share') && touch && navigator.share) {
-      navigator.share({ title: 'Avalancha', text: 'Juega conmigo a Avalancha', url: url }).catch(function () {});
+      navigator.share({ title: 'UNOX', text: 'Juega conmigo a UNOX', url: url }).catch(function () {});
       return;
     }
     copy();

@@ -1,4 +1,4 @@
-// Avalancha - turno, reparto y chat en vivo (archivo externo, compatible con
+// UNOX - turno, reparto y chat en vivo (archivo externo, compatible con
 // la CSP script-src 'self'; sin dependencias). No contiene reglas del juego:
 //   - Contador de turno: interpola data-turn-deadline (unix ms del servidor)
 //     como app.js hace con el reloj de partida. El servidor decide el
@@ -114,7 +114,7 @@
     var on = false;
     st.blink = window.setInterval(function () {
       on = !on;
-      document.title = on ? '\u25B6 Tu turno - Avalancha' : st.title;
+      document.title = on ? '\u25B6 Tu turno - UNOX' : st.title;
     }, 900);
   }
 

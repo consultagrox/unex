@@ -1,4 +1,4 @@
-// Avalancha - ayuda, texto de las cartas y avatar (v6; archivo externo,
+// UNOX - ayuda, texto de las cartas y avatar (v6; archivo externo,
 // compatible con la CSP script-src 'self'; sin dependencias).
 //   - Dialogos nativos: [data-dlg-open="id"] abre con showModal (foco
 //     atrapado, Escape cierra), [data-dlg-close] o un clic fuera cierran.

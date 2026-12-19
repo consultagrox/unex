@@ -1,4 +1,4 @@
-// Avalancha - animaciones de cartas (archivo externo, compatible con la CSP
+// UNOX - animaciones de cartas (archivo externo, compatible con la CSP
 // script-src 'self'; sin dependencias). No contiene reglas del juego: compara
 // el board anterior con el nuevo y usa los metadatos del servidor
 // (#anim-meta) para saber origen, destino y tiempos.

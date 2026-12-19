@@ -1,4 +1,4 @@
-// Avalancha - musica ambiente y efectos de sonido (archivo externo,
+// UNOX - musica ambiente y efectos de sonido (archivo externo,
 // compatible con la CSP script-src 'self'; sin dependencias ni archivos de
 // audio: todo se sintetiza con la Web Audio API, asi funciona sin conexion).
 //

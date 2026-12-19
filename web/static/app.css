@@ -1,4 +1,4 @@
-/* Avalancha - estilos (CSS puro, mobile-first, sin dependencias externas).
+/* UNOX - estilos (CSS puro, mobile-first, sin dependencias externas).
    Tema: montana, nieve y alud. ASCII puro.
 
    Indice:
@@ -27,15 +27,13 @@
   --shadow: 0 6px 18px rgb(20 40 80 / 0.14);
   --radius: 14px;
 
-  /* Paleta Avalancha. Tonos de interfaz (muestras, botones de color):
+  /* Paleta UNOX. Tonos de interfaz (muestras, botones de color):
      contraste AA (>= 5:1) con tinta oscura --card-ink. */
   --red: #f7607a;
   --yellow: #ffb020;
   --green: #20c997;
   --blue: #6a85ff;
-  /* Campos de carta, saturados: carmin, ambar, esmeralda y cobalto. El
-     texto de la carta va siempre en blanco sobre el canto o el cristal
-     oscuro, asi que el contraste no depende de estos tonos. */
+  /* Colores de las cartas y de los simbolos de comodin. */
   --red-k: #f53c3e;
   --yellow-k: #ffab00;
   --green-k: #42ad50;
@@ -60,11 +58,6 @@
   --cw: 66px;              /* ancho de carta de la mano */
   --top-w: 84px;           /* ancho del tope del descarte */
   --back-w: 54px;          /* ancho del dorso del mazo */
-  /* v12 Cumbre: cordillera nevada de las cartas (dos cadenas en negro
-     translucido, asi oscurecen el color del campo, con cumbres blancas) y
-     su version nocturna para comodines y dorso. */
-  --peaks: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 48' preserveAspectRatio='none'%3E%3Cpath fill-opacity='.2' d='M0 48V30l10-8 8 5 12-13 10 10 12-6 10 8 14-14 12 11 10-6 12 8 10-5v28z'/%3E%3Cpath fill='white' fill-opacity='.5' d='M26.3 18 30 14l4 4-1.8-.6-1.6 1.5-1.6-1.6zM72 16l4-4 4.4 4-2-.5-1.8 1.6-1.6-1.7z'/%3E%3Cpath fill-opacity='.34' d='M0 48V36l14-12 10 8 14-13 12 12 10-5 12 8 14-13 12 11 10-5 12 6v15z'/%3E%3Cpath fill='white' fill-opacity='.92' d='M9.3 28 14 24l5 4-2.5-1-2 2-2.5-2zM32.6 24l5.4-5 5 5-2.5-1-2 2.5-2.5-2.5zM55 28.5l5-2.5 3.7 2.5-2.2-.5-1.5 1.3-2-1.3zM80.6 26l5.4-5 5.5 5-2.5-1-2.5 2.5-2.5-2.5zM103 29.5l5-2.5 5 2.5-2.5-.5-2 1.3-2.5-1.3z'/%3E%3C/svg%3E");
-  --peaks-night: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 48' preserveAspectRatio='none'%3E%3Cpath fill='%23241a5c' d='M0 48V30l10-8 8 5 12-13 10 10 12-6 10 8 14-14 12 11 10-6 12 8 10-5v28z'/%3E%3Cpath fill='white' fill-opacity='.5' d='M26.3 18 30 14l4 4-1.8-.6-1.6 1.5-1.6-1.6zM72 16l4-4 4.4 4-2-.5-1.8 1.6-1.6-1.7z'/%3E%3Cpath fill='%230a0820' d='M0 48V36l14-12 10 8 14-13 12 12 10-5 12 8 14-13 12 11 10-5 12 6v15z'/%3E%3Cpath fill='white' fill-opacity='.92' d='M9.3 28 14 24l5 4-2.5-1-2 2-2.5-2zM32.6 24l5.4-5 5 5-2.5-1-2 2.5-2.5-2.5zM55 28.5l5-2.5 3.7 2.5-2.2-.5-1.5 1.3-2-1.3zM80.6 26l5.4-5 5.5 5-2.5-1-2.5 2.5-2.5-2.5zM103 29.5l5-2.5 5 2.5-2.5-.5-2 1.3-2.5-1.3z'/%3E%3C/svg%3E");
   --arrow-w: calc(var(--top-w) * 0.34); /* flechas de sentido de giro */
   --safe-t: env(safe-area-inset-top, 0px);
   --safe-r: env(safe-area-inset-right, 0px);
@@ -340,13 +333,6 @@ kbd {
   color: var(--brand);
   text-decoration: none;
 }
-.brand-peak {
-  width: 22px;
-  height: 14px;
-  background:
-    conic-gradient(from 135deg at 50% 0, #fff 0 90deg, transparent 0) 50% 0 / 10px 5px no-repeat,
-    conic-gradient(from 135deg at 50% 0, var(--brand) 0 90deg, transparent 0) 50% 0 / 28px 14px no-repeat;
-}
 .topbar-room strong { letter-spacing: 0.12em; font-family: ui-monospace, Menlo, Consolas, monospace; }
 .topbar-me {
   margin-left: auto;
@@ -446,25 +432,13 @@ kbd {
 .dots span:nth-child(3) { animation-delay: 0.3s; }
 @keyframes bob { 50% { transform: translateY(-5px); opacity: 0.5; } }
 
-/* ---------- 5. Cartas ----------
-   Identidad Avalancha v12 "Cumbre" (propia): marco blanco grueso con canto
-   oscuro fino. El campo es un cielo del color (mas claro arriba) con nieve
-   que cae y, abajo, una cordillera nevada (--peaks) con bruma de nieve al
-   pie. Indices en las esquinas (arriba a la izquierda y abajo a la derecha
-   rotado 180) en blanco con contorno oscuro y la marca de forma del color.
-   Al centro un cristal de hielo hexagonal facetado con aro blanco y el
-   numero, el +N o el emblema, grandes, blancos y con contorno grueso.
-   Comodines: noche de montana con aurora en los 4 colores y el aro del
-   cristal en los 4 colores. Extremo (.deck-dark, "Ventisca"): marco negro,
-   colores profundos, rafagas de nieve y aro de hielo azulado. Robos altos
-   (+6, R+8, +10): anillo interior de peligro creciente. */
+/* ---------- 5. Cartas UNOX ---------- */
 .card {
   --w: var(--cw);
   --kc: var(--blue-k);
-  --kd: color-mix(in srgb, var(--kc) 70%, #000);
   --ol: #141019;
   --o: calc(var(--w) * 0.022);
-  --edge: #ffffff;
+  --ink: var(--kc);
   position: relative;
   flex: none;
   display: block;
@@ -480,16 +454,11 @@ kbd {
   text-align: center;
   appearance: none;
   -webkit-appearance: none;
-  /* Campo v12 Cumbre: cielo del color (mas claro arriba) con nieve que
-     cae, la cordillera nevada abajo y bruma de nieve al pie. */
+  font-family: "Arial Black", "Segoe UI", system-ui, sans-serif;
   background:
-    linear-gradient(to top, rgb(255 255 255 / 0.22), rgb(255 255 255 / 0) 13%),
-    var(--peaks) center bottom / 100% 40% no-repeat,
-    radial-gradient(circle, rgb(255 255 255 / 0.6) 0 0.8px, transparent 1.3px) 2px 3px / 19px 23px,
-    radial-gradient(circle, rgb(255 255 255 / 0.45) 0 0.6px, transparent 1.1px) 11px 9px / 13px 17px,
-    radial-gradient(circle, rgb(255 255 255 / 0.3) 0 0.45px, transparent 0.9px) 5px 14px / 7px 11px,
-    radial-gradient(circle at 56% 40%, rgb(255 255 255 / var(--sh-hi, 0.1)) 0, rgb(255 255 255 / 0) 59%, rgb(7 3 18 / var(--sh-lo, 0.16)) 100%),
-    linear-gradient(180deg, color-mix(in srgb, var(--kc) 78%, #ffffff) 0, var(--kc) 52%);
+    linear-gradient(130deg, transparent 18%, #ffffff20 18% 21%, transparent 21% 79%, #00000014 79% 82%, transparent 82%),
+    radial-gradient(ellipse at 40% 30%, #ffffff16, transparent 55%, #14072a38),
+    var(--kc);
   box-shadow:
     0 0 0 1px var(--frame-edge, #242129),
     0 2px 0 rgb(0 0 0 / 0.25), 0 4px 10px rgb(10 10 40 / 0.35);
@@ -497,12 +466,12 @@ kbd {
   -webkit-user-select: none;
 }
 .c-red { --kc: var(--red-k); }
-.c-yellow { --kc: var(--yellow-k); --kd: #d97a00; }
+.c-yellow { --kc: var(--yellow-k); --ink: #f79a04; }
 .c-green { --kc: var(--green-k); }
 .c-blue { --kc: var(--blue-k); }
 
 /* Contorno oscuro de los textos de la cara (8 sombras = trazo exterior). */
-.cf-idx, .cf-main {
+.cf-idx {
   text-shadow:
     var(--o) 0 var(--ol), calc(var(--o) * -1) 0 var(--ol), 0 var(--o) var(--ol), 0 calc(var(--o) * -1) var(--ol),
     var(--o) var(--o) var(--ol), calc(var(--o) * -1) var(--o) var(--ol), var(--o) calc(var(--o) * -1) var(--ol), calc(var(--o) * -1) calc(var(--o) * -1) var(--ol);
@@ -523,7 +492,7 @@ kbd {
 }
 .cf-tl { top: 0; left: calc(var(--w) * 0.015); }
 .cf-br { bottom: 0; right: calc(var(--w) * 0.015); transform: rotate(180deg); }
-.cf-idx { font-size: calc(var(--w) * 0.19); font-weight: 900; letter-spacing: -0.04em; --o: calc(var(--w) * 0.012); }
+.cf-idx { font-size: calc(var(--w) * 0.21); font-weight: 900; letter-spacing: -0.04em; --o: calc(var(--w) * 0.012); }
 .cf-idx.is-2d { font-size: calc(var(--w) * 0.16); letter-spacing: -0.09em; margin-left: -0.09em; }
 .cf-idx-s { font-size: calc(var(--w) * 0.12); letter-spacing: -0.02em; }
 .cf-mini { display: block; width: calc(var(--w) * 0.18); height: calc(var(--w) * 0.18); }
@@ -531,69 +500,51 @@ kbd {
 /* 6 y 9 subrayados siempre (esquinas y centro); el 10 no. */
 .is-u { text-decoration: underline; text-decoration-thickness: 0.09em; text-underline-offset: 0.08em; }
 
-/* Centro: medallon hexagonal con aro blanco y campo del color mas oscuro. */
+/* El panel inclinado deja libres los indices incluso con cartas solapadas. */
 .cf-mid {
   position: absolute;
-  z-index: 1;
-  left: 50%;
-  top: 50%;
-  width: calc(var(--w) * 0.7);
-  height: calc(var(--w) * 0.8);
-  display: grid;
-  place-items: center;
-  align-content: center;
-  transform: translate(-50%, -50%);
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  color: var(--ink);
+  isolation: isolate;
 }
-.cf-mid::before, .cf-mid::after {
+.cf-mid::before {
   content: "";
   position: absolute;
-  inset: 0;
-  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+  z-index: -1;
+  width: 78%;
+  height: 73%;
+  border-radius: 65% 29% 65% 29%;
+  transform: rotate(22deg);
+  background: linear-gradient(135deg, #fff 50%, #f4f1ff);
+  box-shadow: 0 calc(var(--w) * .03) 0 #10052b40, inset 0 0 0 2px #ffffff80;
 }
-.cf-mid { filter: drop-shadow(0 calc(var(--w) * 0.02) calc(var(--w) * 0.03) rgb(0 0 0 / 0.35)); }
-.cf-mid::before { background: var(--edge); }
-/* Cristal de hielo facetado (v12): seis caras que van de cada vertice al
-   centro, iluminadas desde arriba a la izquierda, y un destello. */
-.cf-mid::after {
-  inset: calc(var(--w) * 0.04);
-  background:
-    radial-gradient(ellipse 28% 16% at 30% 20%, rgb(255 255 255 / 0.45), rgb(255 255 255 / 0) 70%),
-    conic-gradient(rgb(255 255 255 / 0.2) 0 60deg, rgb(255 255 255 / 0.05) 0 120deg, rgb(0 0 0 / 0.14) 0 180deg, rgb(0 0 0 / 0.24) 0 240deg, rgb(255 255 255 / 0.1) 0 300deg, rgb(255 255 255 / 0.32) 0),
-    var(--kd);
-}
-.cf-mid > * { position: relative; z-index: 1; }
 .cf-main {
-  font-size: calc(var(--w) * 0.46);
-  letter-spacing: -0.03em;
-  --o: calc(var(--w) * 0.024);
-  filter: drop-shadow(calc(var(--w) * 0.02) calc(var(--w) * 0.03) 0 rgb(0 0 0 / 0.45));
+  font-size: calc(var(--w) * .67);
+  font-weight: 1000;
+  line-height: 1;
+  transform: skewX(-8deg);
+  text-shadow: 0 .045em 0 var(--ol);
+  -webkit-text-stroke: .055em var(--ol);
+  paint-order: stroke fill;
 }
-.cf-main.is-2d { font-size: calc(var(--w) * 0.35); letter-spacing: -0.09em; margin-left: -0.09em; }
-.cf-ico { display: block; width: calc(var(--w) * 0.42); height: calc(var(--w) * 0.42); }
-.cf-ico .ic { display: block; width: 100%; height: 100%; filter: drop-shadow(0 0 1px var(--ol)) drop-shadow(0 2px 0 rgb(0 0 0 / 0.5)); }
-/* Robos: emblema chico arriba y el +N grande. */
-.cf-draw { gap: calc(var(--w) * 0.005); }
-.cf-draw .cf-ico { width: calc(var(--w) * 0.4); height: calc(var(--w) * 0.4); margin-bottom: calc(var(--w) * 0.015); }
-.cf-draw .cf-main { font-size: calc(var(--w) * 0.2); letter-spacing: -0.05em; --o: calc(var(--w) * 0.016); }
-.cf-draw .cf-main.is-2d { font-size: calc(var(--w) * 0.18); letter-spacing: -0.08em; margin-left: -0.08em; }
-/* Emblema: algo arriba para dejar la cinta del nombre debajo. */
-.cf-emb .cf-ico { margin-top: calc(var(--w) * -0.1); }
-.cf-lbl {
-  position: absolute;
-  z-index: 1;
-  left: 50%;
-  top: 64%;
-  max-width: calc(var(--w) * 0.82);
-  padding: 0.16em 0.4em 0.14em;
-  border-radius: 0.3em;
-  background: var(--ol);
-  box-shadow: 0 0 0 calc(var(--w) * 0.018) #ffffff;
-  color: #ffffff;
-  font-size: calc(var(--w) * 0.088);
-  letter-spacing: 0.05em;
-  white-space: nowrap;
-  transform: translateX(-50%);
+.cf-main.is-2d { font-size: calc(var(--w) * .48); letter-spacing: -.095em; padding-right: .08em; }
+.cf-num .is-u { transform: translateY(-.04em) skewX(-8deg); text-underline-offset: .01em; }
+.cf-ico { display: block; width: calc(var(--w) * .57); aspect-ratio: 1; }
+.cf-ico .ic {
+  display: block;
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 0 .5px var(--ol)) drop-shadow(0 calc(var(--w) * .02) 0 var(--ol));
 }
+.cf-draw .cf-ico { transform: translateX(6%); width: calc(var(--w) * .42); }
+.cf-draw .cf-main { transform: translateX(-.12em) skewX(-8deg); font-size: calc(var(--w) * .29); letter-spacing: -.055em; }
+.cf-draw .cf-main.is-2d { font-size: calc(var(--w) * .25); }
+.cf-draw .ic .mc { stroke: var(--ol); stroke-width: 1; }
+.cf-mid .ic-wild { stroke: var(--ol); stroke-width: .9; }
 
 /* Minicartas de los emblemas de robo y ruleta (v11): canto blanco, del
    color de la carta (.mc-k) o de los 4 colores; en Extremo las de color
@@ -633,77 +584,23 @@ kbd {
   background: conic-gradient(var(--red-k) 0 25%, var(--yellow-k) 0 50%, var(--green-k) 0 75%, var(--blue-k) 0) !important;
 }
 
-/* Comodines: campo negro y el aro del medallon en los 4 colores. */
+/* Comodines: campo oscuro y banda en cuatro colores. */
 .c-wild {
-  --kc: #15131c;
-  --kd: #0a090f;
-  --edge: conic-gradient(from -30deg, var(--red-k) 0 25%, var(--yellow-k) 0 50%, var(--green-k) 0 75%, var(--blue-k) 0);
-  /* v12: noche de montana con aurora en los 4 colores y estrellas. */
+  --kc: #171329;
+  --ink: #19132d;
   background:
-    linear-gradient(to top, rgb(200 220 255 / 0.16), rgb(200 220 255 / 0) 13%),
-    var(--peaks-night) center bottom / 100% 40% no-repeat,
-    radial-gradient(circle, rgb(255 255 255 / 0.75) 0 0.6px, transparent 1.1px) 3px 2px / 13px 11px,
-    radial-gradient(circle, rgb(255 255 255 / 0.45) 0 0.5px, transparent 0.9px) 8px 7px / 19px 17px,
-    radial-gradient(ellipse 55% 20% at 18% 16%, rgb(66 173 80 / 0.55), transparent 70%),
-    radial-gradient(ellipse 50% 18% at 52% 26%, rgb(0 159 236 / 0.5), transparent 70%),
-    radial-gradient(ellipse 45% 16% at 84% 14%, rgb(245 60 62 / 0.45), transparent 70%),
-    radial-gradient(ellipse 50% 18% at 70% 40%, rgb(255 171 0 / 0.35), transparent 70%),
-    linear-gradient(180deg, #120f33 0, #1d1650 55%, #2a1f66 100%);
+    linear-gradient(45deg, transparent 7%, var(--red-k) 7% 9%, var(--yellow-k) 9% 11%,
+      transparent 11% 89%, var(--green-k) 89% 91%, var(--blue-k) 91% 93%, transparent 93%),
+    radial-gradient(ellipse, #494067, var(--kc) 70%);
 }
-/* Robos altos: anillo interior de peligro que crece con el valor. */
-.k-draw6::before, .k-reverse_draw8::before, .k-draw10::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  padding: calc(var(--w) * 0.028);
-  border-radius: calc(var(--w) * 0.065);
-  background: #ff3b30;
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
-  pointer-events: none;
-}
-.k-reverse_draw8::before {
-  padding: calc(var(--w) * 0.04);
-  background: repeating-linear-gradient(-45deg, #ff3b30 0 4px, #0e1015 4px 7px);
-}
-.k-draw10::before {
-  padding: calc(var(--w) * 0.055);
-  background: repeating-linear-gradient(-45deg, #ff3b30 0 4px, #ffc21a 4px 6px, #0e1015 6px 10px);
-}
-.k-draw6 .cf-main { color: #ffe3df; }
-.k-reverse_draw8 .cf-main { color: #ffc2b8; }
-.k-draw10 .cf-main { color: #ffd43b; }
-.k-reverse_draw8 { box-shadow: 0 0 0 1px var(--frame-edge, #242129), 0 0 9px 1px rgb(255 59 48 / 0.55), 0 4px 10px rgb(10 20 40 / 0.3); }
-.k-draw10 { box-shadow: 0 0 0 1px var(--frame-edge, #242129), 0 0 14px 3px rgb(255 59 48 / 0.75), 0 4px 10px rgb(10 20 40 / 0.3); }
-
-/* Dorso (v12): noche violeta con estrellas, un alud amarillo que cae en
-   diagonal, la cordillera nocturna y el cristal de los 4 colores. */
+/* El dorso comparte el logotipo con el inicio y la sala. */
 .card-back {
   --w: var(--back-w);
   background:
-    var(--peaks-night) center bottom / 100% 40% no-repeat,
-    radial-gradient(circle, rgb(255 255 255 / 0.6) 0 0.7px, transparent 1.2px) 0 0 / 9px 9px,
-    linear-gradient(125deg, transparent 0 40%, rgb(255 204 26 / 0.9) 40% 47%, transparent 47% 51%, rgb(255 204 26 / 0.55) 51% 54%, transparent 54%),
-    radial-gradient(ellipse 70% 30% at 50% 18%, rgb(140 110 255 / 0.5), transparent 70%),
-    linear-gradient(170deg, #5b2bd1, #24106a 60%, #140840);
-  box-shadow: 0 0 0 1px #242129, 0 2px 0 rgb(0 0 0 / 0.25), 0 4px 10px rgb(10 10 40 / 0.35);
-}
-.card-back::before, .card-back::after {
-  content: "";
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: calc(var(--w) * 0.62);
-  height: calc(var(--w) * 0.71);
-  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
-  transform: translate(-50%, -50%);
-}
-.card-back::before { background: #ffffff; }
-.card-back::after {
-  width: calc(var(--w) * 0.5);
-  height: calc(var(--w) * 0.575);
-  background: conic-gradient(var(--red-k) 0 90deg, var(--yellow-k) 0 180deg, var(--green-k) 0 270deg, var(--blue-k) 0);
+    url("unox.svg") center / 98% auto no-repeat,
+    linear-gradient(125deg, transparent 42%, #ab76ff 42% 45%, #8351ed 45% 55%, #ab76ff 55% 58%, transparent 58%),
+    repeating-linear-gradient(55deg, #ffffff12 0 2px, transparent 2px 8px),
+    radial-gradient(ellipse, #603ec6, #150b44);
 }
 
 /* Mesa: el tope gira levemente (angulo estable por ID: anim.js pone
@@ -727,39 +624,22 @@ kbd {
 .pile-ghost.g-2 { filter: brightness(0.85); }
 .pile-ghost.g-3 { filter: brightness(0.7); }
 
-/* Extremo (.deck-dark en la mesa, la tarjeta del modo, la ayuda y la capa
-   de vuelo), v12 "Ventisca": marco negro, colores profundos, cielo de
-   tormenta con rafagas de nieve en diagonal y copos densos, la cordillera
-   mas oscura y el cristal con aro de hielo azulado. */
+/* Extremo mantiene el contraste en la mano, la mesa y las animaciones. */
+.deck-dark .card { --frame: #100d1c; --frame-edge: #070511; }
 .deck-dark .card:not(.card-back):not(.c-wild) {
-  --frame: #0e0c11;
-  --frame-edge: #050407;
-  --edge: linear-gradient(160deg, #f4fbff 0, #9fd3f5 45%, #5b9fd0 70%, #dff3ff 100%);
+  --ink: #fff;
   background:
-    linear-gradient(to top, rgb(220 240 255 / 0.2), rgb(220 240 255 / 0) 13%),
-    var(--peaks) center bottom / 100% 40% no-repeat,
-    linear-gradient(to top, rgb(0 0 0 / 0.18), rgb(0 0 0 / 0) 40%),
-    repeating-linear-gradient(112deg, rgb(255 255 255 / 0) 0 10px, rgb(255 255 255 / 0.09) 10px 11px, rgb(255 255 255 / 0) 11px 23px, rgb(255 255 255 / 0.05) 23px 24px),
-    radial-gradient(circle, rgb(255 255 255 / 0.6) 0 0.6px, transparent 1px) 3px 5px / 7px 9px,
-    radial-gradient(circle, rgb(255 255 255 / 0.3) 0 0.5px, transparent 0.9px) 0 0 / 11px 13px,
-    radial-gradient(circle at 56% 40%, rgb(255 255 255 / 0.14) 0, rgb(255 255 255 / 0) 59%, rgb(7 3 18 / 0.5) 100%),
-    linear-gradient(180deg, color-mix(in srgb, var(--kc) 70%, #0a0820) 0, var(--kc) 60%);
+    repeating-linear-gradient(135deg, #10031b12 0 2px, transparent 2px 6px),
+    radial-gradient(ellipse, var(--kc) 40%, #10062180), var(--kc);
 }
-.deck-dark .c-wild { --frame: #0e0c11; --frame-edge: #050407; }
+.deck-dark .card:not(.c-wild) .cf-mid::before {
+  background: #16081b29;
+  box-shadow: inset 0 0 0 calc(var(--w) * .042) #160a22ce, 0 1px 0 #ffffff40;
+}
 .deck-dark .c-red { --kc: #cf202c; }
 .deck-dark .c-yellow { --kc: #f2b500; }
 .deck-dark .c-green { --kc: #279447; }
 .deck-dark .c-blue { --kc: #087cc3; }
-.deck-dark .card:not(.c-wild) .cf-mid::after {
-  background:
-    radial-gradient(ellipse 28% 16% at 30% 20%, rgb(255 255 255 / 0.35), rgb(255 255 255 / 0) 70%),
-    conic-gradient(rgb(255 255 255 / 0.14) 0 60deg, rgb(255 255 255 / 0.03) 0 120deg, rgb(0 0 0 / 0.2) 0 180deg, rgb(0 0 0 / 0.32) 0 240deg, rgb(255 255 255 / 0.06) 0 300deg, rgb(255 255 255 / 0.22) 0),
-    color-mix(in srgb, var(--kc) 75%, #05030f);
-}
-.deck-dark .card .cf-main { color: #fffdf3; --o: calc(var(--w) * 0.03); }
-.deck-dark .k-draw6 .cf-main { color: #ffe3df; }
-.deck-dark .k-reverse_draw8 .cf-main { color: #ffc2b8; }
-.deck-dark .k-draw10 .cf-main { color: #ffd43b; }
 
 /* ---------- 6. Mesa: pano verde, anillo, rivales en arco y centro ----------
    La mesa (.felt) es un contenedor de consultas (container-type: size): las
@@ -2177,7 +2057,7 @@ kbd {
 .topbar .topbar-me + .tool-btn { margin-left: 0.25rem; }
 @media (max-width: 430px) {
   .topbar { gap: 0.4rem; padding-inline: 0.5rem; }
-  .brand-word { display: none; }
+  .brand .unox-logo { width: 48px; }
   .topbar-me { max-width: 26vw; }
   .tool-btn { width: 38px; height: 38px; }
 }
@@ -2781,13 +2661,7 @@ html { background-color: #120a35; }
 .field input:focus { border-color: var(--brand); box-shadow: 0 0 0 3px rgb(255 210 63 / 0.3); }
 .dlg::backdrop { background: rgb(8 2 30 / 0.65); }
 .topbar { background: rgb(20 10 60 / 0.75); border-bottom-color: rgb(255 255 255 / 0.12); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
-.brand { color: #ffffff; font-style: italic; }
-.brand-word em { font-style: italic; color: var(--brand); }
-.brand-peak {
-  background:
-    conic-gradient(from 135deg at 50% 0, #fff 0 90deg, transparent 0) 50% 0 / 10px 5px no-repeat,
-    conic-gradient(from 135deg at 50% 0, var(--brand) 0 90deg, transparent 0) 50% 0 / 28px 14px no-repeat;
-}
+.brand { color: #ffffff; }
 
 /* Cielo decorativo del inicio: planeta con anillo, estrellas fugaces y
    destellos. Fijo detras de todo y sin eventos. */
@@ -2855,24 +2729,8 @@ html { background-color: #120a35; }
   padding: calc(var(--safe-t) + 0.8rem) calc(var(--safe-r) + 1rem) 0.4rem calc(var(--safe-l) + 1rem);
 }
 .home-logo { display: inline-flex; align-items: flex-end; gap: 0.2rem; text-decoration: none; }
-.logo-mark {
-  width: 46px;
-  height: 30px;
-  background:
-    conic-gradient(from 135deg at 50% 0, #ffffff 0 90deg, transparent 0) 50% 0 / 18px 9px no-repeat,
-    conic-gradient(from 135deg at 50% 0, var(--brand) 0 90deg, transparent 0) 50% 0 / 60px 30px no-repeat;
-  filter: drop-shadow(0 3px 0 #3b1d9a);
-}
-.logo-word {
-  font-size: clamp(1.5rem, 5.4vw, 2.5rem);
-  font-weight: 900;
-  font-style: italic;
-  letter-spacing: -0.01em;
-  line-height: 1;
-  color: #ffffff;
-  text-shadow: 0 3px 0 #5b2bd1, 0 6px 0 #241066, 0 8px 14px rgb(0 0 0 / 0.4);
-}
-.logo-word em { font-style: italic; color: var(--brand); }
+.unox-logo { display: block; width: 78px; height: auto; }
+.home-logo .unox-logo { width: clamp(96px, 19vw, 174px); }
 .home-tools { display: flex; align-items: center; gap: 0.45rem; }
 .pill-btn, .pill-me {
   display: inline-flex;
@@ -2942,7 +2800,7 @@ html { background-color: #120a35; }
   text-align: center;
   color: #ffffff;
   box-shadow: 0 12px 30px rgb(5 0 30 / 0.45);
-  filter: saturate(0.75) brightness(0.82);
+  filter: saturate(0.89) brightness(0.90);
   transition: transform 0.15s ease, filter 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
 }
 .mh:hover .mh-card { filter: saturate(0.9) brightness(0.92); transform: translateY(-2px); }
@@ -3099,7 +2957,6 @@ html { background-color: #120a35; }
   .pill-btn, .pill-me { padding: 0 0.6rem; }
   .pill-me { padding: 0 0.25rem; }
   .home-top { padding-top: calc(var(--safe-t) + 0.6rem); }
-  .logo-mark { width: 34px; height: 22px; background-size: 13px 7px, 44px 22px; }
   .mh-card { padding: 0.8rem 0.35rem 0.9rem; border-radius: 18px; }
   .mh-check { top: 7px; right: 7px; width: 24px; height: 24px; }
   .mode-input:checked + .mh-card .mh-check::after { left: 6px; top: 2px; width: 6px; height: 11px; border-width: 0 3px 3px 0; }
