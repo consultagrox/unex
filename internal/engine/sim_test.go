@@ -203,9 +203,7 @@ func TestSimulacionBotsNoMercy(t *testing.T) {
 	if st.forcedByTime != 0 || st.byTime != 0 {
 		t.Fatalf("no_mercy sin reloj: %d partidas no terminaron", st.forcedByTime)
 	}
-	// La simulacion debe ejercitar todas las reglas. EvPass no se exige: el
-	// robo obligatorio se detiene en una carta jugable y el bot siempre la juega.
-	for _, k := range []EventType{EvPlay, EvDraw, EvStackTaken, EvColor, EvSkip, EvReverse, EvSwap, EvRotate, EvRoulette, EvDiscardAll, EvCallLast, EvEliminated, EvReshuffle, EvWin} {
+	for _, k := range []EventType{EvPlay, EvDraw, EvPass, EvStackTaken, EvColor, EvSkip, EvReverse, EvSwap, EvRotate, EvRoulette, EvDiscardAll, EvCallLast, EvEliminated, EvReshuffle, EvWin} {
 		if st.kinds[k] == 0 {
 			t.Errorf("la simulacion nunca produjo eventos %s", k)
 		}

@@ -469,16 +469,16 @@ func TestJugadaNormal(t *testing.T) {
 
 // ---------- Robo obligatorio ----------
 
-func TestRoboHastaJugable(t *testing.T) {
+func TestRoboUnicoJugable(t *testing.T) {
 	b := newCB()
 	r3 := b.num(Red, 3)
-	g := mkGame([][]Card{{b.num(Blue, 1), b.num(Blue, 2)}, {b.num(Green, 1)}}, b.num(Red, 5), []Card{b.num(Green, 6), r3, b.num(Green, 7), b.num(Yellow, 8)})
+	g := mkGame([][]Card{{b.num(Blue, 1), b.num(Blue, 2)}, {b.num(Green, 1)}}, b.num(Red, 5), []Card{b.num(Green, 6), r3})
 	mustFail(t, g, 0, Action{Type: ActPass}, ErrCannotPass)
 	evs := mustApply(t, g, 0, Action{Type: ActDraw})
-	if len(g.Players[0].Hand) != 5 || !g.DrewThisTurn || g.Turn != 0 || len(g.DrawPile) != 1 {
+	if len(g.Players[0].Hand) != 3 || !g.DrewThisTurn || g.Turn != 0 || len(g.DrawPile) != 1 {
 		t.Fatalf("hand=%d drew=%v turn=%d", len(g.Players[0].Hand), g.DrewThisTurn, g.Turn)
 	}
-	if !hasEvent(evs, EvDraw, "Ana robo 3 cartas") {
+	if !hasEvent(evs, EvDraw, "Ana robo 1 carta") {
 		t.Fatalf("evento: %+v", evs)
 	}
 	for _, e := range evs {
@@ -514,16 +514,25 @@ func TestRoboRebarajado(t *testing.T) {
 	}
 }
 
-func TestRoboSinCartasPasaTurno(t *testing.T) {
-	b := newCB()
-	g := mkGame([][]Card{{b.num(Blue, 1)}, {b.num(Green, 1)}, {b.num(Green, 2)}}, b.num(Red, 5), []Card{b.num(Yellow, 2)})
-	g.Discard = append([]Card{b.num(Green, 9)}, g.Discard...)
-	evs := mustApply(t, g, 0, Action{Type: ActDraw})
-	if g.Turn != 1 || g.DrewThisTurn || len(g.Players[0].Hand) != 3 {
-		t.Fatalf("turn=%d hand=%d", g.Turn, len(g.Players[0].Hand))
-	}
-	if !hasEvent(evs, EvPass, "no encontro carta jugable") {
-		t.Fatalf("evento: %+v", evs)
+func TestRoboUnicoSinJugadaPasa(t *testing.T) {
+	for _, mode := range []Mode{ModeNoMercy, ModeClassic} {
+		t.Run(string(mode), func(t *testing.T) {
+			b := newCB()
+			playable, blocked := b.num(Red, 7), b.num(Yellow, 2)
+			g := mkGame([][]Card{{b.num(Blue, 1)}, {b.num(Green, 1)}}, b.num(Red, 5), []Card{playable, blocked})
+			g.Mode = mode
+			evs := mustApply(t, g, 0, Action{Type: ActDraw})
+			if g.Turn != 1 || g.DrewThisTurn || len(g.Players[0].Hand) != 2 || g.Players[0].Hand[1] != blocked {
+				t.Fatalf("turn=%d hand=%v", g.Turn, g.Players[0].Hand)
+			}
+			if len(g.DrawPile) != 1 || g.DrawPile[0] != playable {
+				t.Fatal("la segunda carta debe quedar en el mazo aunque sea jugable")
+			}
+			if !hasEvent(evs, EvDraw, "Ana robo 1 carta") || !hasEvent(evs, EvPass, "Ana: Paso") {
+				t.Fatalf("eventos: %+v", evs)
+			}
+			mustFail(t, g, 0, Action{Type: ActDraw}, ErrNotYourTurn)
+		})
 	}
 }
 

@@ -438,8 +438,7 @@ func (t *tx) rotate(seat int) {
 	t.emit(EvRotate, seat, "Todas las manos rotan")
 }
 
-// draw: con acumulado roba todo y pierde el turno; sin acumulado roba de a
-// una hasta obtener una carta jugable (no_mercy) o roba una sola (classic).
+// draw cobra el acumulado completo o roba una sola carta en ambos modos.
 func (t *tx) draw(seat int) {
 	g := t.g
 	name := g.name(seat)
@@ -462,60 +461,29 @@ func (t *tx) draw(seat int) {
 		return
 	}
 
-	if g.GameMode() == ModeClassic {
-		t.drawSingle(seat)
-		return
-	}
-
-	drawn, found, mercy := 0, false, false
-	for {
-		c, ok := t.drawOne(seat)
-		if !ok {
-			break
-		}
-		drawn++
-		if g.overLimit(seat) {
-			mercy = true
-			break
-		}
-		if g.CanPlay(seat, c) {
-			found = true
-			break
-		}
-	}
-	if drawn > 0 {
-		t.emit(EvDraw, seat, name+" robo "+cardsText(drawn))
-	}
-	if mercy {
-		t.eliminate(seat)
-		return
-	}
-	if found {
-		g.DrewThisTurn = true
-		return
-	}
-	t.emit(EvPass, seat, name+" no encontro carta jugable y pasa")
-	t.advance(1)
-}
-
-// drawSingle (classic, sin acumulado) roba UNA carta; el jugador sigue en su
-// turno y puede jugar cualquier carta legal o pasar. Si no queda ninguna
-// carta para robar, pasa el turno.
-func (t *tx) drawSingle(seat int) {
-	g := t.g
-	name := g.name(seat)
 	if _, ok := t.drawOne(seat); !ok {
-		t.emit(EvPass, seat, name+" no pudo robar y pasa")
+		t.emit(EvPass, seat, name+": Paso (no pudo robar)")
 		t.advance(1)
 		return
 	}
 	t.emit(EvDraw, seat, name+" robo 1 carta")
-	g.DrewThisTurn = true
+	if g.overLimit(seat) {
+		t.eliminate(seat)
+		return
+	}
+	// Al robar puede desbloquearse una especial que era la ultima carta.
+	for _, c := range g.Players[seat].Hand {
+		if g.CanPlay(seat, c) {
+			g.DrewThisTurn = true
+			return
+		}
+	}
+	t.pass(seat)
 }
 
-// pass termina el turno tras haber robado.
+// pass termina el turno tras haber robado, por decision o sin jugada legal.
 func (t *tx) pass(seat int) {
-	t.emit(EvPass, seat, t.g.name(seat)+" pasa")
+	t.emit(EvPass, seat, t.g.name(seat)+": Paso")
 	t.advance(1)
 }
 

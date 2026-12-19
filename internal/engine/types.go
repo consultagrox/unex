@@ -196,7 +196,7 @@ type Game struct {
 	Phase        Phase    `json:"phase"`
 	PendingDraw  int      `json:"pending,omitempty"`   // acumulado de robo pendiente (+N)
 	StackMin     int      `json:"stack_min,omitempty"` // valor minimo de carta de robo para apilar (valor de la ultima apilada)
-	DrewThisTurn bool     `json:"drew,omitempty"`      // el jugador del turno ya robo hasta poder jugar
+	DrewThisTurn bool     `json:"drew,omitempty"`      // el jugador del turno ya robo su carta y puede jugar o pasar
 	RouletteSeat int      `json:"roulette"`            // victima de la ruleta (NoSeat si no aplica)
 	Winner       int      `json:"winner"`              // NoSeat mientras no termina
 	NextCardID   int      `json:"next_id"`             // generador de IDs (por si hiciera falta)
@@ -226,7 +226,7 @@ type ActionType string
 
 const (
 	ActPlay        ActionType = "play"         // CardID
-	ActDraw        ActionType = "draw"         // sin acumulado: roba 1 a 1 hasta poder jugar; con acumulado: roba todo y pierde turno
+	ActDraw        ActionType = "draw"         // sin acumulado: roba una y pasa si no hay jugada; con acumulado: roba todo y pierde turno
 	ActPass        ActionType = "pass"         // solo si DrewThisTurn
 	ActChooseColor ActionType = "choose_color" // Color (en PhaseChooseColor y PhaseRoulette)
 	ActChooseSwap  ActionType = "choose_swap"  // Target (en PhaseChooseSwap)

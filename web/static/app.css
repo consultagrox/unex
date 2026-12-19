@@ -1548,6 +1548,12 @@ kbd {
   background: rgb(255 255 255 / 0.22);
 }
 .alert-ico svg { width: 1.35rem; height: 1.35rem; }
+.alert-pass {
+  width: fit-content;
+  max-width: 92cqw;
+  background: #073f38;
+  animation-delay: 0s, 1.6s;
+}
 .alert-out_of_turn { background: linear-gradient(135deg, #c2410c, #9a3412); }
 .alert-out_of_turn .alert-ico { background: #ffd43b; color: #7a3300; animation: shake 1.2s ease-in-out 2; }
 .alert-eliminated { background: linear-gradient(135deg, #b02525, #7d1515); }

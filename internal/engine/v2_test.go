@@ -265,8 +265,8 @@ func TestClassicSieteYCeroSinEfecto(t *testing.T) {
 func TestClassicRoboUnaCarta(t *testing.T) {
 	b := newCB()
 	r3 := b.num(Red, 3)
-	// Tope del mazo = ultimo: una carta no jugable.
-	g := mkClassic([][]Card{{b.num(Blue, 1), r3}, {b.num(Green, 1)}, {b.num(Green, 2)}}, b.num(Yellow, 5), []Card{b.num(Yellow, 2), b.num(Green, 8)})
+	// Tope del mazo = ultimo: coincide por numero, no por color.
+	g := mkClassic([][]Card{{b.num(Blue, 1), r3}, {b.num(Green, 1)}, {b.num(Green, 2)}}, b.num(Yellow, 5), []Card{b.num(Yellow, 2), b.num(Green, 5)})
 	evs := mustApply(t, g, 0, Action{Type: ActDraw})
 	if len(g.Players[0].Hand) != 3 || !g.DrewThisTurn || g.Turn != 0 || len(g.DrawPile) != 1 {
 		t.Fatalf("robo de una: hand=%d drew=%v turn=%d", len(g.Players[0].Hand), g.DrewThisTurn, g.Turn)
@@ -613,10 +613,10 @@ func TestPausaPorRobo(t *testing.T) {
 
 func TestPausaRoboObligatorioYAcusacion(t *testing.T) {
 	b := newCB()
-	// no_mercy: robo hasta jugable de 3 cartas -> 1050 ms.
+	// no_mercy: robar una carta y pasar no pausa el reloj.
 	g := withClock(mkGame([][]Card{{b.num(Blue, 1)}, {b.num(Green, 1), b.num(Green, 2)}, {b.num(Blue, 3)}}, b.num(Red, 5), []Card{b.num(Red, 3), b.num(Green, 7), b.num(Yellow, 8)}), 60000, 500)
 	mustApply(t, g, 0, Action{Type: ActDraw})
-	if g.Clock.PausedUntilMs != 500+1050 || g.LastDraw.Count != 3 {
+	if g.Clock.PausedUntilMs != 0 || g.LastDraw != nil || g.Turn != 1 {
 		t.Fatalf("robo obligatorio: %+v %+v", g.Clock, g.LastDraw)
 	}
 	// Acusacion: 2 cartas a la victima.
@@ -624,7 +624,7 @@ func TestPausaRoboObligatorioYAcusacion(t *testing.T) {
 	g.Players[2].Vulnerable = true
 	g.DrawPile = b.many(5, Yellow, 9)
 	mustApply(t, g, 1, Action{Type: ActAccuse, Target: 2})
-	if *g.LastDraw != (DrawInfo{Seat: 2, Count: 2, StartMs: 1550, UntilMs: 2250}) {
+	if *g.LastDraw != (DrawInfo{Seat: 2, Count: 2, StartMs: 500, UntilMs: 1200}) {
 		t.Fatalf("acusacion: %+v", g.LastDraw)
 	}
 }

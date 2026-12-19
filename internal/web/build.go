@@ -373,9 +373,13 @@ func alertFrom(events []store.GameEvent, endReason string, nowMs int64) (text, k
 		}
 		return "Se acabo el tiempo", "time_up"
 	}
-	var best *store.GameEvent
+	var best, pass *store.GameEvent
 	for i := range events {
 		e := &events[i]
+		// El pase es breve y no desplaza avisos de castigo o eliminacion.
+		if e.Type == string(engine.EvPass) && nowMs-e.CreatedAt.UnixMilli() < 2000 && (pass == nil || e.Seq > pass.Seq) {
+			pass = e
+		}
 		if _, ok := alertKinds[e.Type]; !ok || nowMs-e.CreatedAt.UnixMilli() > alertWindowMs {
 			continue
 		}
@@ -384,6 +388,9 @@ func alertFrom(events []store.GameEvent, endReason string, nowMs int64) (text, k
 		}
 	}
 	if best == nil {
+		if pass != nil {
+			return pass.Text, "pass"
+		}
 		return "", ""
 	}
 	return best.Text, alertKinds[best.Type]
@@ -552,7 +559,7 @@ func buildTable(code string, version int64, g *engine.Game, mySeat int, isHost b
 	// Acciones disponibles.
 	t.MyTurn = isActor && g.Phase == engine.PhasePlay
 	t.CanDraw = t.MyTurn && (g.PendingDraw > 0 || !g.DrewThisTurn)
-	t.DrawLabel = "Robar"
+	t.DrawLabel = "Robar 1"
 	if g.PendingDraw > 0 {
 		t.DrawLabel = fmt.Sprintf("Robar +%d", g.PendingDraw)
 	}

@@ -30,7 +30,7 @@
 </li>
 {{end}}</ul>
 
-{{if .Alert}}<div class="alert alert-{{.AlertKind}}" role="status" aria-live="polite"><span class="alert-ico" aria-hidden="true">{{if eq .AlertKind "turn_timeout"}}{{template "hourglass"}}{{else if eq .AlertKind "out_of_turn"}}<svg viewBox="0 0 24 24" focusable="false"><path d="M13.5 1.5 4 13.5h6.5L9 22.5l10-12.5h-6.5z" fill="currentColor"/></svg>{{else if eq .AlertKind "time_up"}}<svg viewBox="0 0 24 24" focusable="false" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="13" r="8.5"/><path d="M12 8.5V13l3 2M9.5 2h5"/></svg>{{else}}<svg viewBox="0 0 24 24" focusable="false" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M2 21 9 8l3.5 5L15 9l7 12z" fill="currentColor" fill-opacity=".25"/><path d="M8 3l8 8M16 3l-8 8"/></svg>{{end}}</span><span class="alert-text">{{.Alert}}</span></div>{{end}}
+{{if .Alert}}<div class="alert alert-{{.AlertKind}}" role="status" aria-live="polite"><span class="alert-ico" aria-hidden="true">{{if eq .AlertKind "pass"}}&#10140;{{else if eq .AlertKind "turn_timeout"}}{{template "hourglass"}}{{else if eq .AlertKind "out_of_turn"}}<svg viewBox="0 0 24 24" focusable="false"><path d="M13.5 1.5 4 13.5h6.5L9 22.5l10-12.5h-6.5z" fill="currentColor"/></svg>{{else if eq .AlertKind "time_up"}}<svg viewBox="0 0 24 24" focusable="false" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="13" r="8.5"/><path d="M12 8.5V13l3 2M9.5 2h5"/></svg>{{else}}<svg viewBox="0 0 24 24" focusable="false" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M2 21 9 8l3.5 5L15 9l7 12z" fill="currentColor" fill-opacity=".25"/><path d="M8 3l8 8M16 3l-8 8"/></svg>{{end}}</span><span class="alert-text">{{.Alert}}</span></div>{{end}}
 <div class="center cur-{{.CurrentColor}}">
 <div id="dir-arrows" class="dir-arrows {{if lt .Direction 0}}dir-ccw{{else}}dir-cw{{end}}" aria-hidden="true">{{template "dirarrow" "dir-l"}}{{template "dirarrow" "dir-r"}}</div>
 <div class="pile">
@@ -74,7 +74,7 @@
 {{end}}</div>
 <div class="actions">
 {{if .CanDraw}}<button type="button" class="btn btn-draw{{if gt .PendingDraw 0}} btn-danger{{end}}" data-key="d" aria-keyshortcuts="d" hx-post="/r/{{.RoomCode}}/draw" hx-target="#board" hx-swap="innerHTML" hx-disabled-elt="this">{{.DrawLabel}} <kbd>D</kbd></button>{{end}}
-{{if .CanPass}}<button type="button" class="btn btn-ghost" data-key="p" aria-keyshortcuts="p" hx-post="/r/{{.RoomCode}}/pass" hx-target="#board" hx-swap="innerHTML" hx-disabled-elt="this">Pasar <kbd>P</kbd></button>{{end}}
+{{if .CanPass}}<button type="button" class="btn btn-ghost" data-key="p" aria-keyshortcuts="p" hx-post="/r/{{.RoomCode}}/pass" hx-target="#board" hx-swap="innerHTML" hx-disabled-elt="this">Paso <kbd>P</kbd></button>{{end}}
 {{if .CanCallLast}}<button type="button" class="btn btn-last" data-key="u" aria-keyshortcuts="u" hx-post="/r/{{.RoomCode}}/call" hx-target="#board" hx-swap="innerHTML" hx-disabled-elt="this">ULTIMA! <kbd>U</kbd></button>{{end}}
 {{if not (or .CanDraw .CanPass .CanCallLast)}}<span class="actions-idle">{{if .IAmEliminated}}Estas mirando la partida{{else if .Finished}}Fin de la partida{{else if .Me.IsActor}}Elige una carta{{else}}Espera tu turno{{end}}</span>{{end}}
 {{if $oot}}<span class="oot-note"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M13.5 1.5 4 13.5h6.5L9 22.5l10-12.5h-6.5z" fill="currentColor"/></svg>Fuera de turno: tirar cuesta +2</span>{{end}}

@@ -85,9 +85,9 @@ Valores de robo: draw2=2, draw4=4, reverse_draw4=4, draw6=6, draw10=10.
    llevandolas a su mano hasta que aparece una con ese color (los comodines no
    cuentan); CurrentColor = color elegido; pierde el turno (el turno pasa al
    siguiente despues de ella).
-10. **Robo obligatorio**: ActDraw sin acumulado roba de a una hasta obtener una
-    carta jugable; DrewThisTurn=true; el jugador sigue en su turno y puede jugar
-    o hacer ActPass. Si el mazo y el descarte se agotan sin jugable, pasa turno.
+10. **Robo normal**: ActDraw sin acumulado roba una carta en ambos modos.
+    Si hay jugada legal, DrewThisTurn=true y puede jugar o hacer ActPass.
+    Si no hay jugada o no se puede robar, se emite EvPass y avanza el turno.
 11. **Mazo vacio**: se rebaraja el descarte excepto el tope (EvReshuffle).
 12. **Regla de Piedad**: al llegar a MercyLimit (25) cartas en mano el jugador
     queda eliminado al instante (se corta su robo). Sus cartas van al fondo del
@@ -214,8 +214,8 @@ Etiquetas de UI: `classic` = "Clasico", `no_mercy` = "Extremo".
 - Sin regla de Piedad (MercyLimit() = 0), sin efectos de 7 y 0 (son numeros comunes).
 - Stacking LIBRE: con PendingDraw > 0 es legal CUALQUIER carta de robo
   (draw2 o wild_draw4) sin importar valor ni color. StackMin no se usa (0).
-- Robo: ActDraw sin acumulado roba UNA carta; DrewThisTurn = true; luego
-  puede jugar cualquier carta legal o pasar. Con acumulado: roba todo y pierde turno.
+- Robo: ActDraw sin acumulado roba UNA carta. Sin jugada pasa automaticamente.
+  Si hay jugada, puede jugar o pasar. Con acumulado: roba todo y pierde turno.
 - Reversa con 2 vivos = salto. ULTIMA/acusar igual que en no_mercy.
 - Comodines (wild, wild_draw4) pasan por choose_color.
 
@@ -241,7 +241,7 @@ nunca tiran fuera de turno.
 - `Tick(now)`: descuenta `now - max(RefMs, PausedUntilMs)` si es positivo;
   `RefMs = now`. Si `RemainingMs <= 0` y la partida sigue: termina por tiempo.
 - Pausa por animacion: toda accion que hace robar 2 o mas cartas a un jugador
-  (acumulado, ruleta, robo obligatorio de varias, acusacion, castigo por
+  (acumulado, ruleta, acusacion, castigo por
   precoz) suma `min(n * 350, 6000)` ms: `PausedUntilMs = max(PausedUntilMs,
   RefMs) + pausa`, y deja `LastDraw{Seat, Count, StartMs, UntilMs}` para la
   animacion del cliente. Si en una accion roban varios jugadores (no deberia),
@@ -368,7 +368,7 @@ Prevalece sobre las secciones anteriores donde se contradigan.
 ### Reloj y pausa
 
 Sin cambios de regla: `paused_until` se extiende en todo robo de 2+ cartas
-(acumulado, ruleta de color, robo obligatorio multiple, acusacion, castigo
+(acumulado, ruleta de color, acusacion, castigo
 por precoz). Los tests deben cubrir explicitamente la ruleta de color.
 
 ### Mesa (UI)

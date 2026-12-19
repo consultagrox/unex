@@ -58,6 +58,8 @@ Atajos en PC: `D` robar, `P` pasar, `U` ultima, `1`-`4` en los selectores,
 
 - Se juega color, numero o tipo igual al tope; los comodines siempre.
 - Salta, Reversa (con 2 jugadores actua como salto) y cartas de robo (Toma N).
+- **Robo normal**: robas una sola carta. Si no tienes jugada, el turno pasa
+  automaticamente. Si la tienes, puedes jugar o pasar.
 - **Acumulacion**: sobre una carta de robo se puede apilar otra; quien no
   puede o no quiere, roba todo el acumulado y pierde el turno.
 - **ULTIMA**: obligatorio al quedar con 1 carta (o pre-declararlo con 2 en tu turno si tienes una carta jugable; si no puedes jugar no hace falta).
@@ -85,7 +87,6 @@ y Ruleta de color, mas la Reversa toma 8 propia de UNOX.
 
 - Acumulacion **estricta**: solo una carta de robo de igual o mayor valor
   (+2, +4, +6, +8, +10).
-- **Robo obligatorio**: robas de a una hasta obtener una carta jugable.
 - **Ruleta de color**: el siguiente elige un color y da vuelta cartas hasta
   encontrarlo (los comodines no cuentan); se queda con todas y pierde el turno.
 - **Tira un color**: tiras ademas todas las cartas de ese color de tu mano;

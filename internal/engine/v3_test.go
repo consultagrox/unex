@@ -172,7 +172,7 @@ func TestBotUsaMasOcho(t *testing.T) {
 func TestLastPlayJugadaNormal(t *testing.T) {
 	b := newCB()
 	r1 := b.num(Red, 1)
-	g := withClock(mkGame([][]Card{{r1, b.num(Red, 2)}, {b.num(Blue, 3), b.num(Blue, 4)}}, b.num(Red, 5), b.many(10, Green, 9)), 60000, 1234)
+	g := withClock(mkGame([][]Card{{r1, b.num(Red, 2)}, {b.num(Blue, 3), b.num(Blue, 4)}}, b.num(Red, 5), b.many(10, Green, 1)), 60000, 1234)
 	g.LastPenalty = &PenaltyInfo{Seat: 1, CardID: 99, AtMs: 1}
 	mustApply(t, g, 0, play(r1.ID))
 	if g.LastPlay == nil || !reflect.DeepEqual(*g.LastPlay, PlayInfo{Seat: 0, CardID: r1.ID, AtMs: 1234}) || g.LastPenalty != nil {
@@ -189,7 +189,7 @@ func TestLastPlayJugadaNormal(t *testing.T) {
 	if g.LastPlay == nil || g.LastPlay.CardID != r1.ID {
 		t.Fatal("Apply con error borro LastPlay")
 	}
-	// Robar limpia LastPlay; la carta jugable robada se juega con el nuevo RefMs.
+	// El 1 verde permite jugar o pasar. Ambas acciones deben limpiar LastPlay al robar y al pasar.
 	mustApply(t, g, 1, Action{Type: ActDraw})
 	if g.LastPlay != nil || g.LastPenalty != nil {
 		t.Fatalf("robar debia limpiar: %+v %+v", g.LastPlay, g.LastPenalty)

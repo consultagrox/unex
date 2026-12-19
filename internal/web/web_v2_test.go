@@ -504,8 +504,15 @@ func TestAlertFrom(t *testing.T) {
 	ev := func(seq int64, typ engine.EventType, text string, ageMs int64) store.GameEvent {
 		return store.GameEvent{Seq: seq, Type: string(typ), Text: text, CreatedAt: time.UnixMilli(now - ageMs)}
 	}
+	pass := ev(2, engine.EvPass, "Ana: Paso", 500)
+	if txt, k := alertFrom([]store.GameEvent{pass}, "", now); txt != "Ana: Paso" || k != "pass" {
+		t.Fatalf("pase reciente: %q %q", txt, k)
+	}
+	if _, k := alertFrom([]store.GameEvent{pass}, "", now+2000); k != "" {
+		t.Fatal("el pase debe desaparecer")
+	}
 	// Un castigo reciente sigue visible aunque despues haya otras jugadas.
-	if txt, k := alertFrom([]store.GameEvent{ev(1, engine.EvOutOfTurn, "x", 1000), ev(2, engine.EvPlay, "y", 500)}, "", now); txt != "x" || k != "out_of_turn" {
+	if txt, k := alertFrom([]store.GameEvent{ev(1, engine.EvOutOfTurn, "x", 1000), pass, ev(3, engine.EvPlay, "y", 400)}, "", now); txt != "x" || k != "out_of_turn" {
 		t.Fatalf("castigo reciente: %q %q", txt, k)
 	}
 	// Viejo (mas de 5 s): no se muestra.
