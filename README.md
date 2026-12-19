@@ -372,6 +372,9 @@ realistas de cartas.
 Version 5: tiempo por turno con castigo de 1 carta, aviso de turno, musica
 ambiente y efectos sintetizados (barajado al repartir) y chat en vivo con
 emojis.
+Version 12: identidad de cartas "Cumbre" (cielo con nieve y cordillera
+nevada, cristal de hielo facetado, comodines con aurora y Extremo con
+ventisca).
 
 Estandar de codigo: todo el codigo, comentarios, mensajes y textos de la
 interfaz estan en ASCII puro de 7 bits (sin tildes ni enes). Los emojis del
@@ -380,23 +383,25 @@ los jugadores si admiten UTF-8.
 
 ## Identidad visual
 
-Diseno propio (v8, ajustado en v11), sin copiar el aspecto de ningun juego
-comercial:
+Diseno propio (v8, ajustado en v11 y renovado en v12 "Cumbre"), sin copiar
+el aspecto de ningun juego comercial:
 
-- **Cartas**: marco blanco grueso con canto oscuro fino y campo de color
-  plano (rojo, azul cielo, verde y ambar) con un sombreado radial suave. Al
-  centro un medallon hexagonal (el cristal de hielo de Avalancha) con aro
-  blanco y el numero, el +N o el emblema en blanco grande con contorno
-  oscuro. Indices en dos esquinas (6 y 9 subrayados) y una forma distinta
-  por color (triangulo, circulo, rombo, cruz) para el daltonismo. Los robos
-  muestran un monton de minicartas (+2, +4, +6, +10, Reversa toma 4 y 8) y
-  la Ruleta un molinete de 4 cartitas con carita. Los comodines son negros
-  con el aro del medallon en los cuatro colores; los robos altos (+6, +8,
-  +10) llevan un anillo de peligro. El dorso es violeta con una franja
-  amarilla y el hexagono de 4 colores.
-- **Cartas de Extremo**: marco negro, colores mas profundos, brillo central
-  y grano fino; el medallon queda solo con el contorno. Se ven asi en la
-  mesa, en la tarjeta del modo del inicio y en la ayuda.
+- **Cartas**: marco blanco grueso con canto oscuro fino. El campo es un
+  cielo del color de la carta (rojo, azul cielo, verde y ambar), mas claro
+  arriba, con nieve que cae y una cordillera nevada al pie. Al centro un
+  cristal de hielo hexagonal facetado, con aro blanco y el numero, el +N o
+  el emblema en blanco grande con contorno oscuro. Indices en dos esquinas
+  (6 y 9 subrayados) y una forma distinta por color (triangulo, circulo,
+  rombo, cruz) para el daltonismo. Los robos muestran un monton de
+  minicartas (+2, +4, +6, +10, Reversa toma 4 y 8) y la Ruleta un molinete
+  de 4 cartitas con carita. Los comodines son una noche de montana con
+  aurora en los cuatro colores y el aro del cristal en los cuatro colores;
+  los robos altos (+6, +8, +10) llevan un anillo de peligro. El dorso es
+  una noche violeta con un alud amarillo en diagonal, la cordillera y el
+  hexagono de 4 colores.
+- **Cartas de Extremo ("Ventisca")**: marco negro, colores mas profundos,
+  rafagas de nieve en diagonal y el cristal con aro de hielo azulado. Se ven
+  asi en la mesa, en la tarjeta del modo del inicio y en la ayuda.
 - **Inicio**: cielo violeta con estrellas y un planeta, logo en cursiva con
   "CHA" en amarillo, "Elige tu modo" con dos tarjetas grandes (Clasico azul
   y Extremo rojo con rayos, cada una con un abanico de cartas de muestra),
