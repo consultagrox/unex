@@ -209,6 +209,78 @@
   // Un solo intervalo global para toda la vida de la pagina.
   setInterval(tickClock, 250);
 
+  // Mano en filas (celular): si las cartas no caben en una fila sin
+  // taparse de mas, se reparten en varias filas parejas que se solapan
+  // (cada carta deja ver su esquina con el numero). Asi nunca hay que
+  // desplazar la mano de costado. En PC sigue el abanico de una fila.
+  var HAND_MQ = window.matchMedia ? window.matchMedia('(max-width: 899px), (max-height: 520px) and (orientation: landscape)') : null;
+  var HAND_STEP = 0.44; // parte minima visible de cada carta en su fila (de su ancho)
+  function layoutHand(root) {
+    var hand = (root && root.querySelector) ? root.querySelector('.hand[data-keep="hand"]') : null;
+    if (!hand) {
+      return;
+    }
+    var cards = hand.querySelectorAll('.card');
+    var n = cards.length;
+    var reset = function () {
+      if (hand.classList.contains('is-rows')) {
+        hand.classList.remove('is-rows');
+        hand.style.gridTemplateColumns = '';
+        hand.style.gridTemplateRows = '';
+        hand.style.removeProperty('--rows');
+        hand.style.removeProperty('--cw');
+      }
+    };
+    if (!HAND_MQ || !HAND_MQ.matches || n < 2) {
+      reset();
+      return;
+    }
+    var cs = getComputedStyle(hand);
+    var w = hand.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    var cw = cards[0].offsetWidth;
+    if (!w || !cw) {
+      return;
+    }
+    if ((n - 1) * 34 + cw <= w) {
+      reset(); // cabe en una fila (como antes)
+      return;
+    }
+    var ch = cards[0].offsetHeight || cw * 1.45;
+    // La mano no pasa de ~31% de la pantalla: con muchas filas las cartas
+    // se achican (nunca menos de 46 px de ancho) y entran mas por fila.
+    var maxH = window.innerHeight * 0.31;
+    var k = 1, per, rows, rstep;
+    for (var tries = 0; tries < 4; tries++) {
+      var cwk = cw * k, chk = ch * k;
+      per = Math.max(2, Math.floor((w - cwk) / Math.max(20, cwk * HAND_STEP)) + 1);
+      rows = Math.ceil(n / per);
+      rstep = Math.round(chk * (rows > 2 ? 0.4 : 0.46));
+      var need = chk + (rows - 1) * rstep;
+      if (need <= maxH || cwk <= 46) {
+        break;
+      }
+      k = Math.max(46 / cw, k * Math.max(0.8, maxH / need));
+    }
+    cw = Math.round(cw * k);
+    ch = Math.round(ch * k);
+    per = Math.ceil(n / rows); // filas parejas
+    var step = Math.min(cw * 0.8, (w - cw) / Math.max(1, per - 1));
+    if (k < 1) {
+      hand.style.setProperty('--cw', cw + 'px');
+    } else {
+      hand.style.removeProperty('--cw');
+    }
+    hand.classList.add('is-rows');
+    hand.style.setProperty('--rows', rows);
+    hand.style.gridTemplateColumns = 'repeat(' + (per - 1) + ', ' + step.toFixed(2) + 'px) ' + cw + 'px';
+    hand.style.gridTemplateRows = 'repeat(' + (rows - 1) + ', ' + rstep + 'px) ' + ch + 'px';
+  }
+  var handTimer = 0;
+  window.addEventListener('resize', function () {
+    clearTimeout(handTimer);
+    handTimer = setTimeout(function () { layoutHand(document); }, 120);
+  });
+
   // Tras cada swap (respuesta de accion o evento SSE) restaurar el estado.
   document.addEventListener('htmx:load', function (ev) {
     readClock();
@@ -216,6 +288,7 @@
     if (!root || !root.querySelector) {
       return;
     }
+    layoutHand(root);
     var hand = root.querySelector('[data-keep="hand"]');
     if (hand) {
       hand.scrollLeft = saved.hand;
@@ -224,13 +297,16 @@
   });
 
   // Reaplicar el historial abierto apenas se reemplaza #board (antes del
-  // primer pintado; htmx:load llega recien al asentar).
+  // primer pintado; htmx:load llega recien al asentar). La mano se arma
+  // aca tambien, antes de que anim.js mida donde caen las cartas.
   document.addEventListener('htmx:afterSwap', function (ev) {
     var t = (ev.detail && ev.detail.target) || ev.target;
     if (t && t.id === 'board') {
+      layoutHand(t);
       restoreLog(t);
     }
   });
+  layoutHand(document);
 
   readClock();
 })();

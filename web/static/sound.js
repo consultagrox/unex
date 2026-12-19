@@ -1,7 +1,8 @@
 // UNOX - sonido: efectos y musica de fondo (Web Audio).
 //
 // Todo es opcional y local: los audios estan en /static/audio (efectos
-// sintetizados con tools/sonidos y musica generada con ACE-Step). Los
+// sintetizados con tools/sonidos y musica generada con ACE-Step o
+// sintetizada con tools/sonidos/gen_arcade.py). Los
 // navegadores no dejan sonar nada hasta el primer gesto del usuario, asi que
 // el contexto de audio se crea en el primer click/tecla. Los dos botones de
 // la barra superior (data-sound="music" | "sfx") encienden o apagan cada
@@ -167,10 +168,10 @@
   // pantalla suena una al azar, distinta de la ultima que sono ahi (tambien
   // entre visitas: se recuerda en localStorage).
   var PISTAS = {
-    portada: ['portada_b'],
+    portada: ['portada_b', 'portada_c'],
     sala: ['sala', 'sala_b'],
-    mesa: ['mesa', 'mesa_d', 'mesa_f', 'mesa_g'],
-    urgente: ['urgente', 'urgente_b']
+    mesa: ['mesa', 'mesa_d', 'mesa_f', 'mesa_g', 'mesa_h', 'mesa_i'],
+    urgente: ['urgente', 'urgente_b', 'urgente_c']
   };
   var PISTAS_KEY = 'av-pistas';
   var ultima = {};
