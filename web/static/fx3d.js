@@ -70,11 +70,16 @@ async function startSwirl() {
   const uT = uniform(0);
   const uHeat = uniform(0);
   const uAsp = uniform(1);
+  // Humor: tinte del color activo (mid y light en lineal; uMix 0 = verde
+  // del tapete) y presion del acumulado (0 a 1: mas giro y mas oscuro).
+  const uMid = uniform(new THREE.Color(0.006, 0.2, 0.085));
+  const uLight = uniform(new THREE.Color(0.009, 0.35, 0.15));
+  const uPress = uniform(0);
 
   const paint = Fn(() => {
     const p = uv().sub(0.5).mul(vec2(uAsp, 1)).mul(2.4).toVar();
     const r = length(p).toVar();
-    const a = atan(p.y, p.x).add(r.mul(float(1.8).add(uHeat.mul(2.6)))).sub(uT.mul(0.3)).toVar();
+    const a = atan(p.y, p.x).add(r.mul(float(1.8).add(uHeat.mul(2.6)).add(uPress.mul(1.4)))).sub(uT.mul(0.3)).toVar();
     p.assign(vec2(cos(a), sin(a)).mul(r));
     for (let i = 0; i < 4; i++) {
       const fy = 1.6 + i * 0.45;
@@ -88,14 +93,16 @@ async function startSwirl() {
     const w = sin(length(p).mul(3.0).sub(uT)).mul(0.5).add(0.5);
     // Colores en lineal (los del tapete: #033621, #0c7d52, #17a06d).
     const dark = vec3(0.001, 0.037, 0.015);
-    const mid = vec3(0.006, 0.2, 0.085);
-    const light = vec3(0.009, 0.35, 0.15);
+    const mid = uMid;
+    const light = uLight;
     const hot = mix(vec3(0.3, 0.02, 0.003), vec3(0.8, 0.32, 0.012), w);
     const c1 = mix(dark, mid, smoothstep(0.15, 0.85, v));
     const c2 = mix(c1, light, w.mul(v).mul(0.4));
     const c3 = mix(c2, hot, uHeat.mul(smoothstep(0.3, 0.9, v)).mul(0.6));
-    const vig = smoothstep(2.1, 0.5, r).mul(0.6).add(0.4);
-    return vec4(c3.mul(vig), 1);
+    // Presion: el acumulado oscurece los bordes y enciende un rojo sordo.
+    const c4 = mix(c3, c3.mul(vec3(1.25, 0.55, 0.5)), uPress.mul(0.55));
+    const vig = smoothstep(float(2.1).sub(uPress.mul(0.5)), 0.5, r).mul(0.6).add(0.4);
+    return vec4(c4.mul(vig), 1);
   });
   const mat = new THREE.MeshBasicNodeMaterial();
   mat.colorNode = paint();
@@ -112,6 +119,16 @@ async function startSwirl() {
   // Continuidad entre paginas (crear sala, entrar, volver a la portada): la
   // pagina anterior dejo su fase y calor en sessionStorage; se sigue desde
   // ahi como si el remolino no se hubiera detenido.
+  // Colores del humor (lineal), el verde es el del tapete.
+  const MOODS = {
+    '': [[0.006, 0.2, 0.085], [0.009, 0.35, 0.15]],
+    red: [[0.2, 0.018, 0.02], [0.42, 0.04, 0.035]],
+    blue: [[0.008, 0.06, 0.24], [0.016, 0.15, 0.45]],
+    yellow: [[0.22, 0.13, 0.004], [0.46, 0.3, 0.012]],
+    green: [[0.006, 0.2, 0.085], [0.009, 0.35, 0.15]]
+  };
+  const moodNow = { mid: MOODS[''][0].slice(), light: MOODS[''][1].slice(), press: 0 };
+  let moodWant = { mid: MOODS[''][0], light: MOODS[''][1], press: 0 };
   let heat = 0;
   let target = 0;
   let phase = Math.random() * 50;
@@ -128,10 +145,24 @@ async function startSwirl() {
     last = now;
     target = Math.max(0, target - dt * 0.3);
     heat += (target - heat) * Math.min(1, dt * 5);
-    phase += dt * (0.22 + heat * 2.4);
+    // El humor cambia despacio (~1.5 s), como pintura que se mezcla.
+    const k = Math.min(1, dt * 1.6);
+    let moving = false;
+    for (let i = 0; i < 3; i++) {
+      const dm = moodWant.mid[i] - moodNow.mid[i];
+      const dl = moodWant.light[i] - moodNow.light[i];
+      moodNow.mid[i] += dm * k;
+      moodNow.light[i] += dl * k;
+      moving = moving || Math.abs(dm) > 0.002 || Math.abs(dl) > 0.002;
+    }
+    moodNow.press += (moodWant.press - moodNow.press) * k;
+    uMid.value.setRGB(moodNow.mid[0], moodNow.mid[1], moodNow.mid[2]);
+    uLight.value.setRGB(moodNow.light[0], moodNow.light[1], moodNow.light[2]);
+    uPress.value = moodNow.press;
+    phase += dt * (0.22 + heat * 2.4 + moodNow.press * 0.5);
     acc += dt;
     // En calma, ~20 fps bastan; caliente, cada cuadro.
-    if (heat > 0.05 || acc >= 0.05) {
+    if (heat > 0.05 || moving || acc >= 0.05) {
       acc = 0;
       uT.value = phase;
       uHeat.value = heat;
@@ -159,6 +190,10 @@ async function startSwirl() {
   return {
     heat(h) {
       target = Math.min(1, Math.max(target, h));
+    },
+    mood(color, press) {
+      const m = MOODS[color] || MOODS[''];
+      moodWant = { mid: m[0], light: m[1], press: Math.min(1, Math.max(0, press || 0)) };
     }
   };
 }
@@ -439,6 +474,12 @@ export async function start() {
       kick();
     },
 
+    // mood: tinte del color activo ('' = tapete) y presion del acumulado.
+    mood(color, press) {
+      if (swirl) {
+        swirl.mood(color, press);
+      }
+    },
     // heat: calienta el tapete (0 a 1) sin particulas.
     heat(h) {
       warm(h);

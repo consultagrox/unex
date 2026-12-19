@@ -326,7 +326,7 @@
   // El clon mide como el destino (o como el origen si se desvanece) y se
   // escala desde/hacia el otro extremo.
   function fly(o) {
-    var w = o.fade ? o.from.w : o.to.w;
+    var w = o.fade && !o.burn ? o.from.w : o.to.w;
     var h = w * 1.45;
     var node = document.createElement('div');
     node.className = 'fly';
@@ -363,13 +363,13 @@
     var a1 = o.to.a;
     var arc = Math.min(90, Math.sqrt(dx * dx + dy * dy) * 0.22);
     var jit = o.jitter || 0;
-    var end = o.fade ? 0 : 1;
+    var end = o.fade && !o.burn ? 0 : 1;
     var frames = [
       { transform: tf(dx, dy, a0, s0), opacity: o.appear ? 0 : 1, offset: 0 },
       { opacity: 1, offset: 0.08 },
       { transform: tf(dx * 0.45, dy * 0.45 - arc * (o.tumble ? 1.6 : 1), (a0 + a1) / 2 + jit, (s0 + s1) / 2 * (o.tumble ? 1.45 : 1.08)), opacity: 1, offset: 0.45 }
     ];
-    if (o.stack) {
+    if (o.stack || o.burn) {
       // Cae sobre la pila: baja un poco de mas y se asienta.
       frames.push({ transform: tf(0, 3, a1 + jit * 0.2, s1 * 0.96), offset: 0.82 });
       frames.push({ transform: tf(0, 0, a1, s1), opacity: 1, offset: 1 });
@@ -418,6 +418,11 @@
         o.keep(flight);
         return;
       }
+      if (o.burn) {
+        // Se queda donde cayo y arde (burn la retira al terminar).
+        burnNode(flight, o.burn);
+        return;
+      }
       st.flights.splice(i, 1);
       if (o.key) {
         unhide(o.key);
@@ -429,6 +434,71 @@
         o.onLand();
       }
     };
+  }
+
+  // ---------- Cartas que arden ----------
+  // burnNode: la carta voladora de flight se deshace desde abajo con un
+  // borde de brasas (CSS .is-burning, --burn 0..1) y chispas que suben.
+  function burnNode(flight, o) {
+    var node = flight.node;
+    var dur = (o && o.dur) || 900;
+    var delay = (o && o.delay) || 0;
+    node.classList.add('is-burning');
+    var a = node.animate([{ '--burn': 0 }, { '--burn': 1 }], { duration: dur, delay: delay, easing: 'ease-in', fill: 'both' });
+    flight.anims.push(a);
+    var seat = (o && o.seat) || 0;
+    var sparks = 0;
+    var timer = setInterval(function () {
+      var t = a.currentTime == null ? 0 : (a.currentTime - delay) / dur;
+      if (t < 0) {
+        return;
+      }
+      if (t >= 1 || !node.isConnected || sparks > 6) {
+        clearInterval(timer);
+        return;
+      }
+      var r = node.getBoundingClientRect();
+      sparks++;
+      fx('land', r.left + Math.random() * r.width, r.bottom - r.height * Math.min(1, t * 1.3), seat, 0.15);
+    }, 130);
+    a.onfinish = function () {
+      clearInterval(timer);
+      var i = st.flights.indexOf(flight);
+      if (i >= 0) {
+        st.flights.splice(i, 1);
+      }
+      if (node.parentNode) {
+        node.parentNode.removeChild(node);
+      }
+    };
+  }
+
+  // burnBacks: n dorsos abiertos en abanico sobre (cx, cy) que arden juntos
+  // (la mano de un eliminado se quema con el golpe del sello).
+  function burnBacks(cx, cy, n, w, seat) {
+    var h = w * 1.45;
+    for (var i = 0; i < n; i++) {
+      var node = document.createElement('div');
+      node.className = 'fly';
+      node.style.width = w + 'px';
+      node.style.height = h + 'px';
+      var off = (i - (n - 1) / 2);
+      node.style.left = (cx - w / 2 + off * w * 0.42) + 'px';
+      node.style.top = (cy - h / 2 + Math.abs(off) * 3) + 'px';
+      node.style.transform = 'rotate(' + (off * 9).toFixed(1) + 'deg)';
+      var inner = document.createElement('div');
+      inner.className = 'fly-in';
+      var back = document.createElement('span');
+      back.className = 'card card-back fly-face';
+      back.style.setProperty('--w', w + 'px');
+      inner.appendChild(back);
+      node.appendChild(inner);
+      layer().appendChild(node);
+      var flight = { node: node, anims: [] };
+      st.flights.push(flight);
+      flight.anims.push(node.animate([{ opacity: 0, scale: '0.6' }, { opacity: 1, scale: '1' }], { duration: 160, delay: i * 25, easing: EASE_OUT, fill: 'backwards' }));
+      burnNode(flight, { dur: 850 + Math.random() * 250, delay: 120 + i * 40, seat: seat });
+    }
   }
 
   // ---------- Rafaga de cartas (estilo naipe con peso) ----------
@@ -713,10 +783,12 @@
         for (var i = 0; i < nExtra; i++) {
           var src = meta.playMe && gone[i] ? prev.hand[gone[i]] : null;
           var tgt = { cx: to.cx, cy: to.cy, w: to.w, h: to.h, a: tilt(topId) + jitter() };
+          // Caen sobre la pila y arden (las de un rival, de dorso).
+          var fire = { dur: 700, delay: 60 + i * 50, seat: meta.playMe ? 0 : Number(meta.playSeat) || 0 };
           if (src) {
-            queue({ front: src.el, from: src.box, to: tgt, fade: true, dur: PLAY_MS, delay: 90 + i * 80 });
+            queue({ front: src.el, from: src.box, to: tgt, burn: fire, dur: PLAY_MS, delay: 90 + i * 80 });
           } else if (from) {
-            queue({ front: null, from: from, to: tgt, fade: true, appear: true, dur: PLAY_MS, delay: 90 + i * 80 });
+            queue({ front: null, from: from, to: tgt, burn: fire, appear: true, dur: PLAY_MS, delay: 90 + i * 80 });
           }
         }
       }
@@ -1241,6 +1313,9 @@
       sfx('sello', { gain: 1 });
       quake(12, true);
       fx('shatter', r, seat);
+      if (!reduced()) {
+        burnBacks(r.left + r.width / 2, r.top + r.height / 2 + r.height * 0.9, isMe ? 7 : 5, isMe ? 46 : 30, seat);
+      }
       stamp(r.left + r.width / 2, r.top + r.height / 2, 'ELIMINADO');
       var zp = document.querySelector('#board .zp[data-seat="' + key + '"]');
       if (zp) {
@@ -1344,6 +1419,9 @@
     var el = document.createElement('div');
     el.className = 'win-banner';
     el.textContent = text;
+    if (window.avalanchaWave) {
+      window.avalanchaWave(el, text, false);
+    }
     // Que quepa en una linea: ~0.62 em por caracter en esta tipografia.
     el.style.fontSize = Math.min(110, window.innerWidth * 0.9 / (text.length * 0.62)).toFixed(0) + 'px';
     layer().appendChild(el);

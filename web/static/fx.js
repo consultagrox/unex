@@ -11,6 +11,7 @@
   var queue = [];
   var loading = false;
   var failed = false;
+  var moodState = null; // ultimo humor pedido (se aplica al cargar la capa)
   var mq = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
 
   function off() {
@@ -39,10 +40,13 @@
       return;
     }
     loading = true;
-    import('/static/fx3d.js?v=6').then(function (m) {
+    import('/static/fx3d.js?v=7').then(function (m) {
       return m.start();
     }).then(function (a) {
       api = a;
+      if (moodState) {
+        api.mood(moodState[0], moodState[1]);
+      }
       var now = Date.now();
       var q = queue.splice(0);
       for (var i = 0; i < q.length; i++) {
@@ -79,6 +83,15 @@
     confetti: method('confetti'),
     firework: method('firework'),
     heat: method('heat'),
+    // mood no caduca como los efectos: es un estado, se recuerda el ultimo.
+    mood: function (color, press) {
+      moodState = [color || '', press || 0];
+      if (api) {
+        api.mood(moodState[0], moodState[1]);
+      } else if (!off()) {
+        load();
+      }
+    },
     backend: function () { return api ? api.backend : (failed ? 'none' : 'loading'); }
   };
 

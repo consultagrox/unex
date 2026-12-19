@@ -1550,12 +1550,31 @@ html.swirl-resume .fx-swirl { animation: none; }
 .hand .card {
   --lift: 0px;
   --rot: 0deg;
+  --rx: 0deg;
+  --ry: 0deg;
+  --press: 1;
   scroll-snap-align: start;
   margin-left: calc(var(--cw) * -0.2);
-  transform: translateY(var(--lift)) rotate(var(--rot));
+  /* Cartas vivas: flotan solas (--bob, --sway desfasados por --i), se
+     inclinan hacia el raton (--rx/--ry, feel.js) y se hunden al pulsar. */
+  transform: translateY(calc(var(--lift) + var(--bob))) rotate(calc(var(--rot) + var(--sway)))
+    perspective(520px) rotateX(var(--rx)) rotateY(var(--ry)) scale(var(--press));
+  animation: card-float 3.4s ease-in-out infinite;
+  animation-delay: calc(var(--i, 0) * -0.61s);
   transition: transform 0.15s ease, filter 0.15s ease, box-shadow 0.15s ease;
   cursor: default;
   box-shadow: 0 4px 10px rgb(0 0 0 / 0.3);
+}
+@property --bob { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@property --sway { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+@keyframes card-float {
+  0%, 100% { --bob: 0px; --sway: -0.6deg; }
+  50% { --bob: -3px; --sway: 0.6deg; }
+}
+.hand .card.is-tilt { transition: transform 0.07s linear, filter 0.15s ease, box-shadow 0.15s ease; z-index: 2; }
+.hand .card[hx-post]:active { --press: 0.93; }
+@media (hover: hover) {
+  .hand:not(.is-turn) .card:hover { --lift: -6px; z-index: 2; }
 }
 .hand .card:first-child { margin-left: 0; }
 .hand .card:disabled { cursor: default; }
@@ -2705,3 +2724,158 @@ html.has-swirl .table { background: radial-gradient(ellipse 75% 70% at 50% 52%, 
 .left-room h2 { margin: 0; font-size: 1.6rem; }
 .left-room p { margin: 0; opacity: 0.85; }
 .left-room .btn { justify-self: center; }
+
+
+/* ---------- Brillo holografico: comodines (todas las cartas sin color) ----------
+   Un arco iris que se desliza solo y, con el raton encima, sigue al puntero
+   (--mx/--my de feel.js), mas destellos finos. */
+.card.c-wild:not(.card-back)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at var(--mx, 30%) var(--my, 20%), rgb(255 255 255 / 0.55), transparent 38%),
+    radial-gradient(circle, rgb(255 255 255 / 0.9) 0 0.7px, transparent 1.3px) 0 0 / 11px 13px,
+    linear-gradient(115deg, transparent 18%, hsl(350 95% 66% / 0.6) 28%, hsl(45 100% 62% / 0.6) 37%,
+      hsl(130 85% 58% / 0.55) 46%, hsl(195 95% 62% / 0.6) 55%, hsl(275 85% 68% / 0.6) 64%, transparent 74%);
+  background-size: 100% 100%, 11px 13px, 260% 260%;
+  background-position: 0 0, 0 0, var(--mx, 0%) var(--my, 0%);
+  mix-blend-mode: color-dodge;
+  opacity: 0.5;
+  animation: holo-drift 5.5s ease-in-out infinite alternate;
+}
+.card.c-wild.is-tilt::after { animation: none; opacity: 0.62; }
+@keyframes holo-drift {
+  from { background-position: 0 0, 0 0, 0% 0%; }
+  to { background-position: 0 0, 0 0, 100% 100%; }
+}
+
+/* ---------- Acumulado que arde ----------
+   data-heat 1..4 (feel.js): cuanto mayor, mas tiembla y mas fuego. */
+.ind-stack { position: relative; isolation: isolate; }
+.ind-stack[data-heat]::before {
+  content: '';
+  position: absolute;
+  inset: -6px -4px 45% -4px;
+  z-index: -1;
+  border-radius: 40% 40% 30% 30%;
+  background:
+    radial-gradient(ellipse 12% 110% at 16% 100%, rgb(255 240 150), transparent 72%),
+    radial-gradient(ellipse 15% 150% at 38% 100%, rgb(255 190 40), transparent 72%),
+    radial-gradient(ellipse 13% 125% at 62% 100%, rgb(255 130 30), transparent 72%),
+    radial-gradient(ellipse 13% 140% at 85% 100%, rgb(255 80 30), transparent 72%),
+    radial-gradient(ellipse 60% 70% at 50% 100%, rgb(255 120 30 / 0.8), transparent 75%);
+  filter: blur(5px);
+  transform-origin: 50% 100%;
+  opacity: 0;
+  pointer-events: none;
+  animation: flame 0.45s ease-in-out infinite alternate;
+}
+.ind-stack[data-heat="2"]::before { opacity: 0.6; inset-block-start: -14px; }
+.ind-stack[data-heat="3"]::before { opacity: 0.9; inset-block-start: -26px; }
+.ind-stack[data-heat="4"]::before { opacity: 1; inset-block-start: -42px; inset-inline: -10px; filter: blur(3px) saturate(1.4); }
+.ind-stack[data-heat="3"] { animation: stack-glow 0.5s ease-in-out infinite alternate; --glow: 10px; }
+.ind-stack[data-heat="4"] { animation: stack-glow 0.3s ease-in-out infinite alternate; --glow: 20px; }
+@keyframes stack-glow {
+  from { box-shadow: 0 0 calc(var(--glow) * 0.6) 1px rgb(255 120 30 / 0.7); }
+  to { box-shadow: 0 0 var(--glow) 4px rgb(255 190 60 / 0.95); }
+}
+@keyframes flame {
+  from { transform: scaleY(0.9) skewX(-3deg); }
+  to { transform: scaleY(1.12) skewX(3deg); }
+}
+.ind-stack[data-heat="2"] .stack-n { animation: stack-shake 0.5s linear infinite; --amp: 0.6px; }
+.ind-stack[data-heat="3"] .stack-n { animation: stack-shake 0.32s linear infinite; --amp: 1.2px; color: #fff3bf; }
+.ind-stack[data-heat="4"] .stack-n {
+  animation: stack-shake 0.2s linear infinite;
+  --amp: 2px;
+  color: #fff;
+  text-shadow: 0 0 6px #ffd43b, 0 0 14px #ff6b1a;
+}
+.stack-n { display: inline-block; }
+@keyframes stack-shake {
+  0% { translate: 0 0; }
+  25% { translate: var(--amp) calc(var(--amp) * -1); }
+  50% { translate: calc(var(--amp) * -1) var(--amp); }
+  75% { translate: var(--amp) var(--amp); }
+  100% { translate: 0 0; }
+}
+.stack-n.is-pop { animation-name: stack-pop, stack-shake; animation-duration: 0.18s, 0.3s; animation-iteration-count: 1, infinite; }
+@keyframes stack-pop {
+  from { scale: 1.45; }
+  to { scale: 1; }
+}
+
+/* ---------- Carta que se quema ----------
+   Un borde de brasas sube desde abajo y la carta se deshace (--burn 0..1,
+   anim.js). Mascara en .fly-in: lo que esta por encima del borde (A) mas
+   una franja de pavesas (puntos D recortados a la franja F) para que el
+   borde sea irregular; debajo, nada. Chamuscado (::after) y resplandor en
+   el borde (::after de .fly). */
+@property --burn { syntax: '<number>'; inherits: true; initial-value: 0; }
+.fly.is-burning { --edge: calc(var(--burn) * 125% - 12%); }
+.fly.is-burning .fly-in {
+  --mask: linear-gradient(to top, transparent calc(var(--edge) + 5%), #000 calc(var(--edge) + 7%)),
+    radial-gradient(circle, #000 0 34%, transparent 46%) 0 0 / 7px 6px,
+    linear-gradient(to top, transparent calc(var(--edge) - 5%), #000 var(--edge), #000 calc(var(--edge) + 7%), transparent calc(var(--edge) + 8%));
+  -webkit-mask: var(--mask);
+  mask: var(--mask);
+  -webkit-mask-composite: source-over, source-in;
+  mask-composite: add, intersect;
+}
+.fly.is-burning .fly-in::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: calc(var(--w, 40px) * 0.14);
+  background: linear-gradient(to top, transparent calc(var(--edge) - 2%), rgb(60 24 6 / 0.95) calc(var(--edge) + 3%), rgb(120 50 10 / 0.5) calc(var(--edge) + 14%), transparent calc(var(--edge) + 26%));
+  pointer-events: none;
+}
+.fly.is-burning::after {
+  content: '';
+  position: absolute;
+  left: -6%;
+  right: -6%;
+  height: 12%;
+  bottom: calc(var(--edge) - 2%);
+  background: linear-gradient(to top, transparent, rgb(255 110 20 / 0.95) 35%, rgb(255 230 140) 55%, rgb(255 110 20 / 0.9) 70%, transparent);
+  border-radius: 50%;
+  filter: blur(1.5px) drop-shadow(0 0 6px rgb(255 120 30 / 0.9));
+  mix-blend-mode: screen;
+  opacity: calc(1.15 - var(--burn));
+  pointer-events: none;
+}
+
+/* ---------- Texto que ondula ----------
+   feel.js parte el texto en letras (.wv, indice --k): entran una a una y se
+   mecen despacio. Las palabras no se cortan. */
+.wv-w { display: inline-block; white-space: nowrap; }
+.wv {
+  display: inline-block;
+  animation: wv-sway 2.4s ease-in-out infinite;
+  animation-delay: calc(var(--k) * -0.11s);
+}
+[data-wave="in"] .wv {
+  animation: wv-in 0.42s cubic-bezier(.2,1.6,.4,1) both, wv-sway 2.4s ease-in-out infinite;
+  animation-delay: calc(var(--k) * 0.022s), calc(var(--k) * -0.11s);
+}
+@keyframes wv-sway {
+  0%, 100% { translate: 0 0; }
+  50% { translate: 0 -1.5px; }
+}
+@keyframes wv-in {
+  from { translate: 0 0.5em; scale: 0.4; opacity: 0; }
+  to { translate: 0 0; scale: 1; opacity: 1; }
+}
+.win-banner .wv { animation-duration: 1.6s; }
+@keyframes wv-sway-big {
+  0%, 100% { translate: 0 0; rotate: -2deg; }
+  50% { translate: 0 -0.08em; rotate: 2deg; }
+}
+.win-banner .wv { animation-name: wv-sway-big; }
+
+@media (prefers-reduced-motion: reduce) {
+  .hand .card, .card.c-wild::after, .ind-stack[data-heat], .ind-stack[data-heat]::before, .ind-stack .stack-n, .wv { animation: none !important; }
+}

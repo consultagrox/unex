@@ -805,7 +805,7 @@ func TestPagesShareShell(t *testing.T) {
 		if !strings.Contains(page, `"refreshOnHistoryMiss":false`) || !strings.Contains(page, `"historyCacheSize":0`) {
 			t.Errorf("%s: atras/adelante deben cambiar #app sin recargar ni usar cache", name)
 		}
-		for _, js := range []string{"/static/htmx.min.js", "/static/sse.js", "/static/app.js", "/static/fx.js", "/static/anim.js", "/static/sound.js", "/static/home.js"} {
+		for _, js := range []string{"/static/htmx.min.js", "/static/sse.js", "/static/app.js", "/static/fx.js", "/static/anim.js", "/static/sound.js", "/static/home.js", "/static/feel.js"} {
 			if !strings.Contains(page, `src="`+js) {
 				t.Errorf("%s no carga %s", name, js)
 			}

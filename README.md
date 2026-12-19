@@ -24,7 +24,7 @@ Vacia tu mano antes de que la nieve te entierre.
 | Tiempo real | Server-Sent Events + `htmx-ext-sse` 2.2.2 | la mesa se actualiza sin recargar para todos los jugadores |
 | Estilos | CSS puro | mobile-first, `100dvh`, `env(safe-area-inset-*)`, tema claro/oscuro, `prefers-reduced-motion` |
 | Graficos | CSS + SVG inline | cartas, iconos y paisajes sin imagenes externas |
-| JS propio | `web/static/app.js` + `web/static/anim.js` | atajos, reloj interpolado y animaciones de cartas con Web Animations API (FLIP, giro 3D); sin dependencias ni `eval` |
+| JS propio | `web/static/app.js` + `web/static/anim.js` + `web/static/feel.js` | atajos, reloj interpolado y animaciones de cartas con Web Animations API (FLIP, giro 3D); sin dependencias ni `eval` |
 
 htmx y su extension SSE estan incluidos en `web/static/` (licencia 0BSD), asi
 que el juego funciona sin conexion a internet.
@@ -196,9 +196,26 @@ los intercambios de htmx por POST y por SSE:
   ofrece, WebGL2; sin ninguno, o con movimiento reducido, no hay particulas
   y el resto de animaciones sigue igual. `fx.js` precarga la capa
   (`fx3d.js` + three.js, ~3.9 MB sin comprimir, cacheado) al abrir la sala.
+- Sensacion de juego (`web/static/feel.js` + CSS):
+  - Cartas vivas: la mano flota sola, cada carta se inclina en 3D hacia el
+    raton (solo con raton o lapiz) y se hunde al pulsarla.
+  - Brillo holografico en los comodines (todas las cartas sin color): un
+    arco iris que se desliza solo y sigue al puntero.
+  - El remolino toma el color activo (rojo, azul, amarillo o verde) y, con
+    un acumulado grande, gira mas rapido y se oscurece hacia el rojo
+    (`avalanchaFx.mood`, se mezcla en ~1.5 s).
+  - El acumulado arde: el "+N" cuenta hacia arriba paso a paso con un golpe
+    por paso y, por niveles (`data-heat` 1 a 4: +1, +6, +12, +20), tiembla,
+    echa llamas y chispas.
+  - Las cartas extra de "Descartar todo" caen sobre la pila y se queman, y
+    la mano del eliminado arde junto al sello ELIMINADO.
+  - Los avisos entran letra a letra y se mecen; el rotulo de victoria
+    tambien ondula. El texto completo queda en `aria-label`.
 - Con `prefers-reduced-motion` no hay vuelos ni sacudidas: lo nuevo (cartas
   recibidas, tope del descarte, rival eliminado) aparece con un fundido
-  breve. Nunca bloquea el scroll tactil.
+  breve. Tampoco flotan ni se inclinan las cartas, ni ondula el texto: el
+  color del remolino y el valor del acumulado cambian sin mas. Nunca
+  bloquea el scroll tactil.
 
 ### Sonido y musica
 
