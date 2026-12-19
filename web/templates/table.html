@@ -71,7 +71,7 @@
 {{with .DrawAnim}}<div class="draw-anim{{if .IsMe}} is-me{{end}}" data-seat="{{.Seat}}" data-count="{{.Count}}" data-per-card-ms="{{.PerCardMs}}" data-delay-ms="{{.DelayMs}}" data-left-ms="{{.LeftMs}}" style="--n: {{.Count}}; --per: {{.PerCardMs}}ms; --delay: {{.DelayMs}}ms; --left: {{.LeftMs}}ms" role="status"><span class="da-text"><strong>{{if .IsMe}}Robas{{else}}{{.Name}} roba{{end}} {{.Count}} cartas</strong></span></div>{{end}}
 {{template "reveal" .Reveal}}
 <div class="deck" id="deck" role="img" aria-label="Mazo: {{.DrawPileCount}} cartas"><span class="card card-back"></span><span class="deck-count">{{.DrawPileCount}}</span></div>
-<div class="discard"><div class="card card-top c-{{.Top.Color}} k-{{.Top.Kind}}" id="discard-top" data-top-card="{{.Top.ID}}" role="img" aria-label="Tope: {{.Top.Name}}">{{template "cardface" .Top}}</div></div>
+<div class="discard"><div class="card card-top c-{{.Top.Color}} k-{{.Top.Kind}}" id="discard-top" data-top-card="{{.Top.ID}}" role="img" aria-label="Tope: {{.Top.Name}}">{{if eq .Mode "no_mercy"}}{{template "cardface-extreme" .Top}}{{else}}{{template "cardface" .Top}}{{end}}</div></div>
 </div>
 <p class="turn{{if .Me.IsActor}} is-mine{{end}}" role="status">{{if .Finished}}Partida terminada{{else if .Me.IsActor}}<strong>Tu turno</strong>{{if .ChooseColor}}: elige color{{else if .RouletteChoose}}: ruleta{{else if .ChooseSwap}}: elige jugador{{end}}{{else}}Turno de <strong>{{.ActorName}}</strong>{{end}}{{if and .TurnTimerOn (not .Finished)}} <span class="turn-timer{{if le .TurnLeftMs 10000}} is-low{{end}}" role="timer" aria-label="Segundos para decidir" data-turn-left="{{.TurnLeftMs}}" data-turn-ms="{{.TurnMs}}" data-turn-deadline="{{.TurnDeadlineMs}}" data-server-now="{{.ServerNowMs}}">{{template "hourglass"}}<span class="tt-num">{{.TurnSecText}}</span><span class="tt-bar" aria-hidden="true"><span class="tt-fill"></span></span></span>{{end}}</p>
 </div>
@@ -99,7 +99,7 @@
 {{else}}<div class="me{{if .Me.Danger}} is-danger{{end}}{{if .Me.IsActor}} is-actor{{end}}">
 {{if and (not .TimedUNO) .Me.Vulnerable}}<p class="warn-last">No cantaste ULTIMA: te pueden acusar. Pulsa ULTIMA!</p>{{end}}
 <div class="hand{{if .MyTurn}} is-turn{{end}}{{if $oot}} is-oot{{end}}" data-keep="hand" data-seat="{{.Me.Seat}}" style="--n: {{len .Hand}}" role="group" aria-label="Tu mano: {{len .Hand}} cartas">
-{{range $i, $c := .Hand}}<button type="button" class="card c-{{$c.Color}} k-{{$c.Kind}}{{if $c.Playable}} playable{{end}}" style="--i: {{$i}}" data-card="{{$c.ID}}" aria-label="{{$c.Name}}{{if and $.MyTurn $c.Playable}}, jugable{{else if $oot}}, fuera de turno: castigo +2{{end}}"{{with $c.Tip}} data-tip="{{.}}" aria-description="{{.}}"{{end}}{{if or (and $.MyTurn $c.Playable) $oot}} hx-post="/r/{{$.RoomCode}}/play" hx-vals='{"card": {{$c.ID}}}' hx-target="#board" hx-swap="innerHTML" hx-disabled-elt="this"{{else}} disabled{{end}}>{{template "cardface" $c}}</button>
+{{range $i, $c := .Hand}}<button type="button" class="card c-{{$c.Color}} k-{{$c.Kind}}{{if $c.Playable}} playable{{end}}" style="--i: {{$i}}" data-card="{{$c.ID}}" aria-label="{{$c.Name}}{{if and $.MyTurn $c.Playable}}, jugable{{else if $oot}}, fuera de turno: castigo +2{{end}}"{{with $c.Tip}} data-tip="{{.}}" aria-description="{{.}}"{{end}}{{if or (and $.MyTurn $c.Playable) $oot}} hx-post="/r/{{$.RoomCode}}/play" hx-vals='{"card": {{$c.ID}}}' hx-target="#board" hx-swap="innerHTML" hx-disabled-elt="this"{{else}} disabled{{end}}>{{if eq $.Mode "no_mercy"}}{{template "cardface-extreme" $c}}{{else}}{{template "cardface" $c}}{{end}}</button>
 {{end}}</div>
 <div class="actions">
 {{if and (not .Finished) (not .IAmEliminated)}}
@@ -200,7 +200,7 @@
 {{define "reveal"}}{{with .}}<div id="reveal-data" hidden data-key="{{.Key}}" data-wait="{{.WaitMs}}" data-count="{{.Count}}"{{if .IsMe}} data-ids="{{.IDs}}"{{end}}>
 <div class="rv-box rv-{{.Color}}{{if .Mercy}} is-mercy{{end}}" role="dialog" aria-labelledby="rv-title">
 <p class="rv-title" id="rv-title">{{if .IsMe}}Tu ruleta: buscabas{{else}}Ruleta de <strong>{{.Name}}</strong>: buscaba{{end}} <span class="rv-chip">{{.ColorName}}</span></p>
-<ol class="rv-row" aria-label="Cartas en el orden en que salieron">{{range .Items}}<li class="rv-item{{if .Last}} is-last{{end}}"><span class="rv-n">{{.N}}</span>{{with .Card}}<span class="card c-{{.Color}} k-{{.Kind}}" role="img" aria-label="{{.Name}}">{{template "cardface" .}}</span>{{else}}<span class="card card-back" aria-hidden="true"></span>{{end}}</li>{{end}}</ol>
+<ol class="rv-row" aria-label="Cartas en el orden en que salieron">{{range .Items}}<li class="rv-item{{if .Last}} is-last{{end}}"><span class="rv-n">{{.N}}</span>{{with .Card}}<span class="card c-{{.Color}} k-{{.Kind}}" role="img" aria-label="{{.Name}}">{{template "cardface-extreme" .}}</span>{{else}}<span class="card card-back" aria-hidden="true"></span>{{end}}</li>{{end}}</ol>
 <p class="rv-msg">{{if .Mercy}}Lleg&oacute; al l&iacute;mite en la carta {{.Count}}: {{if .IsMe}}quedaste eliminado{{else}}queda eliminado{{end}}{{else if .Found}}{{if eq .Count 1}}&iexcl;{{.ColorName}} a la primera!{{else}}&iexcl;{{.ColorName}} sali&oacute; en la carta {{.Count}}!{{end}}{{else}}Se acab&oacute; el mazo en la carta {{.Count}}{{end}}</p>
 <button type="button" class="btn rv-ok" data-reveal-close>Entendido</button>
 </div>

@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#1a0f45">
 <meta name="htmx-config" content='{"allowEval":false,"responseHandling":[{"code":"204","swap":false},{"code":"[23]..","swap":true},{"code":"[45]..","swap":true,"error":true,"target":"#flash"}]}'>
 <title>UNOX</title>
-<link rel="stylesheet" href="/static/app.css?v=22">
+<link rel="stylesheet" href="/static/app.css?v=23">
 <script src="/static/htmx.min.js"></script>
 <script src="/static/app.js?v=15" defer></script>
 <script src="/static/sound.js?v=24" defer></script>
@@ -26,8 +26,8 @@
 <h1 class="pick-title"><svg class="spark spark-l" viewBox="0 0 32 32" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"><path d="M4 6l7 5M3 16h9M4 26l7-5"/></svg>Elige tu modo<svg class="spark spark-r" viewBox="0 0 32 32" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"><path d="M4 6l7 5M3 16h9M4 26l7-5"/></svg></h1>
 <fieldset class="mode-hero">
 <legend class="sr-only">Modo de juego</legend>
-{{range .ModeCards}}<label class="mh mh-{{.Value}}"><input class="mode-input" id="cfg-mode-{{.Value}}" type="radio" name="mode" value="{{.Value}}"{{if .Selected}} checked{{end}}>
-<span class="mh-card">{{if eq .Value "no_mercy"}}<svg class="mh-storm" viewBox="0 0 240 130" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path class="storm-a" pathLength="1" d="M77 0 50 31 63 38 25 72 42 68 15 110 M50 31 27 25 8 44 M25 72 5 79"/><path class="storm-b" pathLength="1" d="M185 0 208 25 194 39 228 58 214 68 237 103 M208 25 230 20 238 33 M228 58 239 53"/></svg>{{end}}<span class="mh-check" aria-hidden="true"></span><span class="mh-art{{if eq .Value "no_mercy"}} deck-dark{{end}}" aria-hidden="true">{{range .Art}}<span class="card c-{{.Color}} k-{{.Kind}}">{{template "cardface" .}}</span>{{end}}</span>
+{{range .ModeCards}}{{$extreme := eq .Value "no_mercy"}}<label class="mh mh-{{.Value}}"><input class="mode-input" id="cfg-mode-{{.Value}}" type="radio" name="mode" value="{{.Value}}"{{if .Selected}} checked{{end}}>
+<span class="mh-card">{{if eq .Value "no_mercy"}}<svg class="mh-storm" viewBox="0 0 240 130" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path class="storm-a" pathLength="1" d="M77 0 50 31 63 38 25 72 42 68 15 110 M50 31 27 25 8 44 M25 72 5 79"/><path class="storm-b" pathLength="1" d="M185 0 208 25 194 39 228 58 214 68 237 103 M208 25 230 20 238 33 M228 58 239 53"/></svg>{{end}}<span class="mh-check" aria-hidden="true"></span><span class="mh-art{{if eq .Value "no_mercy"}} deck-dark{{end}}" aria-hidden="true">{{range .Art}}<span class="card c-{{.Color}} k-{{.Kind}}">{{if $extreme}}{{template "cardface-extreme" .}}{{else}}{{template "cardface" .}}{{end}}</span>{{end}}</span>
 <span class="mh-title">{{.Title}}</span><span class="mh-sub">{{.Sub}}</span>
 <span class="mh-deck">{{if eq .Value "classic"}}Mazo de 108 - apila cualquier robo{{else}}Mazo de 176 - eliminacion a 30 cartas{{end}}</span></span></label>
 {{end}}</fieldset>
