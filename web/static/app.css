@@ -3664,3 +3664,24 @@ html { background-color: #120a35; }
   .rv-item.is-last .card { --w: 44px; --back-w: 44px; --cw: 44px; }
   .rv-title { font-size: .92rem; }
 }
+
+/* Unirse por invitacion: la sala, quienes estan y tu avatar. */
+.invite { margin: 0 0 0.9rem; padding: 0.7rem 0.8rem; border-radius: 14px; background: rgb(255 255 255 / 0.06); border: 1px solid rgb(255 255 255 / 0.14); }
+.inv-txt { margin: 0 0 0.55rem; line-height: 1.35; }
+.inv-code { display: inline-block; padding: 0 0.4rem; border-radius: 6px; background: rgb(255 210 63 / 0.18); color: #ffd23f; font-weight: 900; letter-spacing: 0.08em; }
+.inv-players { display: flex; flex-wrap: wrap; gap: 0.45rem 0.7rem; margin: 0; padding: 0; list-style: none; }
+.inv-p { display: flex; align-items: center; gap: 0.35rem; max-width: 9.5rem; }
+.inv-p .avatar { width: 30px; height: 30px; font-size: 0.85rem; }
+.inv-p .avatar .av-emo { font-size: 1.05rem; }
+.inv-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; font-size: 0.9rem; }
+.inv-watch { margin: 0.55rem 0 0; }
+.join-me { display: flex; align-items: center; gap: 0.75rem; }
+.join-me .seat-av { --av: 58px; flex: none; margin-bottom: 0.8rem; }
+.join-me .field { flex: 1 1 auto; min-width: 0; }
+.join-av { margin: 0 0 0.9rem; }
+.join-av > summary { cursor: pointer; font-weight: 800; padding: 0.35rem 0; margin-bottom: 0.4rem; }
+.join-av .av-set { margin-bottom: 0.7rem; }
+.join-av .av-grid { grid-template-columns: repeat(auto-fill, minmax(42px, 1fr)); gap: 0.35rem; }
+.join-av .av-chip { width: 42px; height: 42px; font-size: 1.35rem; }
+.join-av .av-chip.is-txt { font-size: 1rem; }
+.join-form > .btn-block { position: sticky; bottom: 0; z-index: 2; box-shadow: 0 5px 0 #c98700, 0 -12px 16px 8px rgb(33 22 92 / 0.92); }

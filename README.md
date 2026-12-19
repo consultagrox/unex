@@ -124,11 +124,15 @@ en segundo plano, parpadea el titulo.
 
 Web Audio reproduce la musica y los 25 efectos locales de edu-avalancha.
 Cada pantalla tiene sus pistas y al entrar suena una distinta de la ultima
-(se recuerda en el navegador): la portada tiene su tema propio
-(portada_b), la sala de espera alterna sala y sala_b, la mesa rota entre
-mesa, mesa_d, mesa_f y mesa_g, y el ultimo minuto entre urgente y
-urgente_b. Los efectos y la musica se generaron con los scripts de
-tools/sonidos (sintesis por codigo y ACE-Step). En los ultimos cinco segundos de tu turno
+(se recuerda en el navegador): la portada alterna portada_b y portada_c,
+la sala de espera alterna sala y sala_b, la mesa rota entre mesa, mesa_d,
+mesa_f, mesa_g, mesa_h y mesa_i, y el ultimo minuto entre urgente,
+urgente_b y urgente_c. Los efectos y la musica se generaron con los
+scripts de tools/sonidos (sintesis por codigo y ACE-Step). Las pistas
+arcade (portada_c, mesa_h, mesa_i, urgente_c: electro rapido de 132 a
+172 bpm con melodia chiptune original) salen de
+`tools/sonidos/gen_arcade.py` como bucles exactos y se codifican con
+`tools/sonidos/codificar_bucle.sh`. En los ultimos cinco segundos de tu turno
 la musica acelera y suena un tic por segundo. Se conserva el aviso de chat
 sintetizado de UNOX. Los efectos de robo y fin se sincronizan con la mesa.
 
@@ -169,6 +173,21 @@ personajes) y un color (10). El cambio se guarda al instante, todos lo ven
 por SSE en el lobby, la mesa y el chat, y se recuerda para tus proximas
 salas. Por defecto el avatar es la inicial del nombre con el color del
 asiento; los bots conservan el suyo.
+
+Al entrar con un enlace de invitacion (`/?code=`) el dialogo muestra la
+sala (quien la creo, el modo, cuantos hay y sus avatares) y deja elegir
+nombre, icono y color con vista previa antes de entrar; se aplica al
+unirse y queda recordado. Si la partida ya empezo o la sala esta llena,
+avisa que entras a mirar.
+
+### Celular
+
+Si tu mano no cabe en una fila sin taparse de mas, se reparte en varias
+filas parejas que se solapan dejando ver la esquina con el numero de cada
+carta: nunca hay que desplazarla de costado. Con muchas cartas se achican
+un poco para que la mano no pase de un tercio de la pantalla. En pantallas
+angostas la barra de partida, el cartel de turno y tu panel se compactan
+para no taparse.
 
 ### Reglas opcionales (cualquier modo, apagadas por defecto)
 

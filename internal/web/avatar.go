@@ -128,10 +128,16 @@ func applyAvatars(t *view.Table, players []store.Player) {
 
 // avatarPicker arma el selector del avatar propio.
 func avatarPicker(code string, me store.Player) view.AvatarPicker {
-	p := view.AvatarPicker{RoomCode: code, Name: me.Name, Seat: me.Seat, Av: playerAvatar(me)}
+	return avatarPickerFor(code, me.Name, me.Seat, me.AvatarIcon, me.AvatarColor)
+}
+
+// avatarPickerFor arma el selector para un nombre, asiento y claves dadas
+// (tambien antes de unirse, con el avatar recordado).
+func avatarPickerFor(code, name string, seat int, icon, color string) view.AvatarPicker {
+	p := view.AvatarPicker{RoomCode: code, Name: name, Seat: seat, Av: viewAvatar(icon, color)}
 	p.Icons = append(p.Icons, view.AvatarOption{Key: "", Label: "Inicial del nombre", Selected: p.Av.Icon == ""})
 	for _, a := range avatarIcons {
-		p.Icons = append(p.Icons, view.AvatarOption{Key: a.key, Emoji: a.emoji, Label: a.label, Selected: a.key == me.AvatarIcon})
+		p.Icons = append(p.Icons, view.AvatarOption{Key: a.key, Emoji: a.emoji, Label: a.label, Selected: p.Av.Icon != "" && a.key == icon})
 	}
 	p.Colors = append(p.Colors, view.AvatarOption{Key: "", Label: "Color del asiento", Selected: p.Av.Color == ""})
 	for _, c := range avatarColors {
@@ -168,6 +174,13 @@ func rememberedAvatar(r *http.Request) (icon, color string, ok bool) {
 		return "", "", false
 	}
 	return icon, color, true
+}
+
+// homeAvatar es el selector del inicio: avatar recordado y el asiento que
+// tocaria en la sala invitada (para el color por defecto).
+func homeAvatar(r *http.Request, name string, seat int) view.AvatarPicker {
+	icon, color, _ := rememberedAvatar(r)
+	return avatarPickerFor("", name, seat, icon, color)
 }
 
 // applyRememberedAvatar pone el avatar recordado al jugador recien creado

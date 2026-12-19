@@ -135,7 +135,7 @@ Cookie `avs` HttpOnly, SameSite=Lax, Path=/, token aleatorio 32 bytes
 |---|---|---|---|
 | GET `/` | `?code=` | todos | pagina `home` |
 | POST `/rooms` | `name` | todos | HX-Redirect `/r/{code}` |
-| POST `/join` | `name`, `code` | todos | HX-Redirect `/r/{code}` |
+| POST `/join` | `name`, `code`, [`av`=1, `icon`, `color`] | todos | HX-Redirect `/r/{code}`; con `av`=1 aplica y recuerda el avatar elegido (si no, el recordado) |
 | GET `/r/{code}` | | miembro | pagina `room` (no miembro -> 303 a `/?code=`) |
 | GET `/r/{code}/events` | | miembro | SSE |
 | POST `/r/{code}/bots` | | host, lobby | fragmento `board` |
@@ -171,6 +171,7 @@ cuerpo = plantilla `flash` (dato: string). Los botones de accion usan
 | `chat`, `soundtools`, `hourglass` | varios | v5: panel de chat, botones de sonido, icono |
 | `help`, `helpbtn` | `view.Help` / - | v6: dialogo de ayuda y su boton |
 | `avatarpick` | `view.AvatarPicker` | v6: dialogo del avatar propio |
+| `avatarfields` | `view.AvatarPicker` | iconos y colores (dialogo del avatar y dialogo de unirse) |
 | `avtxt` | `view.Seat`, `view.LobbyPlayer`, `view.ChatMessage` | v6: contenido de un avatar (emoji o inicial) |
 
 ### SSE

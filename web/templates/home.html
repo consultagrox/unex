@@ -8,11 +8,11 @@
 <meta name="theme-color" content="#1a0f45">
 <meta name="htmx-config" content='{"allowEval":false,"responseHandling":[{"code":"204","swap":false},{"code":"[23]..","swap":true},{"code":"[45]..","swap":true,"error":true,"target":"#flash"}]}'>
 <title>UNOX</title>
-<link rel="stylesheet" href="/static/app.css?v=18">
+<link rel="stylesheet" href="/static/app.css?v=19">
 <script src="/static/htmx.min.js"></script>
-<script src="/static/app.js?v=14" defer></script>
-<script src="/static/sound.js?v=23" defer></script>
-<script src="/static/help.js?v=14" defer></script>
+<script src="/static/app.js?v=15" defer></script>
+<script src="/static/sound.js?v=24" defer></script>
+<script src="/static/help.js?v=15" defer></script>
 </head>
 <body class="page-home">
 <div class="sky" aria-hidden="true"><span class="planet"></span><span class="shoot s1"></span><span class="shoot s2"></span><span class="shoot s3"></span><span class="twinkle t1"></span><span class="twinkle t2"></span><span class="twinkle t3"></span><span class="twinkle t4"></span></div>
@@ -66,15 +66,28 @@
 </main>
 
 <dialog id="join-dlg" class="dlg dlg-join" aria-labelledby="h-join"{{if .Code}} data-autoopen{{end}}>
-<div class="dlg-head"><h2 id="h-join" class="dlg-title">Unirme con codigo</h2>{{template "dlgclose"}}</div>
+<div class="dlg-head"><h2 id="h-join" class="dlg-title">{{if .Invite}}Te invitaron a jugar{{else}}Unirme con codigo{{end}}</h2>{{template "dlgclose"}}</div>
 <div class="dlg-body">
-<form method="post" action="/join" hx-post="/join" hx-disabled-elt="find button">
+{{with .Invite}}<div class="invite">
+<p class="inv-txt">{{if .Host}}Sala de <strong>{{.Host}}</strong>{{else}}Sala{{end}} <span class="inv-code">{{$.Code}}</span> &middot; {{.ModeLabel}} &middot; {{.Count}}/{{.Max}} jugadores</p>
+<ul class="inv-players" aria-label="Ya estan en la sala">{{range .Players}}<li class="inv-p"><span class="avatar av-{{.Seat}}{{if .IsBot}} avatar-bot{{end}}{{with .Av.Color}} avc-{{.}}{{end}}" aria-hidden="true">{{template "avtxt" .}}</span><span class="inv-name">{{.Name}}</span></li>{{end}}</ul>
+{{if .Watch}}<p class="hint inv-watch">La partida ya empezo o la sala esta llena: entraras a mirar en vivo.</p>{{end}}
+</div>{{end}}
+<form class="join-form av-form" method="post" action="/join" hx-post="/join" hx-disabled-elt="find button[type=submit]">
+<input type="hidden" name="av" value="1">
+<div class="join-me">
+<span class="seat-av av-{{.Avatar.Seat}}{{with .Avatar.Av.Color}} avc-{{.}}{{end}}" data-my-av data-initial="{{if .Name}}{{slice .Name 0 1}}{{end}}" aria-hidden="true">{{template "avtxt" .Avatar}}</span>
 <label class="field"><span>Tu nombre</span>
-<input name="name" value="{{.Name}}" maxlength="16" required autocomplete="nickname" spellcheck="false"{{if .Code}} autofocus{{end}}></label>
-<label class="field"><span>Codigo de sala</span>
-<input class="code-input" name="code" value="{{.Code}}" minlength="4" maxlength="6" required inputmode="text" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="ABCDE"></label>
-<p class="hint">Si la sala esta llena o ya empezo, entras a mirar la partida en vivo.</p>
-<button type="submit" class="btn btn-big btn-yellow btn-block">Entrar</button>
+<input name="name" value="{{.Name}}" maxlength="16" required autocomplete="nickname" spellcheck="false" data-av-name{{if .Code}} autofocus{{end}}></label>
+</div>
+{{if .Invite}}<input type="hidden" name="code" value="{{.Code}}">{{else}}<label class="field"><span>Codigo de sala</span>
+<input class="code-input" name="code" value="{{.Code}}" minlength="4" maxlength="6" required inputmode="text" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="ABCDE"></label>{{end}}
+<details class="join-av"{{if .Invite}} open{{end}}>
+<summary>Elige tu avatar</summary>
+{{template "avatarfields" .Avatar}}
+</details>
+{{if not .Invite}}<p class="hint">Si la sala esta llena o ya empezo, entras a mirar la partida en vivo.</p>{{end}}
+<button type="submit" class="btn btn-big btn-yellow btn-block">{{if .Invite}}{{if .Invite.Watch}}Entrar a mirar{{else}}Entrar a la sala{{end}}{{else}}Entrar{{end}}</button>
 </form>
 </div>
 </dialog>

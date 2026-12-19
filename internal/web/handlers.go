@@ -152,8 +152,38 @@ func (s *Server) handleHome(w http.ResponseWriter, r *http.Request) {
 	data := homeData(r, "", "")
 	if code, ok := parseCode(r.URL.Query().Get("code")); ok {
 		data.Code = code
+		s.addInvite(r, &data)
 	}
 	s.renderPage(w, r, http.StatusOK, "home", data)
+}
+
+// addInvite completa la sala del enlace de invitacion (si existe) y ajusta
+// el asiento de la vista previa del avatar al que tocaria.
+func (s *Server) addInvite(r *http.Request, data *view.Home) {
+	ctx := r.Context()
+	room, err := s.st.GetRoomByCode(ctx, data.Code)
+	if err != nil {
+		return
+	}
+	players, err := s.st.ListPlayers(ctx, room.ID)
+	if err != nil {
+		s.log.Printf("web: invitacion: %v", err)
+		return
+	}
+	inv := &view.Invite{
+		ModeLabel: modeLabel(room.Config.GameMode),
+		Count:     len(players),
+		Max:       room.Config.MaxPlayers,
+		Watch:     room.Status != store.RoomLobby || len(players) >= room.Config.MaxPlayers,
+	}
+	for _, p := range players {
+		if p.ID == room.HostPlayerID {
+			inv.Host = p.Name
+		}
+		inv.Players = append(inv.Players, view.InvitePlayer{Name: p.Name, Seat: p.Seat, Av: avatarFor(p), IsBot: p.IsBot})
+	}
+	data.Invite = inv
+	data.Avatar = homeAvatar(r, data.Name, len(players)%12)
 }
 
 // homeData arma la pantalla de inicio con las opciones por defecto para
@@ -174,6 +204,7 @@ func homeData(r *http.Request, errMsg, code string) view.Home {
 		SpecialWin:       cfg.SpecialWin,
 		PlayersOptions:   playersOptions(cfg.MaxPlayers),
 		ModeCards:        modeCards(cfg.GameMode),
+		Avatar:           homeAvatar(r, rememberedName(r), 0),
 	}
 }
 
@@ -288,7 +319,11 @@ func (s *Server) homeError(w http.ResponseWriter, r *http.Request, msg, code str
 	} else {
 		code = ""
 	}
-	s.renderPage(w, r, http.StatusBadRequest, "home", homeData(r, msg, code))
+	data := homeData(r, msg, code)
+	if code != "" {
+		s.addInvite(r, &data)
+	}
+	s.renderPage(w, r, http.StatusBadRequest, "home", data)
 }
 
 // handleCreateRoom crea una sala con la sesion como anfitrion.
@@ -366,6 +401,14 @@ func (s *Server) handleJoin(w http.ResponseWriter, r *http.Request) {
 		s.homeError(w, r, err.Error(), rawCode)
 		return
 	}
+	// El dialogo de unirse trae el avatar elegido (av=1); sin el se usa el
+	// recordado.
+	pickAv := r.PostFormValue("av") == "1"
+	icon, color, err := parseAvatar(r.PostFormValue("icon"), r.PostFormValue("color"))
+	if pickAv && err != nil {
+		s.homeError(w, r, err.Error(), rawCode)
+		return
+	}
 	code, ok := parseCode(rawCode)
 	if !ok {
 		s.homeError(w, r, msgBadCode, "")
@@ -389,6 +432,11 @@ func (s *Server) handleJoin(w http.ResponseWriter, r *http.Request) {
 	}
 	joined, err := s.st.AddPlayer(ctx, room.ID, sess.ID, name, false, room.Config.MaxPlayers)
 	switch {
+	case err == nil && pickAv:
+		if err := s.st.SetPlayerAvatar(ctx, room.ID, joined.ID, icon, color); err != nil {
+			s.log.Printf("web: avatar al unirse: %v", err)
+		}
+		s.rememberAvatar(w, icon, color)
 	case err == nil:
 		s.applyRememberedAvatar(r, room.ID, joined.ID)
 	case errors.Is(err, store.ErrConflict):

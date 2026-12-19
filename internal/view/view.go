@@ -316,6 +316,30 @@ type Home struct {
 	PlayersOptions   []Option // v7: capacidad de la sala (default 6)
 	// v8: tarjetas grandes de "Elige tu modo" (mismo orden que ModeOptions).
 	ModeCards []ModeCard
+	// Avatar a elegir al unirse (prellenado con el ultimo usado).
+	Avatar AvatarPicker
+	// Invite describe la sala del enlace de invitacion (nil sin codigo o
+	// si la sala no existe).
+	Invite *Invite
+}
+
+// Invite resume la sala a la que invitan: quien la creo, el modo y
+// quienes ya estan.
+type Invite struct {
+	Host      string
+	ModeLabel string
+	Players   []InvitePlayer
+	Count     int
+	Max       int
+	Watch     bool // llena o en juego: se entra a mirar
+}
+
+// InvitePlayer es un jugador ya sentado en la sala invitada.
+type InvitePlayer struct {
+	Name  string
+	Seat  int
+	Av    Avatar
+	IsBot bool
 }
 
 // ModeCard es una tarjeta del selector de modo del inicio (v8): radio

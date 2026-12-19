@@ -349,6 +349,24 @@
     }
   });
 
+  // Unirse: el nombre escrito pasa a la inicial de la vista previa.
+  document.addEventListener('input', function (ev) {
+    var t = ev.target;
+    if (!t || !t.hasAttribute || !t.hasAttribute('data-av-name')) {
+      return;
+    }
+    var form = closest(t, '.av-form');
+    var av = form && form.querySelector('[data-my-av]');
+    if (!av) {
+      return;
+    }
+    var ini = (t.value || '').trim().slice(0, 1);
+    av.setAttribute('data-initial', ini);
+    if (!av.querySelector('.av-emo')) {
+      av.textContent = ini;
+    }
+  });
+
   // v8: dialogo que se abre solo al cargar (p.ej. /?code=ABCDE abre
   // "Unirme con codigo" con el codigo ya escrito).
   var auto = document.querySelector('dialog[data-autoopen]');
