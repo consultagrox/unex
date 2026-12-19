@@ -397,6 +397,29 @@ mantienen los vuelos de cartas y el fondo estatico. La preferencia de
 movimiento reducido del sistema desactiva los vuelos y las particulas.
 El control de sonido de la sala tambien silencia los efectos de mesa.
 
+## Munecos de la mesa
+
+Cada jugador tiene un muneco (idea y dibujo tomados de MeriendaX) que pasea
+por el pano, entre los asientos y el pozo, en el sentido de giro de la
+partida. Viste el color del avatar de su jugador y engorda con la cantidad
+de cartas que tiene en la mano: flaco con una o dos, redondo con muchas y,
+pasadas las 26, con dorsos de carta girando alrededor como satelites.
+
+Solo usan lo que todos ven en la mesa (la cantidad de cartas de cada
+asiento y el historial). Nunca muestran ni sugieren cartas ocultas: las
+cartas que vuelan son dorsos. Reaccionan a lo que pasa: celebran al jugar,
+quedan sepultados bajo una lluvia de cartas cuando se llevan un acumulado
+(y los demas se rien), tropiezan al ser salteados, todos dan media vuelta
+con una reversa, gritan ULTIMA, se tiran cartas al acusar, el eliminado se
+vuelve fantasma con aureola y el ganador baila con corona mientras los
+demas aplauden. A veces charlan entre ellos.
+
+Tocar a un muneco le tira una carta, arrastrarlo lo levanta y al soltarlo
+cae sobre el pano; con el mouse, moverlo encima le hace cosquillas. Van
+debajo de asientos, pozo e indicadores, asi nunca tapan nada que haga falta
+para jugar. El interruptor "Munecos" del menu los oculta (queda guardado en
+el dispositivo). Con movimiento reducido quedan quietos junto a su asiento.
+
 ## Identidad visual
 
 - **Cartas** con indices dobles, 6 y 9 subrayados y una forma por color.

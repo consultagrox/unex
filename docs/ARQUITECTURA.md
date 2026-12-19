@@ -639,3 +639,23 @@ juego comercial) y sin cambiar el stack.
   en el menu) y el limite se acorta; el cartel "Tu turno!" aparece sobre
   la mano.
 - Estilos en app.css, seccion "v13" al final.
+
+## Munecos de la mesa
+- web/static/munecos.js y munecos.css, cargados por room.html. Todo es del
+  lado del cliente: el servidor no cambia, salvo `data-seat` en `#me-seat`.
+- Capas dentro de `.felt`: `.munecos` (z-index 1, justo despues del SVG
+  de la mesa, debajo de asientos, pozo e indicadores) y `.munecos-talk`
+  (z-index 3: globos y flecha de turno, debajo del historial y los avisos).
+  Un MutationObserver sobre `#board` las vuelve a colgar del `.felt` nuevo
+  despues de cada swap (htmx o SSE); el estado vive en el script.
+- Paseo: elipse con centro y semiejes del `.table-svg` (R = 0.72 del borde).
+  Profundidad por la altura: arriba mas chicos y detras.
+- Datos que lee (solo publicos): nombre, `.opp-count` / `.me-count`, clases
+  is-actor, is-out, is-winner, is-danger, `.bot-ico`, color de `.seat-av`,
+  `#felt-ring` (sentido) y `.log-list li[data-seq][data-event][data-player]`.
+  Reacciona solo a entradas con seq mayor que la ultima vista (al entrar no
+  repite el historial). `data-game` distinto reinicia los munecos.
+- Tamano 0-9 por cartas en mano (umbrales 3, 5, 7, 9, 11, 14, 17, 21, 26).
+  Apariencia estable por hash del nombre; los bots llevan antena.
+- Preferencia en localStorage `unox-munecos` ('0' oculta). Movimiento
+  reducido: sin bucle ni proyectiles. Textos con escapes \uXXXX (ASCII).
