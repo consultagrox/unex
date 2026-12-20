@@ -448,7 +448,7 @@ ${eyes(look.eyes, g, SK)}<g class="brows" opacity="0" stroke="#222" stroke-width
     ws.forEach(w => { const d = drops.get(w.seat); if (d && !w.dropSeen) { w.dropSeen = true; if (now() - d.t < 9500) landAt(w, d, false); } });
   }
 
-  function drop(w) { w.el.remove(); w.bub.remove(); w.mark.remove(); }
+  function drop(w) { w.meteor?.el.remove(); w.el.remove(); w.bub.remove(); w.mark.remove(); }
 
   // Estados que frenan el paseo mientras duran.
   const PIN = new Set(['idle', 'cower', 'flat', 'trip', 'dizzy', 'sleep', 'laugh', 'clap', 'dance', 'cheer', 'shout', 'catch', 'angry', 'rage', 'smash', 'fix']);
@@ -582,6 +582,85 @@ ${eyes(look.eyes, g, SK)}<g class="brows" opacity="0" stroke="#222" stroke-width
   const alive = () => [...ws.values()].filter(w => !w.out).sort((x, y) => x.seat - y.seat);
   const bySeat = seat => ws.get(+seat);
   const byName = name => [...ws.values()].find(w => w.name === name);
+
+  // El acumulado se mide en cartas, no en puntos: un +10 solo no lo activa.
+  // La capa sobrevive a los reemplazos de #board y queda debajo de los controles.
+  let meteor = null, stackDepth = 0;
+  const addsToStack = ev => ev.type === 'play' && /acumulo \+/.test(ev.text);
+
+  function showMeteor(depth) {
+    if (!meteor) {
+      meteor = document.createElement('div');
+      meteor.className = 'mn-meteor';
+      meteor.innerHTML = `<svg viewBox="-50 -50 100 100" focusable="false">
+        <g class="mn-tail">
+          <path fill="#ff4b19" d="M-25 2Q-29-16-14-48L-12-30Q-4-42 1-70Q17-48 14-28L23-40Q30-9 23 6Z"/>
+          <path fill="#ffb51d" d="M-21 0Q-21-15-10-31L-7-20L3-50Q10-33 9-18L18-26L22 2Z"/>
+          <path fill="#fff59a" d="M-12 0L-3-32L3-18L10-23L15 0Z"/>
+          <path stroke="#ffcb45" stroke-width="4" stroke-linecap="round" d="M-21-49l2-6M16-53l-1-4"/>
+        </g>
+        <path fill="#683344" stroke="#ffdf63" stroke-width="4" d="M-21-5L-13-19L2-23L17-15L23 1L15 17L1 23L-16 16Z"/>
+        <path fill="#32243e" d="M-19 1L-9 8L5 11L17 3L17 11L2 20L-13 14Z"/>
+        <path fill="#d66339" d="M-17-7L-11-17L1-20L13-14L-1-13Z"/>
+        <path fill="#30233c" d="M-13-5L-6-10L0-4L-4 3L-12 2ZM6 1L11-3L15 3L10 7Z"/>
+        <path fill="none" stroke="#ff922d" stroke-width="3" d="M5-19L2-10L8-8L4-3M-16 12L-8 8L-3 13"/>
+      </svg>`;
+      stage.appendChild(meteor);
+    }
+    meteor.style.setProperty('--growth', Math.min(1, .58 + (depth - 2) * .07));
+  }
+
+  function syncMeteor(table, events) {
+    // Si varias jugadas llegaron juntas, incluir las anteriores al robo.
+    let depth = stackDepth;
+    stackDepth = Number(table.querySelector('#anim-meta')?.dataset.stackDepth) || 0;
+    for (const ev of events) {
+      if (addsToStack(ev)) depth++;
+      if (ev.type !== 'stack_taken') continue;
+      const w = bySeat(ev.seat);
+      if (depth >= 2 && w && geom && !document.hidden) {
+        showMeteor(depth);
+        const origin = { x: meteor.offsetLeft, y: meteor.offsetTop };
+        // Durante el vuelo debe verse incluso si el muneco pasa detras del mazo.
+        talk.appendChild(meteor);
+        w.meteor?.el.remove();
+        w.meteor = { el: meteor, start: performance.now(), ...origin };
+        meteor = null;
+        ev.meteor = true;
+        if (!w.out && !finished) set(w, 'cower', 48, 'walk');
+      }
+      depth = 0;
+    }
+    if (stackDepth >= 2 && !finished) showMeteor(stackDepth);
+    else { meteor?.remove(); meteor = null; }
+  }
+
+  // Seguir la cabeza real en cada cuadro, aun durante saltos o arrastres.
+  function fallMeteor(w, x, y) {
+    const m = w.meteor;
+    const t = clamp((performance.now() - m.start) / 620, 0, 1);
+    const dx = x - m.x, dy = y - m.y;
+    const angle = -Math.atan2(dx, dy * (.4 + 1.2 * t));
+    m.el.style.transform = `translate(${m.x + dx * t}px, ${m.y + dy * t * (.4 + .6 * t)}px) rotate(${angle}rad)`;
+    if (t < 1) return;
+    w.meteor = null;
+    m.el.classList.add('mn-impact');
+    const at = `translate(${x}px, ${y}px)`;
+    m.el.animate([{ transform: at + ' scale(.35)' }, { transform: at + ' scale(1.35)', opacity: 0 }],
+      { duration: 300, easing: 'ease-out' }).onfinish = () => m.el.remove();
+    if (!w.out && !finished) {
+      w.squash = 12;
+      set(w, 'flat', 110, 'dizzy');
+      say(w, pick(J.buried, seeded('meteor', w.seat)));
+    }
+  }
+
+  function clearMeteors() {
+    meteor = null; stackDepth = 0;
+    stage?.querySelectorAll('.mn-meteor').forEach(el => el.remove());
+    talk?.querySelectorAll('.mn-meteor').forEach(el => el.remove());
+    ws.forEach(w => { w.meteor = null; });
+  }
 
   // ---------- Proyectiles: dorsos de carta ----------
   function fly(w, fromX, fromY, ms, onHit) {
@@ -931,7 +1010,7 @@ ${eyes(look.eyes, g, SK)}<g class="brows" opacity="0" stroke="#222" stroke-width
   // y de los +N, para burlarse o enojarse con nombre.
   let lastPlay = -1, lastStack = -1;
   function track(ev) {
-    if (ev.type === 'play') { lastPlay = ev.seat; if (/acumulo \+/.test(ev.text)) lastStack = ev.seat; }
+    if (ev.type === 'play') { lastPlay = ev.seat; if (addsToStack(ev)) lastStack = ev.seat; }
     if (ev.type === 'stack_taken') lastStack = -1;
   }
   function react(ev) {
@@ -945,7 +1024,7 @@ ${eyes(look.eyes, g, SK)}<g class="brows" opacity="0" stroke="#222" stroke-width
       case 'play':
         if (!w) break;
         set(w, 'throw', 30, 'walk');
-        if (/acumulo \+/.test(txt)) {
+        if (addsToStack(ev)) {
           if (r() < .6) say(w, pick(J.stack, r));
           // Quien venia sumando se la devuelve: se enoja con nombre.
           else if (byStack && r() < .7) angryAt(byStack, w, pick(ANGRY, r)(w.name));
@@ -962,8 +1041,10 @@ ${eyes(look.eyes, g, SK)}<g class="brows" opacity="0" stroke="#222" stroke-width
         const culprit = byStack && !byStack.out ? byStack : null;
         const o = alive().filter(x => x !== w && x !== culprit).map(x => [r(), x]).sort((a, b) => a[0] - b[0]).map(a => a[1]).slice(0, culprit ? 1 : 2);
         const laugh = pick(J.laugh, r), mock = pick(TAUNT, r)(w.name), mad = culprit ? pick(ANGRY, r)(culprit.name) : '', payback = culprit && r() < .5;
-        set(w, 'cower', 999);
-        rain(w, n, () => { set(w, 'flat', 110, 'dizzy'); say(w, buried); });
+        if (!ev.meteor && !w.out) {
+          set(w, 'cower', 999);
+          rain(w, n, () => { set(w, 'flat', 110, 'dizzy'); say(w, buried); });
+        }
         setTimeout(() => {
           if (culprit) taunt(culprit, w, mock);
           o.forEach((x, i) => setTimeout(() => { set(x, 'laugh', 80, 'walk'); if (i === 0 && !culprit) say(x, laugh); }, i * 300));
@@ -1076,6 +1157,65 @@ ${eyes(look.eyes, g, SK)}<g class="brows" opacity="0" stroke="#222" stroke-width
     ], { duration: 1100, easing: 'ease-out' }).onfinish = () => c.remove();
   }
 
+  // Six Seven: cuentan las cartas jugadas, aunque cambie el asiento o
+  // haya robos y pases entre ellas. El reparto inicial y los +6 no cuentan.
+  let lastWasSix = false, pendingSixSeven = false, sixSevenAt = -Infinity;
+  function syncSixSeven(table, fresh, live) {
+    if (lastSeq < 0) lastWasSix = false;
+    const enabled = live && !finished && !document.hidden;
+    if (!enabled) {
+      pendingSixSeven = false;
+      sixSevenAt = -Infinity;
+    }
+    for (const ev of fresh) {
+      if (ev.type !== 'play') continue;
+      const number = / jugo (?:Rojo|Amarillo|Verde|Azul) ([67])$/.exec(ev.text)?.[1];
+      if (enabled && lastWasSix && number === '7') pendingSixSeven = true;
+      lastWasSix = number === '6';
+    }
+    // Con la regla del 7, esperar a que se cierre la eleccion de mano.
+    if (pendingSixSeven && table.dataset.phase !== 'choose_swap') {
+      pendingSixSeven = false;
+      sixSevenAt = performance.now() + 320;
+    }
+  }
+
+  // Palmas hacia arriba. Cada codo flexiona en sentido opuesto y el
+  // numero viaja con la mano, siempre legible mirando de frente.
+  function sixSevenArms(w, beat) {
+    const { r, g } = w;
+    if (beat === null) {
+      if (r.palms) {
+        r.palms.remove();
+        r.palms = null;
+        r.aB.style.display = r.aF.style.display = '';
+      }
+      return;
+    }
+    if (!r.palms) {
+      const skin = r.aF.firstElementChild.getAttribute('stroke');
+      r.aB.style.display = r.aF.style.display = 'none';
+      r.body.insertAdjacentHTML('beforeend', `<g class="mn-six-seven" fill="${skin}" stroke-linecap="round" stroke-linejoin="round" pointer-events="none">
+        ${[-1, 1].map(side => `<g>
+          <path stroke="${skin}" stroke-width="6" fill="none"/>
+          <g>
+            <path transform="scale(${side} 1)" d="M-6 2L-10-6Q-10-10-6-8L-2-4L10-6Q16-6 12-1Q4 6-6 2Z" stroke="#432341" stroke-width="1.6"/>
+            <text y="-13" text-anchor="middle" fill="${side < 0 ? '#ffe45b' : '#6cfff5'}" stroke="#291747" stroke-width="6" paint-order="stroke" font-size="39" font-weight="900">${side < 0 ? 6 : 7}</text>
+          </g>
+        </g>`).join('')}
+      </g>`);
+      r.palms = r.body.lastElementChild;
+    }
+    for (let i = 0; i < 2; i++) {
+      const side = i ? 1 : -1, arm = r.palms.children[i];
+      const x = i ? g.fx : g.bx, elbow = x + side * 14;
+      const angle = .48 - side * beat * .78;
+      const px = elbow + side * 29 * Math.cos(angle), py = g.fy + 10 - 29 * Math.sin(angle);
+      arm.firstElementChild.setAttribute('d', `M${x} ${g.fy}L${elbow} ${g.fy + 10}L${px} ${py}`);
+      arm.lastElementChild.setAttribute('transform', `translate(${px} ${py})`);
+    }
+  }
+
   // ---------- Bucle ----------
   function step(w, f, T) {
     w.st += f;
@@ -1106,7 +1246,7 @@ ${eyes(look.eyes, g, SK)}<g class="brows" opacity="0" stroke="#222" stroke-width
     }
   }
 
-  function render(w, f) {
+  function render(w, f, beat = null) {
     const r = w.r, g = w.g, s = w.s, state = w.state;
     if (!r || !isFinite(w.x)) return;
     // Salto: resorte simple; los estados de salto lo empujan.
@@ -1118,10 +1258,13 @@ ${eyes(look.eyes, g, SK)}<g class="brows" opacity="0" stroke="#222" stroke-width
     if (w.jump <= 0) {
       if (w.jv < -2) w.squash = Math.max(w.squash || 0, Math.min(12, -w.jv * 1.6));
       w.jump = 0; w.jv = 0;
-      if (state === 'smash' && w.air) { w.air = false; impact(w); return render(w, 0); }
+      if (state === 'smash' && w.air) { w.air = false; impact(w); return render(w, 0, beat); }
     }
     const role = w.state === 'drag' || w.out ? null : w.cameo;
-    const st = role?.pose || w.state;
+    if (w.out || w.meteor || state === 'drag' || state === 'fall') beat = null;
+    const dancing = beat !== null;
+    const st = dancing ? 'sixSeven' : role?.pose || w.state;
+    sixSevenArms(w, beat);
     const x = role ? w.x + (geom.cx + role.x * geom.a / R - w.x) * role.mix : w.x;
     const y = role ? w.y + (geom.cy + role.y * geom.b / R - w.y) * role.mix : w.y;
     const scale = role?.scale ?? 1;
@@ -1130,7 +1273,7 @@ ${eyes(look.eyes, g, SK)}<g class="brows" opacity="0" stroke="#222" stroke-width
     const sp = Math.sin(w.p), a = moving ? 1 : 0;
     const lift = Math.abs(sp) * Math.max(1, 5 - s * .45) * a;
     // Giro del cuerpo: caidas y mareos.
-    let rot = 0;
+    let rot = dancing ? beat * 6 : 0;
     if (st === 'flat') rot = -84 * w.face * Math.min(1, w.st / 8);
     if (st === 'trip') rot = 80 * w.face * Math.min(1, w.st / 6);
     if (st === 'dizzy') rot = Math.sin(w.st * .25) * 10;
@@ -1139,9 +1282,9 @@ ${eyes(look.eyes, g, SK)}<g class="brows" opacity="0" stroke="#222" stroke-width
     if (st === 'laugh') rot = Math.sin(w.st * .9) * 6;
     if (st === 'drag') rot = Math.sin(w.st * .2) * 14;
     w.rv += (rot - w.rot) * .25 * f; w.rv *= .7; w.rot += w.rv;
-    let face = role?.face || w.face;
+    let face = dancing ? 1 : role?.face || w.face;
     if (st === 'spin') face = Math.cos(w.st * .5) >= 0 ? w.face : -w.face;
-    let sq = 0;
+    let sq = dancing ? .06 * (1 - beat * beat) : 0;
     if (w.squash > 0) { sq = w.squash / 12 * .22; w.squash -= f; }
     if (st === 'cower') sq = .18;
     if (st === 'sleep') sq = .12;
@@ -1158,6 +1301,10 @@ ${eyes(look.eyes, g, SK)}<g class="brows" opacity="0" stroke="#222" stroke-width
     w.fig.style.transform = `scale(${(d * face).toFixed(3)}, ${d.toFixed(3)}) rotate(${(w.rot * face).toFixed(1)}deg)`;
     w.fig.style.opacity = op;
     const headY = y - (w.jump + ghostY) * K * 2 - w.top * d * scale;
+    if (w.meteor) {
+      const head = (g.fl - g.hy) * sy + (191 - g.fl) + lift;
+      fallMeteor(w, x + shake, y - (w.jump + ghostY) * K * 2 - head * K * d * scale);
+    }
     w.mark.style.transform = `translate(${x.toFixed(1)}px, ${(headY - 4).toFixed(1)}px)`;
     if (w.bub.classList.contains('on')) w.bub.style.transform = `translate(${x.toFixed(1)}px, ${(headY - (w.actor && !finished ? 20 : 8)).toFixed(1)}px) translate(-50%, -100%)`;
     r.body.setAttribute('transform', `translate(0 ${-lift}) translate(${X} ${g.fl}) scale(${sx} ${sy}) translate(${-X} ${-g.fl})`);
@@ -1198,7 +1345,7 @@ ${eyes(look.eyes, g, SK)}<g class="brows" opacity="0" stroke="#222" stroke-width
     if (w.blink < 0) { w.lids = 7; w.blink = rnd(120, 320); }
     const shut = st === 'sleep' || st === 'flat' || (w.lids -= f) > 0;
     r.lids.setAttribute('opacity', shut ? 1 : 0);
-    const open = st === 'shout' || st === 'laugh' || st === 'cower' || st === 'rage' || st === 'smash' || (w.talkT -= f) > 0 && Math.sin(w.st * .9) > 0;
+    const open = (dancing && Math.abs(beat) > .55) || st === 'shout' || st === 'laugh' || st === 'cower' || st === 'rage' || st === 'smash' || (w.talkT -= f) > 0 && Math.sin(w.st * .9) > 0;
     r.mO.setAttribute('opacity', open ? 1 : 0); r.mN.setAttribute('opacity', open ? 0 : 1);
     if (st === 'sleep' && w.st % 50 < f) zzz(w, x, y);
   }
@@ -1260,7 +1407,10 @@ ${eyes(look.eyes, g, SK)}<g class="brows" opacity="0" stroke="#222" stroke-width
     const f = Math.min(3, (t - last) / 16.67 || 1); last = t;
     if (geom && stage && stage.isConnected && N()) {
       const T = now();
-      ws.forEach(w => { step(w, f, T); render(w, f); });
+      // Tres ciclos de 680 ms con el mismo pulso para todos los munecos.
+      const elapsed = t - sixSevenAt;
+      const beat = elapsed >= 0 && elapsed < 2040 ? Math.sin(elapsed * 2 * Math.PI / 680) : null;
+      ws.forEach(w => { step(w, f, T); render(w, f, beat); });
       const slot = Math.floor(T / CHAT_MS);
       if (slot !== chatSlot) { if (chatSlot !== null && !finished) chat(slot); chatSlot = slot; }
     }
@@ -1391,7 +1541,7 @@ ${eyes(look.eyes, g, SK)}<g class="brows" opacity="0" stroke="#222" stroke-width
     const g = table.dataset.game || '';
     finished = table.dataset.phase === 'finished';
     canTouch = !!table.querySelector('#me-seat');
-    if (g !== game) { game = g; lastSeq = -1; lastPlay = -1; lastStack = -1; ws.forEach(drop); ws.clear(); drops.clear(); }
+    if (g !== game) { clearMeteors(); game = g; lastSeq = -1; lastPlay = -1; lastStack = -1; ws.forEach(drop); ws.clear(); drops.clear(); }
     // Historial: solo lo nuevo; al entrar a la sala no se repite lo viejo.
     const items = [...table.querySelectorAll('.log-list li[data-seq]')].map(li => ({ seq: +li.dataset.seq, type: li.dataset.event, seat: +li.dataset.player, text: li.textContent }));
     const top = items.reduce((m, i) => Math.max(m, i.seq), lastSeq);
@@ -1399,6 +1549,8 @@ ${eyes(look.eyes, g, SK)}<g class="brows" opacity="0" stroke="#222" stroke-width
     paintWheel();
     const fresh = items.filter(i => i.seq > lastSeq).sort((x, y) => x.seq - y.seq);
     const live = lastSeq >= 0 && !reduce;
+    syncMeteor(table, live ? fresh : []);
+    syncSixSeven(table, fresh, live);
     if (live) fresh.forEach((ev, i) => setTimeout(() => { if (on) react(ev); else track(ev); }, 120 + i * 320));
     else {
       fresh.forEach(track);
@@ -1411,7 +1563,7 @@ ${eyes(look.eyes, g, SK)}<g class="brows" opacity="0" stroke="#222" stroke-width
     if (reduce) still(); else start();
   }
 
-  function hide() { if (stage) { stage.remove(); talk.remove(); } felt = null; stop(); }
+  function hide() { clearMeteors(); if (stage) { stage.remove(); talk.remove(); } felt = null; stop(); }
 
   function paint() {
     document.querySelectorAll('[data-munecos]').forEach(b => {
@@ -1439,6 +1591,11 @@ ${eyes(look.eyes, g, SK)}<g class="brows" opacity="0" stroke="#222" stroke-width
   motion.addEventListener('change', () => {
     reduce = motion.matches;
     if (reduce) {
+      sixSevenAt = -Infinity;
+      pendingSixSeven = false;
+      clearMeteors();
+      const table = felt?.closest('.table');
+      if (table) syncMeteor(table, []);
       stop();
       ws.forEach(w => { w.cameo = null; });
       still();

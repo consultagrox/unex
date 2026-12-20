@@ -130,6 +130,7 @@ type Table struct {
 	CurrentColorES string // "Rojo", "Amarillo", ...
 	Direction      int    // +1 horario, -1 antihorario
 	PendingDraw    int    // acumulado +N (0 si no hay)
+	StackDepth     int    // cartas que forman el acumulado
 	StackMin       int    // valor minimo para apilar
 	DrawPileCount  int
 	ActorName      string // a quien se espera

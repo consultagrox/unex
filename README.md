@@ -125,6 +125,10 @@ El anfitrión puede elegir **Paño**, **Aurora**, **Nebulosa** o **Eclipse** des
 
 Cada jugador tiene un muñeco del color de su avatar. Su tamaño cambia con el número de cartas de su mano. Los muñecos reaccionan a robos, saltos, reversas, eliminaciones y victorias usando información pública.
 
+Si alguien juega un **6** y la siguiente carta jugada es un **7**, los muñecos hacen el gesto **Six Seven** al mismo ritmo, aunque las cartas sean de jugadores distintos. Un +6 no activa el gesto. Con la regla de intercambio del 7, los muñecos esperan a que termine la elección.
+
+Al apilar la segunda carta de robo aparece un meteorito en una esquina de la mesa. Crece con cada carta que se suma y cae sobre el muñeco de quien recibe el acumulado.
+
 Puedes tocar un muñeco, levantarlo, arrastrarlo y soltarlo. Con el ratón también puedes hacerle cosquillas. Los demás ven las interacciones en vivo. **Menú → Muñecos** permite ocultarlos en tu dispositivo.
 
 Durante la partida, pulsa la **cara sonriente junto al chat** para abrir la rueda de reacciones. Necesitas tener los muñecos visibles y seguir en juego.

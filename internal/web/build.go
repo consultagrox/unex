@@ -477,6 +477,7 @@ func buildTable(code string, version int64, g *engine.Game, mySeat int, isHost b
 		CurrentColorES: engine.ColorName(g.CurrentColor),
 		Direction:      g.Direction,
 		PendingDraw:    g.PendingDraw,
+		StackDepth:     len(g.DrawStack),
 		StackMin:       g.StackMin,
 		DrawPileCount:  len(g.DrawPile),
 		MercyLimit:     g.MercyLimit(),

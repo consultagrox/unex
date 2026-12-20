@@ -46,6 +46,39 @@ func TestMunecosInRoom(t *testing.T) {
 	}
 }
 
+// Dos +4 suman ocho, pero el meteorito cuenta las dos cartas jugadas.
+func TestMunecosStackDepth(t *testing.T) {
+	e := newEnv(t)
+	a, b := e.newClient(), e.newClient()
+	code := a.createRoomWith(url.Values{"name": {"Alice"}, "mode": {"no_mercy"}, "timer": {"0"}})
+	b.join("Bob", code)
+	path := "/r/" + code
+	start := a.post(path+"/start", nil)
+	expectBoard(t, start)
+	expectMeta(t, "inicio", animMeta(t, start.body), "data-stack-depth", "0")
+	var cards [2]int
+	e.mutate(code, func(g *engine.Game) {
+		g.Turn, g.Phase = 0, engine.PhasePlay
+		for i := range cards {
+			c := &g.Players[i].Hand[0]
+			c.Kind, c.Color = engine.KindDraw4, g.CurrentColor
+			cards[i] = c.ID
+		}
+	})
+	for i, player := range []*client{a, b} {
+		r := player.post(path+"/play", url.Values{"card": {strconv.Itoa(cards[i])}})
+		expectBoard(t, r)
+		expectMeta(t, "jugada", animMeta(t, r.body), "data-stack-depth", strconv.Itoa(i+1))
+	}
+	expectMeta(t, "recarga", animMeta(t, a.get(path).body), "data-stack-depth", "2")
+	r := a.post(path+"/draw", nil)
+	expectBoard(t, r)
+	expectMeta(t, "robo", animMeta(t, r.body), "data-stack-depth", "0")
+	if !strings.Contains(r.body, `data-event="stack_taken" data-player="0"`) {
+		t.Fatal("falta el destinatario del acumulado")
+	}
+}
+
 // El script y su CSS siguen la norma del proyecto: ASCII puro (las tildes de
 // los globos van con escapes \uXXXX).
 func TestMunecosASCII(t *testing.T) {

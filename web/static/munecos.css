@@ -15,6 +15,48 @@
   height: 0;
   will-change: transform;
 }
+/* Meteorito del acumulado. El centro de la roca es el origen del vuelo.
+   El diametro depende del espacio del tapete y tiene un limite aun con +N enormes. */
+.mn-meteor {
+  --diameter: clamp(40px, min(13cqw, 18cqh), 82px);
+  width: var(--diameter);
+  position: absolute;
+  top: 0;
+  left: 0;
+  translate: -50% -50%;
+  aspect-ratio: 1;
+  z-index: 6000;
+  pointer-events: none;
+}
+/* En reposo usa la esquina opuesta a .log-drawer, incluso al girar el telefono. */
+.munecos .mn-meteor {
+  --inset: calc(var(--diameter) * .56 + 4px);
+  top: var(--inset);
+  left: var(--inset);
+  transform: rotate(-43deg);
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .munecos .mn-meteor { left: calc(100% - var(--inset)); transform: rotate(43deg); }
+}
+.mn-meteor svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+  scale: var(--growth);
+  filter: drop-shadow(0 0 3px #ff6b20);
+}
+.mn-impact svg { display: none; }
+.mn-impact {
+  border-radius: 50%;
+  background: radial-gradient(circle, #fffccc 0 13%, #ffbe34 17%, transparent 36% 48%, #ffd455 51%, #ff6724 57%, transparent 60%),
+    repeating-conic-gradient(#ffcc4b 0deg 6deg, transparent 7deg 36deg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mn-meteor svg { transition: scale .35s ease-out; }
+  .mn-tail { animation: mn-flame .24s ease-in-out infinite alternate; }
+}
+@keyframes mn-flame { to { transform: scale(.94, .85) skewX(4deg); } }
+
 .mn-fig { position: absolute; }
 .mn-fig svg { display: block; overflow: visible; pointer-events: none; }
 /* Solo el cuerpo pintado recibe toques: el resto del cuadro deja pasar los clics. */
