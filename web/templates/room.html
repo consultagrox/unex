@@ -10,7 +10,7 @@
 <title>UNOX - Sala {{.RoomCode}}</title>
 <link rel="stylesheet" href="/static/app.css?v=24">
 <link rel="stylesheet" href="/static/victory.css?v=2">
-<link rel="stylesheet" href="/static/mesa.css?v=4">
+<link rel="stylesheet" href="/static/mesa.css?v=6">
 <link rel="stylesheet" href="/static/munecos.css?v=4">
 <script src="/static/htmx.min.js"></script>
 <script src="/static/sse.js"></script>
@@ -20,7 +20,8 @@
 <script src="/static/sound.js?v=24" defer></script>
 <script src="/static/live.js?v=16" defer></script>
 <script src="/static/help.js?v=16" defer></script>
-<script src="/static/munecos.js?v=5" defer></script>
+<script src="/static/munecos.js?v=7" defer></script>
+<script src="/static/ambiente.js?v=2" defer></script>
 <script src="/static/ruleta.js?v=2" defer></script>
 <link rel="stylesheet" href="/static/social.css">
 <script src="/static/voice.js" defer></script>
@@ -62,6 +63,9 @@
 <div class="menu-theme" data-menu-theme hidden><p class="menu-sec">Diseno de la mesa</p><div class="menu-theme-slot" data-menu-theme-slot></div></div>
 <p class="menu-sec">Mesa</p>
 <button type="button" class="menu-item menu-switch" data-munecos aria-pressed="true"><span class="mi-ico" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5.5" r="3"/><ellipse cx="12" cy="14" rx="4.5" ry="5" fill="currentColor" fill-opacity=".25"/><path d="M10 19v3M14 19v3M7.5 12.5 5 10M16.5 12.5 19 10"/></svg></span><span class="mi-txt">Mu&ntilde;ecos<small>Pasean por la mesa y engordan con las cartas</small></span><span class="mi-sw" aria-hidden="true"></span></button>
+<button type="button" class="menu-item menu-switch" data-ambience aria-pressed="true"><span class="mi-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M10 3l2.6 6.4L19 12l-6.4 2.6L10 21l-2.6-6.4L1 12l6.4-2.6Z"/><path d="M19 1v6m-3-3h6m-2 12v6m-3-3h6"/></svg></span><span class="mi-txt">Eventos de mesa<small>Solo cambia el aspecto del paño</small></span><span class="mi-sw" aria-hidden="true"></span></button>
+<select class="ambience-picker" data-ambience-picker aria-label="Elegir efecto de mesa" hidden></select>
+<button type="button" class="menu-item" data-ambience-preview hidden><span class="mi-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M7 4l12 8-12 8Z"/></svg></span><span class="mi-txt">Probar efecto<small></small></span></button>
 <p class="menu-sec">Sala</p>
 {{if not .Spectator}}<button type="button" class="menu-item" data-dlg-open="avatar-dlg"><span class="mi-ico" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span><span class="mi-txt">Tu avatar<small>Icono y color</small></span><span class="mi-go" aria-hidden="true"></span></button>{{end}}
 <button type="button" class="menu-item" data-copy="/?code={{.RoomCode}}" data-share><span class="mi-ico" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5.5" r="2.8"/><circle cx="6" cy="12" r="2.8"/><circle cx="18" cy="18.5" r="2.8"/><path d="m8.5 10.7 7-3.9M8.5 13.3l7 3.9"/></svg></span><span class="mi-txt">Invitar amigos<small data-copy-label>Copiar el enlace de la sala {{.RoomCode}}</small></span><span class="mi-go" aria-hidden="true"></span></button>

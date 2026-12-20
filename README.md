@@ -136,6 +136,14 @@ Durante la partida, pulsa la **cara sonriente junto al chat** para abrir la rued
 
 Las reacciones son visuales. No cambian las cartas ni el turno. Hay una pausa de tres segundos entre reacciones para los muñecos implicados.
 
+### Eventos de mesa
+
+Hay **13 efectos decorativos**. En el paño pueden aparecer una erupción volcánica, niebla, un tsunami, un eclipse, una lluvia de regalos, imanes o una invasión de platillos volantes. Con **Muñecos** activado, un tiburón los persigue bajo el paño, un dinosaurio asoma la cabeza y los asusta, una nave se lleva a uno y lo devuelve, o dos muñecos se pasan una pelota o se pelean en una nube de polvo.
+
+La mesa elige una escena por cada bloque de ocho eventos del historial público. La **siesta** se reserva para las esperas. Tras 10 segundos sin jugadas, los muñecos que esperan su turno pueden cerrar los ojos bajo la luna. La siguiente jugada interrumpe la siesta. Si arrastras a un participante de una escena, recuperas el control de inmediato.
+
+Estos efectos son solo visuales. Las cartas, reglas, turnos, penalizaciones y temporizadores siguen igual. En **Menú → Mesa** puedes elegir una escena y pulsar **Probar efecto** para verla solo en tu pantalla, incluso como espectador. También puedes desactivar **Eventos de mesa**. El navegador recuerda esa preferencia y respeta el movimiento reducido del sistema.
+
 ### Ayuda, teclado y móvil
 
 Abre **Ayuda y cartas** para consultar las ilustraciones y reglas por modo. Durante tu turno, pasa el puntero sobre una carta o enfócala con el teclado para ver qué haría o por qué no puedes jugarla. En móvil, mantenla pulsada para leer la explicación sin jugarla. Las manos grandes se distribuyen en varias filas.

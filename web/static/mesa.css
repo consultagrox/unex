@@ -7,7 +7,7 @@
 .zc-3 { --zc: #9775fa; }
 .zc-4 { --zc: #22b8cf; }
 .zc-5 { --zc: #adb5bd; }
-.table-svg {
+.table-svg, .table-weather {
   --tk: 1.18;
   position: absolute;
   z-index: 0;
@@ -18,10 +18,26 @@
   overflow: visible;
   pointer-events: none;
 }
+/* El lienzo comparte el óvalo del paño, por debajo de fichas y cartas. */
+.table-weather {
+  mask-image: radial-gradient(ellipse closest-side, transparent 38%, #000 57%);
+  pointer-events: none;
+}
+.ambience-picker {
+  margin: .25rem .5rem 0;
+  padding: .55rem .75rem;
+  color: #fff;
+  background: #382c70;
+  border: 1px solid #7566a8;
+  border-radius: .7rem;
+  font: inherit;
+  font-weight: 700;
+}
+[data-ambience-preview][hidden] { display: none; }
 .table-svg * { vector-effect: non-scaling-stroke; }
 /* Movil: los asientos ya rozan el borde del tapete; la mesa se cine mas. */
 @media (max-width: 599px) {
-  .table-svg { --tk: 1.1; }
+  .table-svg, .table-weather { --tk: 1.1; }
   .tbl-rail { stroke-width: 10px; }
   .zr { stroke-width: 5px; }
 }
@@ -249,7 +265,7 @@
 }
 @media (max-width: 599px) {
   .felt:not(.is-crowd) { --cy: 51%; --oy: 41cqh; }
-  .table-svg { --tk: 1.05; }
+  .table-svg, .table-weather { --tk: 1.05; }
   .me-seat { left: 15px; }
   .me-seat.is-actor .seat-av { scale: 1.15; }
   .felt:not(.is-crowd) .opp.is-actor .seat-av { scale: 1.18; }

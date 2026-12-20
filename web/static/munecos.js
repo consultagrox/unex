@@ -25,7 +25,8 @@
 // quedan quietos frente a su asiento.
 (() => {
   const KEY = 'unox-munecos';
-  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  let reduce = motion.matches;
   const X = 150, FL = 183;
   // Cartas en la mano -> tamano (0 flaco ... 9 planeta con satelites).
   const T = [3, 5, 7, 9, 11, 14, 17, 21, 26];
@@ -1106,23 +1107,28 @@ ${eyes(look.eyes, g, SK)}<g class="brows" opacity="0" stroke="#222" stroke-width
   }
 
   function render(w, f) {
-    const r = w.r, g = w.g, s = w.s, st = w.state;
+    const r = w.r, g = w.g, s = w.s, state = w.state;
     if (!r || !isFinite(w.x)) return;
-    const moving = !['drag', 'fall'].includes(st) && !PIN.has(st) && w.vel > 4, run = moving && w.vel > 70;
-    const sp = Math.sin(w.p), a = moving ? 1 : 0;
-    const lift = Math.abs(sp) * Math.max(1, 5 - s * .45) * a;
     // Salto: resorte simple; los estados de salto lo empujan.
-    if (w.kick) { w.kick = false; if (st === 'hop') w.jv += 6; if (st === 'throw') w.jv += 2.5; if (st === 'smash') { w.jv += 10; w.air = false; } }
-    if ((st === 'cheer' || st === 'dance' || st === 'shout') && w.jump <= 0 && w.st % 34 < f) w.jv += st === 'dance' ? 5 : 4;
-    if ((st === 'angry' || st === 'rage') && w.jump <= 0 && w.st % (st === 'rage' ? 16 : 24) < f) w.jv += st === 'rage' ? 3 : 2.2;
+    if (w.kick) { w.kick = false; if (state === 'hop') w.jv += 6; if (state === 'throw') w.jv += 2.5; if (state === 'smash') { w.jv += 10; w.air = false; } }
+    if ((state === 'cheer' || state === 'dance' || state === 'shout') && w.jump <= 0 && w.st % 34 < f) w.jv += state === 'dance' ? 5 : 4;
+    if ((state === 'angry' || state === 'rage') && w.jump <= 0 && w.st % (state === 'rage' ? 16 : 24) < f) w.jv += state === 'rage' ? 3 : 2.2;
     w.jump += w.jv * f; w.jv -= .55 * f;
-    if (st === 'smash' && w.jump > 0) w.air = true;
+    if (state === 'smash' && w.jump > 0) w.air = true;
     if (w.jump <= 0) {
       if (w.jv < -2) w.squash = Math.max(w.squash || 0, Math.min(12, -w.jv * 1.6));
       w.jump = 0; w.jv = 0;
-      if (st === 'smash' && w.air) { w.air = false; impact(w); return render(w, 0); }
+      if (state === 'smash' && w.air) { w.air = false; impact(w); return render(w, 0); }
     }
+    const role = w.state === 'drag' || w.out ? null : w.cameo;
+    const st = role?.pose || w.state;
+    const x = role ? w.x + (geom.cx + role.x * geom.a / R - w.x) * role.mix : w.x;
+    const y = role ? w.y + (geom.cy + role.y * geom.b / R - w.y) * role.mix : w.y;
+    const scale = role?.scale ?? 1;
     const ghost = w.out && !w.dying, mad = MAD.has(st);
+    const moving = !['drag', 'fall'].includes(st) && !PIN.has(st) && w.vel > 4, run = moving && w.vel > 70;
+    const sp = Math.sin(w.p), a = moving ? 1 : 0;
+    const lift = Math.abs(sp) * Math.max(1, 5 - s * .45) * a;
     // Giro del cuerpo: caidas y mareos.
     let rot = 0;
     if (st === 'flat') rot = -84 * w.face * Math.min(1, w.st / 8);
@@ -1133,7 +1139,7 @@ ${eyes(look.eyes, g, SK)}<g class="brows" opacity="0" stroke="#222" stroke-width
     if (st === 'laugh') rot = Math.sin(w.st * .9) * 6;
     if (st === 'drag') rot = Math.sin(w.st * .2) * 14;
     w.rv += (rot - w.rot) * .25 * f; w.rv *= .7; w.rot += w.rv;
-    let face = w.face;
+    let face = role?.face || w.face;
     if (st === 'spin') face = Math.cos(w.st * .5) >= 0 ? w.face : -w.face;
     let sq = 0;
     if (w.squash > 0) { sq = w.squash / 12 * .22; w.squash -= f; }
@@ -1143,21 +1149,22 @@ ${eyes(look.eyes, g, SK)}<g class="brows" opacity="0" stroke="#222" stroke-width
     let ghostY = 0, op = 1;
     if (ghost) { ghostY = 14 + Math.sin(w.st * .06) * 6; op = .55; if (w.rise > 0) { w.rise = Math.max(0, w.rise - f / 90); ghostY += w.rise * 60; } }
     // Profundidad: lo de arriba queda mas lejos (mas chico y detras).
-    w.depth = .78 + .22 * clamp(((w.y - geom.cy) / geom.b + 1) / 2, 0, 1);
+    w.depth = .78 + .22 * clamp(((y - geom.cy) / geom.b + 1) / 2, 0, 1);
     const d = w.depth * (st === 'drag' ? 1.12 : 1);
     const shake = st === 'rage' ? Math.sin(w.st * 2.1) * 2.5 : st === 'angry' ? Math.sin(w.st * 1.7) * 1.2 : 0;
-    w.el.style.transform = `translate(${(w.x + shake).toFixed(1)}px, ${(w.y - (w.jump + ghostY) * K * 2).toFixed(1)}px)`;
+    w.el.style.transform = `translate(${(x + shake).toFixed(1)}px, ${(y - (w.jump + ghostY) * K * 2).toFixed(1)}px) scale(${scale})`;
     w.el.classList.toggle('is-ghost', ghost);
-    w.el.style.zIndex = String(Math.round(w.y) + (st === 'drag' ? 5000 : 0));
+    w.el.style.zIndex = String(Math.round(y) + (st === 'drag' ? 5000 : 0));
     w.fig.style.transform = `scale(${(d * face).toFixed(3)}, ${d.toFixed(3)}) rotate(${(w.rot * face).toFixed(1)}deg)`;
     w.fig.style.opacity = op;
-    const headY = w.y - (w.jump + ghostY) * K * 2 - w.top * d;
-    w.mark.style.transform = `translate(${w.x.toFixed(1)}px, ${(headY - 4).toFixed(1)}px)`;
-    if (w.bub.classList.contains('on')) w.bub.style.transform = `translate(${w.x.toFixed(1)}px, ${(headY - (w.actor && !finished ? 20 : 8)).toFixed(1)}px) translate(-50%, -100%)`;
+    const headY = y - (w.jump + ghostY) * K * 2 - w.top * d * scale;
+    w.mark.style.transform = `translate(${x.toFixed(1)}px, ${(headY - 4).toFixed(1)}px)`;
+    if (w.bub.classList.contains('on')) w.bub.style.transform = `translate(${x.toFixed(1)}px, ${(headY - (w.actor && !finished ? 20 : 8)).toFixed(1)}px) translate(-50%, -100%)`;
     r.body.setAttribute('transform', `translate(0 ${-lift}) translate(${X} ${g.fl}) scale(${sx} ${sy}) translate(${-X} ${-g.fl})`);
     let legA = sp * (run ? 38 : 26) * a;
     if (st === 'drag' || st === 'fall' || st === 'flat' || st === 'trip' || st === 'cower') legA = Math.sin(w.st * .7) * 22;
     if (st === 'dance') legA = Math.sin(w.st * .35) * 24;
+    if (role?.kick != null) legA = role.kick;
     const legs = ghost ? 0 : 1;
     r.lL.setAttribute('transform', `rotate(${legA} 145 ${g.ly})`); r.lR.setAttribute('transform', `rotate(${-legA} 155 ${g.ly})`);
     r.lL.setAttribute('opacity', legs); r.lR.setAttribute('opacity', legs); r.shadow.setAttribute('opacity', ghost ? .3 : 1);
@@ -1193,7 +1200,7 @@ ${eyes(look.eyes, g, SK)}<g class="brows" opacity="0" stroke="#222" stroke-width
     r.lids.setAttribute('opacity', shut ? 1 : 0);
     const open = st === 'shout' || st === 'laugh' || st === 'cower' || st === 'rage' || st === 'smash' || (w.talkT -= f) > 0 && Math.sin(w.st * .9) > 0;
     r.mO.setAttribute('opacity', open ? 1 : 0); r.mN.setAttribute('opacity', open ? 0 : 1);
-    if (st === 'sleep' && w.st % 50 < f) zzz(w);
+    if (st === 'sleep' && w.st % 50 < f) zzz(w, x, y);
   }
   // Vapor de enojo que sale de la cabeza.
   function puff(w) {
@@ -1204,12 +1211,12 @@ ${eyes(look.eyes, g, SK)}<g class="brows" opacity="0" stroke="#222" stroke-width
     const side = Math.random() < .5 ? -1 : 1, x = w.x + side * 12 * K * 2, y = w.y - w.top * w.depth;
     z.animate([{ transform: `translate(${x}px, ${y}px) scale(.4)`, opacity: .9 }, { transform: `translate(${x + side * 14}px, ${y - 26}px) scale(1.4)`, opacity: 0 }], { duration: 900, easing: 'ease-out' }).onfinish = () => z.remove();
   }
-  function zzz(w) {
+  function zzz(w, footX, footY) {
     if (!stage) return;
     const z = document.createElement('span');
     z.className = 'mn-z'; z.textContent = 'z';
     stage.appendChild(z);
-    const x = w.x + 10 * K * 2, y = w.y - w.top * w.depth;
+    const x = footX + 10 * K * 2, y = footY - w.top * w.depth;
     z.animate([{ transform: `translate(${x}px, ${y}px) scale(.6)`, opacity: 0 }, { transform: `translate(${x + 14}px, ${y - 24}px) scale(1)`, opacity: 1, offset: .4 }, { transform: `translate(${x + 26}px, ${y - 48}px) scale(1.3)`, opacity: 0 }], { duration: 1600 }).onfinish = () => z.remove();
   }
 
@@ -1331,6 +1338,38 @@ ${eyes(look.eyes, g, SK)}<g class="brows" opacity="0" stroke="#222" stroke-width
     });
   }
 
+  // El reparto solo ofrece poses de dibujo. El paseo sigue su curso debajo
+  // de la escena, y un arrastre o un gesto manual tiene prioridad.
+  document.getElementById('board')?.addEventListener('table-cast', e => {
+    if (!on || reduce || finished || !geom) return;
+    alive().sort((a, b) => Number(a.actor) - Number(b.actor)).forEach(w => {
+      const ready = () => on && !finished && !w.out && ws.get(w.seat) === w &&
+        !['drag', 'fall', 'goto'].includes(w.state) && !w.el.dataset.gesture;
+      if (!ready() || !isFinite(w.x)) return;
+      e.detail.push({
+        actor: w.actor, ready,
+        x: (w.x - geom.cx) * R / geom.a, y: (w.y - geom.cy) * R / geom.b,
+        show(pose) { w.cameo = pose; }
+      });
+    });
+  });
+
+  // Reacciones locales del ambiente. No interrumpir arrastres, jugadas,
+  // travesuras ni celebraciones. No se manda nada al servidor.
+  const ambiencePoses = {
+    volcano: ['hop', 28, 'dizzy'], mist: ['cower', 65, 'walk'],
+    wave: ['trip', 32, 'hop'], eclipse: ['sleep', 95, 'hop'],
+    gifts: ['dance', 118, 'walk'], magnet: ['spin', 60, 'dizzy'],
+    invasion: ['cower', 45, 'hop']
+  };
+  document.getElementById('board')?.addEventListener('table-ambience', e => {
+    const pose = ambiencePoses[e.detail];
+    if (!pose || !on || reduce || finished || !geom) return;
+    alive().forEach(w => {
+      if (w.state === 'walk' && !w.el.dataset.gesture) set(w, ...pose);
+    });
+  });
+
   // ---------- Montaje sobre la mesa ----------
   function attach() {
     const table = document.querySelector('#board .table');
@@ -1397,6 +1436,14 @@ ${eyes(look.eyes, g, SK)}<g class="brows" opacity="0" stroke="#222" stroke-width
   let pending = false;
   const board = document.getElementById('board');
   if (board) new MutationObserver(() => { if (!pending) { pending = true; queueMicrotask(() => { pending = false; attach(); }); } }).observe(board, { childList: true });
+  motion.addEventListener('change', () => {
+    reduce = motion.matches;
+    if (reduce) {
+      stop();
+      ws.forEach(w => { w.cameo = null; });
+      still();
+    } else if (felt) start();
+  });
   document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); else if (felt) start(); });
   addEventListener('resize', () => { measure(); still(); });
   buildWheel();
